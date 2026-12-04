@@ -588,6 +588,10 @@ function inicioDoDiaSP(date: string): string {
   return `${date}T00:00:00-03:00`
 }
 
+function fimDoDiaSP(date: string): string {
+  return `${date}T23:59:59.999-03:00`
+}
+
 function proximaCompetencia(competencia: string): string {
   const [ano, mes] = competencia.split('-').map(Number)
   return mes === 12 ? `${ano + 1}-01-01` : `${ano}-${String(mes + 1).padStart(2, '0')}-01`
@@ -832,8 +836,8 @@ async function computeAthleteDebtSummary(
     .eq('arena_id', arenaId)
     .is('plano_mensalista_id', null)
     .in('status', ['reservado', 'pending_payment'])
-    .gte('start_time', competenciaStart)
-    .lte('start_time', competenciaEnd + 'T23:59:59')
+    .gte('start_time', inicioDoDiaSP(competenciaStart))
+    .lte('start_time', fimDoDiaSP(competenciaEnd))
 
   let cobrancaQuery = loose
     .from('mensalista_cobrancas')
@@ -982,8 +986,8 @@ export async function getPaymentStatusReportAction(
       .order('start_time', { ascending: false })
       .order('id', { ascending: false })
 
-    if (filters.startDate) query = query.gte('start_time', filters.startDate)
-    if (filters.endDate) query = query.lte('start_time', filters.endDate + 'T23:59:59')
+    if (filters.startDate) query = query.gte('start_time', inicioDoDiaSP(filters.startDate))
+    if (filters.endDate) query = query.lte('start_time', fimDoDiaSP(filters.endDate))
     if (filters.courtId) query = query.eq('court_id', filters.courtId)
     if (filters.sportId) query = query.eq('sport_id', filters.sportId)
     if (filters.tipo === 'avulso') query = query.is('plano_mensalista_id', null)
