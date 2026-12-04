@@ -361,7 +361,7 @@ const professorFernanda = {
   horasCanceladasComCredito: 0,
 }
 
-test('extrato da Fernanda: total pela tabela, canceladas fora do total e crédito restante de 540', () => {
+test('extrato da Fernanda: valor usado, canceladas não cobradas e crédito restante de 540', () => {
   const resumoDoMes = { horas: 39, devido: 2535, pago: 0, emAberto: 2535, status: 'Pendente' }
   const linhas = buildExtratoResumoLinhas({
     resumo: resumoDoMes,
@@ -373,14 +373,154 @@ test('extrato da Fernanda: total pela tabela, canceladas fora do total e crédit
     formatHoras: horas,
   })
   assert.deepEqual(linhas, [
-    ['Horas no mês: 39h', 'Total do mês: R$ 2535.00', 'Pago: R$ 0.00', 'Em aberto: R$ 2535.00', 'Situação: Pendente'],
-    ['Horas canceladas, fora do total: 16h'],
-    [
-      'Saldo de crédito em 26/11: R$ 3075.00',
-      'Crédito abatido: R$ 2535.00',
-      'A pagar: R$ 0.00',
-      'Crédito restante: R$ 540.00',
+    ['Horas usadas: 39h', 'Valor usado: R$ 2535.00'],
+    ['Horas canceladas, não cobradas: 16h'],
+    ['Crédito em 26/11: R$ 3075.00', 'A pagar: R$ 0.00', 'Crédito restante: R$ 540.00'],
+  ])
+})
+
+test('extrato do professor sem total do mês: usado, crédito e a pagar', () => {
+  const resumoDoMes = { horas: 69, devido: 4485, pago: 0, emAberto: 4485, status: 'Pendente' }
+  const linhas = buildExtratoResumoLinhas({
+    resumo: resumoDoMes,
+    conciliacoes: [{ ...professorFernanda, horasUso: 69, uso: 4485, totalPelaTabela: 4485, horasCanceladasSemCredito: 3 }],
+    abatimento: abaterCreditoNoExtrato(150, resumoDoMes),
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas, [
+    ['Horas usadas: 69h', 'Valor usado: R$ 4485.00'],
+    ['Horas canceladas, não cobradas: 3h'],
+    ['Crédito em 04/12: R$ 150.00', 'A pagar: R$ 4335.00'],
+  ])
+  assert.ok(linhas.flat().every((parte) => !/Total do mês|Em aberto|Situação/.test(parte)))
+})
+
+test('extrato do professor com crédito maior que o uso mostra o crédito restante', () => {
+  const resumoDoMes = { horas: 24, devido: 1580, pago: 0, emAberto: 1580, status: 'Pendente' }
+  const linhas = buildExtratoResumoLinhas({
+    resumo: resumoDoMes,
+    conciliacoes: [{ ...professorFernanda, horasUso: 24, uso: 1580, totalPelaTabela: 1580, horasCanceladasSemCredito: 8 }],
+    abatimento: abaterCreditoNoExtrato(1750, resumoDoMes),
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas.at(-1), ['Crédito em 04/12: R$ 1750.00', 'A pagar: R$ 0.00', 'Crédito restante: R$ 170.00'])
+})
+
+test('extrato do professor com pagamento parcial mostra o pago e o que falta', () => {
+  const resumoDoMes = { horas: 69, devido: 4485, pago: 2000, emAberto: 2485, status: 'Pendente' }
+  const linhas = buildExtratoResumoLinhas({
+    resumo: resumoDoMes,
+    conciliacoes: [{ ...professorFernanda, horasCanceladasSemCredito: 0 }],
+    abatimento: abaterCreditoNoExtrato(150, resumoDoMes),
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas, [
+    ['Horas usadas: 69h', 'Valor usado: R$ 4485.00'],
+    ['Pago: R$ 2000.00', 'Crédito em 04/12: R$ 150.00', 'A pagar: R$ 2335.00'],
+  ])
+})
+
+test('extrato do professor sem crédito fecha com o pago e o a pagar', () => {
+  const resumoDoMes = { horas: 10, devido: 650, pago: 650, emAberto: 0, status: 'Pago' }
+  const linhas = buildExtratoResumoLinhas({
+    resumo: resumoDoMes,
+    conciliacoes: [{ ...professorFernanda, horasCanceladasSemCredito: 0 }],
+    abatimento: abaterCreditoNoExtrato(0, resumoDoMes),
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas, [
+    ['Horas usadas: 10h', 'Valor usado: R$ 650.00'],
+    ['Pago: R$ 650.00', 'A pagar: R$ 0.00'],
+  ])
+})
+
+test('professor que pagou além do uso vê o pago a mais', () => {
+  const resumoDoMes = { horas: 4, devido: 260, pago: 300, emAberto: 0, status: 'Pago' }
+  const linhas = buildExtratoResumoLinhas({
+    resumo: resumoDoMes,
+    conciliacoes: [{ ...professorFernanda, horasCanceladasSemCredito: 0 }],
+    abatimento: abaterCreditoNoExtrato(0, resumoDoMes),
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas.at(-1), ['Pago: R$ 300.00', 'A pagar: R$ 0.00', 'Pago a mais: R$ 40.00'])
+})
+
+test('cancelada com crédito lançado aparece como cobrada no extrato do professor', () => {
+  const linhas = buildExtratoResumoLinhas({
+    resumo: { horas: 2, devido: 195, pago: 0, emAberto: 195, status: 'Pendente' },
+    conciliacoes: [{ ...professorFernanda, horasCanceladasSemCredito: 2, horasCanceladasComCredito: 1 }],
+    abatimento: null,
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas[1], ['Horas canceladas, não cobradas: 2h', 'Horas canceladas com crédito lançado, cobradas: 1h'])
+})
+
+test('professor com mês já pago pela mensalidade gravada mantém o total do mês, sem chamar de valor usado', () => {
+  const linhas = buildExtratoResumoLinhas({
+    resumo: { horas: 24, devido: 243.23, pago: 243.23, emAberto: 0, status: 'Pago' },
+    conciliacoes: [{ ...professorFernanda, cobradaPelaTabela: false, mensalidade: 243.23 }],
+    abatimento: null,
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas, [
+    ['Horas no mês: 24h', 'Total do mês: R$ 243.23', 'Pago: R$ 243.23', 'Em aberto: R$ 0.00', 'Situação: Pago'],
+  ])
+})
+
+test('extrato do professor com saldo de crédito negativo mostra o saldo e cobra o uso inteiro', () => {
+  const resumoDoMes = { horas: 10, devido: 650, pago: 0, emAberto: 650, status: 'Pendente' }
+  const linhas = buildExtratoResumoLinhas({
+    resumo: resumoDoMes,
+    conciliacoes: [{ ...professorFernanda, horasCanceladasSemCredito: 0 }],
+    abatimento: abaterCreditoNoExtrato(-50, resumoDoMes),
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas, [
+    ['Horas usadas: 10h', 'Valor usado: R$ 650.00'],
+    ['Crédito em 04/12: R$ -50.00', 'A pagar: R$ 650.00'],
+  ])
+})
+
+test('atleta com plano de professor e plano comum mantém o total do mês', () => {
+  const linhas = buildExtratoResumoLinhas({
+    resumo: { horas: 42, devido: 2855, pago: 0, emAberto: 2855, status: 'Pendente' },
+    conciliacoes: [
+      professorFernanda,
+      { ...professorFernanda, professor: false, cobradaPelaTabela: false, diferenca: 0, explicacao: null },
     ],
+    abatimento: null,
+    porRecorrencia: false,
+    dataDoSaldo: '04/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+  assert.deepEqual(linhas, [
+    ['Horas no mês: 42h', 'Total do mês: R$ 2855.00', 'Pago: R$ 0.00', 'Em aberto: R$ 2855.00', 'Situação: Pendente'],
+    ['Horas canceladas, fora do total: 16h'],
   ])
 })
 
@@ -411,6 +551,7 @@ test('professor com rateio continua cobrando a mensalidade e não diz que as can
     formatHoras: horas,
   })
   assert.equal(linhas.length, 1)
+  assert.ok(linhas[0].includes('Total do mês: R$ 3380.00'))
 })
 
 test('extrato de mensalista comum mostra a diferença explicada pelas canceladas', () => {
