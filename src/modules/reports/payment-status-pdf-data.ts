@@ -117,8 +117,57 @@ function linhaDoProfessor(
   return partes
 }
 
+function canceladasDoProfessor(
+  conciliacoes: ExtratoResumoInput['conciliacoes'],
+  formatHoras: (horas: number) => string
+): string[] {
+  const semCredito = conciliacoes.reduce((total, c) => total + c.horasCanceladasSemCredito, 0)
+  const comCredito = conciliacoes.reduce((total, c) => total + c.horasCanceladasComCredito, 0)
+  const partes: string[] = []
+  if (semCredito > 0) partes.push(`Horas canceladas, não cobradas: ${formatHoras(semCredito)}`)
+  if (comCredito > 0) partes.push(`Horas canceladas com crédito lançado, cobradas: ${formatHoras(comCredito)}`)
+  return partes
+}
+
+function resumoDoProfessor(
+  input: ExtratoResumoInput,
+  resumo: NonNullable<ExtratoResumoInput['resumo']>
+): string[][] {
+  const { abatimento, formatCurrency, formatHoras } = input
+  const linhas: string[][] = [
+    [`Horas usadas: ${formatHoras(resumo.horas)}`, `Valor usado: ${formatCurrency(resumo.devido)}`],
+  ]
+  const canceladas = canceladasDoProfessor(input.conciliacoes, formatHoras)
+  if (canceladas.length > 0) linhas.push(canceladas)
+
+  const temCredito = abatimento != null && abatimento.saldo >= 0.01
+  const fechamento: string[] = []
+  if (resumo.pago >= 0.01) fechamento.push(`Pago: ${formatCurrency(resumo.pago)}`)
+  if (abatimento && Math.abs(abatimento.saldo) >= 0.01) {
+    fechamento.push(
+      input.porRecorrencia
+        ? `Crédito nesta recorrência em ${input.dataDoSaldo}: ${formatCurrency(abatimento.saldo)}`
+        : `Crédito em ${input.dataDoSaldo}: ${formatCurrency(abatimento.saldo)}`
+    )
+  }
+  fechamento.push(`A pagar: ${formatCurrency(abatimento ? abatimento.aPagar : resumo.emAberto)}`)
+  if (abatimento && abatimento.pagoAlemDoTotal >= 0.01) {
+    fechamento.push(`Pago a mais: ${formatCurrency(abatimento.pagoAlemDoTotal)}`)
+  }
+  if (temCredito && abatimento.restante >= 0.01) {
+    fechamento.push(`Crédito restante: ${formatCurrency(abatimento.restante)}`)
+  }
+  linhas.push(fechamento)
+  return linhas
+}
+
 export function buildExtratoResumoLinhas(input: ExtratoResumoInput): string[][] {
   const { resumo, abatimento, formatCurrency, formatHoras } = input
+  const professorPelaTabela =
+    input.conciliacoes.length > 0 && input.conciliacoes.every((c) => c.professor && c.cobradaPelaTabela)
+  if (resumo && professorPelaTabela) {
+    return resumoDoProfessor(input, resumo)
+  }
   const linhas: string[][] = [
     resumo
       ? [
