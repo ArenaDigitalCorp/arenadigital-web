@@ -30,6 +30,7 @@ const paths = loadTypescriptModule('src/modules/athlete-events/paths.ts')
 const errors = loadTypescriptModule('src/modules/athlete-events/errors.ts')
 const format = loadTypescriptModule('src/modules/athlete-events/format.ts')
 const validation = loadTypescriptModule('src/modules/athlete-events/validation.ts')
+const pixPhase = loadTypescriptModule('src/modules/athlete-events/pix-phase.ts')
 
 const CHAMPIONSHIP_ID = '11111111-1111-4111-8111-111111111111'
 const CATEGORY_ID = '22222222-2222-4222-8222-222222222222'
@@ -367,6 +368,32 @@ test('payment path and Pix error messages', () => {
   assert.equal(errors.isPixRetryCode(undefined), false)
 })
 
+test('Pix screen offers a retry only while an uncertain attempt is still open', () => {
+  const now = Date.parse('2026-12-05T15:00:00Z')
+  const open = '2026-12-05T15:10:00Z'
+  const closed = '2026-12-05T14:59:59Z'
+  const view = (status, payment) => ({
+    registration: { status, pix_available: true },
+    payment: payment ? { pix_payload: null, ...payment } : null,
+  })
+  const phase = (status, payment) => pixPhase.pixPhaseOf(view(status, payment), now)
+  assert.equal(phase('pending_payment', { status: 'retryable', pix_expires_at: open }), 'retry')
+  assert.equal(phase('pending_payment', { status: 'retryable', pix_expires_at: open, pix_payload: 'pix' }), 'retry')
+  assert.equal(phase('pending_payment', { status: 'retryable', pix_expires_at: closed }), 'choose')
+  assert.equal(phase('pending_payment', { status: 'creating', pix_expires_at: open }), 'generating')
+  assert.equal(phase('pending_payment', { status: 'pending', pix_expires_at: open }), 'generating')
+  assert.equal(phase('pending_payment', { status: 'pending', pix_expires_at: open, pix_payload: 'pix' }), 'qr')
+  assert.equal(phase('pending_payment', { status: 'pending', pix_expires_at: closed, pix_payload: 'pix' }), 'choose')
+  assert.equal(phase('pending_payment', { status: 'failed', pix_expires_at: open }), 'choose')
+  assert.equal(phase('pending_payment', null), 'choose')
+  assert.equal(pixPhase.pixPhaseOf({ registration: { status: 'pending_payment', pix_available: false }, payment: null }, now), 'unavailable')
+  assert.equal(phase('expired', { status: 'retryable', pix_expires_at: open }), 'expired')
+  assert.equal(phase('confirmed', { status: 'retryable', pix_expires_at: open }), 'confirmed')
+  assert.equal(phase('cancelled', { status: 'retryable', pix_expires_at: open }), 'cancelled')
+  assert.deepEqual([...pixPhase.OPEN_CHARGE_PHASES].sort(), ['generating', 'qr'])
+  assert.deepEqual([...pixPhase.POLLING_PHASES].sort(), ['generating', 'qr', 'retry'])
+})
+
 test('Pix payment goes through the Edge function with the athlete session and keys outcomes on the registration', () => {
   const actions = read('src/modules/athlete-events/actions.ts')
   assert.match(actions, /invokeChampionshipPix<[^>]+>\(\{\s*action,\s*registrationId/)
@@ -378,11 +405,13 @@ test('Pix payment goes through the Edge function with the athlete session and ke
   assert.match(edge, /functions\.invoke<unknown>\('championship-pix-payment'/)
   assert.doesNotMatch(edge, /getSupabaseAdmin|SERVICE_ROLE/)
   const pix = read('src/modules/athlete-events/components/PixPayment.tsx')
-  assert.match(pix, /if \(registration\.status === 'confirmed'\) return 'confirmed'/)
-  assert.match(pix, /if \(registration\.status !== 'pending_payment'\) return 'expired'/)
   assert.doesNotMatch(pix, /payment\.status === 'failed'/)
+  assert.doesNotMatch(read('src/modules/athlete-events/pix-phase.ts'), /payment\.status === 'failed'/)
   assert.match(pix, /src=\{`data:image\/png;base64,/)
-  assert.match(pix, /const chargeOpen = latest\?\.success === true && OPEN_CHARGE_PHASES\.has\(phaseOf\(latest\.data, Date\.now\(\)\)\)\s*setError\(chargeOpen \? null :/)
+  assert.match(pix, /const shownPhase = latest\?\.success \? pixPhaseOf\(latest\.data, Date\.now\(\)\) : phase\s*if \(OPEN_CHARGE_PHASES\.has\(shownPhase\)\) return\s*setFailure\(\{ phase: shownPhase,/)
+  assert.match(pix, /const error = failure\?\.phase === phase \? failure\.message : null/)
+  assert.match(pix, /const polling = POLLING_PHASES\.has\(phase\)/)
+  assert.match(pix, /phase === 'retry' \? \([\s\S]*?onClick=\{generate\} disabled=\{creating\}[\s\S]*?Tentar de novo[\s\S]*?\) : phase === 'generating'/)
   const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
   assert.match(form, /result\.data\.status === 'pending_payment' && result\.data\.pix_available\) \{\s*router\.push\(paymentPath\(result\.data\.id\)\)/)
 })

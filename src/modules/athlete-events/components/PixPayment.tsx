@@ -11,6 +11,7 @@ import type { RefundReason } from '@/modules/championships/types'
 import { createRegistrationPixAction, readRegistrationPaymentAction, refreshRegistrationPixAction } from '../actions'
 import { formatFee, memberNames } from '../format'
 import { EVENTS_MY_REGISTRATIONS, championshipPath } from '../paths'
+import { OPEN_CHARGE_PHASES, POLLING_PHASES, pixPhaseOf, timeMs, type PixPhase } from '../pix-phase'
 import type { MyRegistration, RegistrationPaymentView } from '../types'
 import { cardClass, errorBox, inputClass, mutedText, noticeBox, primaryButton, secondaryButton } from './styles'
 
@@ -28,10 +29,6 @@ const REFUND_CAUSE: Record<RefundReason, string> = {
   late_payment_capacity_conflict: 'O Pix chegou depois do prazo e a vaga já tinha sido ocupada.',
   late_payment_member_conflict: 'O Pix chegou depois do prazo e um dos atletas já estava inscrito na categoria com outra dupla.',
 }
-
-type Phase = 'confirmed' | 'cancelled' | 'expired' | 'unavailable' | 'qr' | 'generating' | 'choose'
-
-const OPEN_CHARGE_PHASES: ReadonlySet<Phase> = new Set(['qr', 'generating'])
 
 let clockNow = 0
 
@@ -51,21 +48,6 @@ function readClock() {
 
 function readServerClock() {
   return 0
-}
-
-function timeMs(value: string | null | undefined) {
-  return value ? new Date(value).getTime() : Number.NaN
-}
-
-function phaseOf(view: RegistrationPaymentView, now: number): Phase {
-  const { registration, payment } = view
-  if (registration.status === 'confirmed') return 'confirmed'
-  if (registration.status === 'cancelled') return 'cancelled'
-  if (registration.status !== 'pending_payment') return 'expired'
-  const chargeOpen = payment !== null && timeMs(payment.pix_expires_at) > now
-  if (chargeOpen && payment.status === 'pending' && payment.pix_payload) return 'qr'
-  if (chargeOpen && (payment.status === 'creating' || payment.status === 'retryable' || payment.status === 'pending')) return 'generating'
-  return registration.pix_available ? 'choose' : 'unavailable'
 }
 
 function countdown(ms: number) {
@@ -122,12 +104,13 @@ export function PixPayment({ initial }: { initial: RegistrationPaymentView }) {
   const now = useSyncExternalStore(subscribeClock, readClock, readServerClock)
   const [creating, setCreating] = useState(false)
   const [checking, setChecking] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<{ phase: PixPhase; message: string } | null>(null)
   const expiredCheck = useRef<string | null>(null)
   const registrationId = initial.registration.id
   const { registration, payment } = view
-  const phase = phaseOf(view, now)
-  const polling = phase === 'qr' || phase === 'generating'
+  const phase = pixPhaseOf(view, now)
+  const polling = POLLING_PHASES.has(phase)
+  const error = failure?.phase === phase ? failure.message : null
 
   useEffect(() => {
     if (!polling) return
@@ -175,7 +158,7 @@ export function PixPayment({ initial }: { initial: RegistrationPaymentView }) {
   }, [payment, registration.status, now, registrationId])
 
   async function generate() {
-    setError(null)
+    setFailure(null)
     setCreating(true)
     const result = await createRegistrationPixAction(registrationId).catch(() => null)
     setCreating(false)
@@ -185,8 +168,9 @@ export function PixPayment({ initial }: { initial: RegistrationPaymentView }) {
     }
     const latest = await readRegistrationPaymentAction(registrationId).catch(() => null)
     if (latest?.success) setView(latest.data)
-    const chargeOpen = latest?.success === true && OPEN_CHARGE_PHASES.has(phaseOf(latest.data, Date.now()))
-    setError(chargeOpen ? null : result ? result.error : CONNECTION_ERROR)
+    const shownPhase = latest?.success ? pixPhaseOf(latest.data, Date.now()) : phase
+    if (OPEN_CHARGE_PHASES.has(shownPhase)) return
+    setFailure({ phase: shownPhase, message: result ? result.error : CONNECTION_ERROR })
   }
 
   async function confirmPaid() {
@@ -301,6 +285,22 @@ export function PixPayment({ initial }: { initial: RegistrationPaymentView }) {
             Já paguei
           </button>
           {hold && <p className="text-center text-xs text-arena-navy-800/60">A vaga fica reservada até {hold}. Se o QR Code expirar, gere outro aqui.</p>}
+        </div>
+      ) : phase === 'retry' ? (
+        <div className="space-y-3">
+          <p className={noticeBox} role="status">
+            Não conseguimos confirmar com o banco se o Pix foi criado. Tente de novo: se a cobrança já existir, o QR Code aparece na hora.
+          </p>
+          {error && (
+            <p role="alert" className={errorBox}>
+              {error}
+            </p>
+          )}
+          <button type="button" onClick={generate} disabled={creating} className={cn(primaryButton, 'w-full')}>
+            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+            Tentar de novo
+          </button>
+          {hold && <p className="text-center text-xs text-arena-navy-800/60">Se continuar sem QR Code, pague na arena até {hold}. Depois desse prazo a vaga é liberada.</p>}
         </div>
       ) : phase === 'generating' ? (
         <p className="flex items-center justify-center gap-2 rounded-lg bg-sky-50 px-3 py-3 text-sm text-sky-800" role="status">
