@@ -1,6 +1,6 @@
 // Stable keys shared with the database catalog. Labels and group order come from the catalog.
 export const ARENA_RESOURCES = [
-  'dashboard', 'spaces', 'publications', 'athletes', 'classes', 'stations', 'catalog', 'rotativo', 'loyalty',
+  'dashboard', 'spaces', 'publications', 'athletes', 'classes', 'championships', 'stations', 'catalog', 'rotativo', 'loyalty',
   'bookings.single', 'bookings.recurring', 'bookings.requests',
   'reports.customers', 'reports.payments', 'reports.stations',
   'finance.overview', 'finance.cash', 'finance.settings',

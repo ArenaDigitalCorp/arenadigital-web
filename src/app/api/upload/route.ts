@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { uploadToR2, arenaBannerKey, spaceImageKey } from "@/lib/r2Client";
+import { uploadToR2, arenaBannerKey, championshipImageKey, spaceImageKey } from "@/lib/r2Client";
 import { AuthorizationError, assertArenaResourceAccess, assertCourtAccess } from "@/lib/server-auth";
 import {
     UploadPolicyError,
@@ -14,7 +14,14 @@ import * as z from "zod";
 const uploadFieldsSchema = z.discriminatedUnion("type", [
     z.object({ type: z.literal("banner"), arenaId: z.string().uuid(), spaceId: z.null() }),
     z.object({ type: z.literal("space"), arenaId: z.string().uuid(), spaceId: z.string().uuid() }),
+    z.object({ type: z.literal("championship"), arenaId: z.string().uuid(), spaceId: z.null() }),
 ]);
+
+const uploadResource = {
+    banner: "settings.arena",
+    space: "spaces",
+    championship: "championships",
+} as const;
 
 export async function POST(request: NextRequest) {
     try {
@@ -30,11 +37,11 @@ export async function POST(request: NextRequest) {
         const fields = uploadFieldsSchema.parse({
             type: rawType,
             arenaId: formData.get("arenaId"),
-            spaceId: rawType === "banner" ? null : formData.get("spaceId"),
+            spaceId: rawType === "space" ? formData.get("spaceId") : null,
         });
         const accepted = validateUploadDescriptor(file);
 
-        await assertArenaResourceAccess(fields.arenaId, fields.type === 'banner' ? 'settings.arena' : 'spaces');
+        await assertArenaResourceAccess(fields.arenaId, uploadResource[fields.type]);
 
         if (!(await getArenaTermsStatus(fields.arenaId)).accepted_at) {
             return NextResponse.json({ error: "O titular precisa aceitar os Termos de Uso antes de publicar imagens da arena." }, { status: 403 });
@@ -47,6 +54,8 @@ export async function POST(request: NextRequest) {
         let key: string;
         if (fields.type === "banner") {
             key = arenaBannerKey(fields.arenaId, filename);
+        } else if (fields.type === "championship") {
+            key = championshipImageKey(fields.arenaId, filename);
         } else {
             await assertCourtAccess(fields.spaceId, fields.arenaId);
             key = spaceImageKey(fields.arenaId, fields.spaceId, filename);

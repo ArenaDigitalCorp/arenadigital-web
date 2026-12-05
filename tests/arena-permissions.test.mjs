@@ -65,9 +65,12 @@ test('tenant screens check their corresponding ACL resource', async () => {
     'src/app/dashboard/reports/[arenaId]/status-pagamentos/page.tsx',
     'src/app/dashboard/settings/products/[id]/page.tsx',
     'src/app/dashboard/settings/users/[arenaId]/page.tsx',
+    'src/app/dashboard/campeonatos/[arenaId]/page.tsx',
+    'src/app/dashboard/campeonatos/[arenaId]/novo/page.tsx',
+    'src/app/dashboard/campeonatos/[arenaId]/[id]/page.tsx',
   ]
 
-  const resources = ['spaces', 'spaces', 'finance.overview', 'reports.customers', 'reports.payments', 'catalog', 'settings.users']
+  const resources = ['spaces', 'spaces', 'finance.overview', 'reports.customers', 'reports.payments', 'catalog', 'settings.users', 'championships', 'championships', 'championships']
   for (const [index, page] of pages.entries()) {
     const contents = await source(page)
     assert.match(contents, new RegExp((resources[index] === 'settings.users' ? 'assertArenaAdminAccess' : 'assertArenaResourceAccess') + "\\((?:arenaId|id), '" + resources[index] + "'"), page)

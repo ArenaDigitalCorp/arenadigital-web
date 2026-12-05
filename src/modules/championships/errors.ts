@@ -1,0 +1,129 @@
+export const CHAMPIONSHIP_GENERIC_ERROR = 'Não foi possível concluir a operação. Tente novamente.'
+export const CHAMPIONSHIP_ACCESS_ERROR = 'Seu perfil não tem acesso aos campeonatos desta arena.'
+
+const OWN_CODES = new Set(['42501', 'P0002', '22023', '23503', '23505', '23514', '23P01', '55000'])
+
+const OWN_DETAILS = new Set([
+  'age_restriction',
+  'already_registered',
+  'below_min_entries',
+  'cancellation_closed',
+  'category_archived',
+  'championship_not_active',
+  'downstream_result_dependency',
+  'draw_has_results',
+  'draw_not_found',
+  'entry_limit',
+  'invalid_draw',
+  'invalid_format_config',
+  'invalid_partners',
+  'invalid_result',
+  'invalid_score',
+  'match_not_decided',
+  'match_not_ready',
+  'missing_categories',
+  'missing_fee',
+  'missing_location',
+  'missing_start',
+  'not_active',
+  'not_enough_entries',
+  'operation_reused',
+  'paid_registration',
+  'partner_unavailable',
+  'pending_payments',
+  'platform_blocked',
+  'reason_required',
+  'reason_too_long',
+  'registration_closed',
+  'registration_not_open',
+  'schedule_closed',
+  'schedule_court_invalid',
+  'schedule_court_not_allowed',
+  'schedule_court_without_time',
+  'schedule_items_invalid',
+  'schedule_match_decided',
+  'schedule_match_duplicated',
+  'schedule_match_invalid',
+  'schedule_match_not_found',
+  'schedule_outside_period',
+  'schedule_outside_window',
+  'schedule_settings_invalid',
+  'schedule_time_invalid',
+  'sold_out',
+  'stale_revision',
+  'window_court_conflict',
+  'window_court_not_found',
+  'window_has_matches',
+  'window_in_past',
+  'window_incomplete',
+  'window_invalid_range',
+  'window_outside_period',
+  'window_past',
+  'window_released',
+  'window_requires_arena',
+  'window_too_long',
+])
+
+export interface RpcErrorLike {
+  code?: string | null
+  message?: string | null
+  details?: string | null
+  hint?: string | null
+}
+
+export type ChampionshipFailure = { success: false; error: string; code?: string; blockingMatchId?: string }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export class ChampionshipActionError extends Error {
+  readonly code: string | null
+  readonly detail: string | null
+  readonly hint: string | null
+
+  constructor(message: string, code: string | null = null, detail: string | null = null, hint: string | null = null) {
+    super(message)
+    this.name = 'ChampionshipActionError'
+    this.code = code
+    this.detail = detail
+    this.hint = hint
+  }
+}
+
+export function championshipErrorMessage(error: RpcErrorLike | null | undefined): string {
+  const code = error?.code ?? ''
+  const message = error?.message?.trim() ?? ''
+  const detail = error?.details?.trim() ?? ''
+  if (code === '42501' && (!message || /^permission denied/i.test(message))) return CHAMPIONSHIP_ACCESS_ERROR
+  if (!OWN_CODES.has(code) || !message) return CHAMPIONSHIP_GENERIC_ERROR
+  if (detail && !OWN_DETAILS.has(detail)) return CHAMPIONSHIP_GENERIC_ERROR
+  return message
+}
+
+export function toChampionshipActionError(error: RpcErrorLike): ChampionshipActionError {
+  return new ChampionshipActionError(
+    championshipErrorMessage(error),
+    error.code ?? null,
+    error.details?.trim() || null,
+    error.hint?.trim() || null,
+  )
+}
+
+function actionFailure(error: ChampionshipActionError): ChampionshipFailure {
+  const failure: ChampionshipFailure = { success: false, error: error.message }
+  if (error.detail === 'stale_revision') failure.code = 'stale'
+  if (error.detail === 'downstream_result_dependency') {
+    failure.code = error.detail
+    if (error.hint && UUID_PATTERN.test(error.hint)) failure.blockingMatchId = error.hint
+  }
+  return failure
+}
+
+export function championshipFailure(error: unknown, fallback = CHAMPIONSHIP_GENERIC_ERROR): ChampionshipFailure {
+  if (error instanceof ChampionshipActionError) return actionFailure(error)
+  if (error instanceof Error && error.name === 'AuthorizationError') return { success: false, error: error.message }
+  if (error instanceof Error && error.name === 'ZodError') {
+    const issues = (error as Error & { issues?: { message?: string }[] }).issues
+    return { success: false, error: issues?.[0]?.message ?? fallback }
+  }
+  return { success: false, error: fallback }
+}

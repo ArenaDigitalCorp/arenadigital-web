@@ -17,6 +17,7 @@ import {
   UserCog,
   UsersRound,
   WalletCards,
+  Trophy,
   X,
   type LucideIcon,
 } from "lucide-react"
@@ -43,6 +44,7 @@ const NAVIGATION: Array<{ label: string; items: NavigationItem[] }> = [
       { href: "/admin/arenas", label: "Arenas", description: "Clientes e catálogo", icon: Building2 },
       { href: "/admin/imports", label: "Importação", description: "Descoberta em lote", icon: Database },
       { href: "/admin/athletes", label: "Atletas", description: "Comunidade do app", icon: UsersRound },
+      { href: "/admin/campeonatos", label: "Campeonatos", description: "Eventos de todas as arenas", icon: Trophy },
       { href: "/admin/moderation", label: "Denúncias", description: "Moderação de conteúdo do app", icon: Flag },
       { href: "/admin/users", label: "Usuários", description: "Identidade e acesso", icon: UserCog },
     ],
