@@ -2711,6 +2711,984 @@ export type Database = {
           },
         ]
       }
+      championship_categories: {
+        Row: {
+          archived_at: string | null
+          arena_id: string
+          capacity: number | null
+          cash_hold_hours: number
+          championship_id: string
+          composition: string
+          created_at: string
+          division: string | null
+          draw_status: string
+          fee: number
+          format: string
+          format_config: Json
+          id: string
+          level_id: string | null
+          max_age: number | null
+          min_age: number | null
+          min_entries: number | null
+          name: string
+          position: number
+          registration_closes_at: string | null
+          registration_opens_at: string | null
+          revision: number
+          sport_id: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          arena_id: string
+          capacity?: number | null
+          cash_hold_hours?: number
+          championship_id: string
+          composition: string
+          created_at?: string
+          division?: string | null
+          draw_status?: string
+          fee?: number
+          format: string
+          format_config?: Json
+          id?: string
+          level_id?: string | null
+          max_age?: number | null
+          min_age?: number | null
+          min_entries?: number | null
+          name: string
+          position?: number
+          registration_closes_at?: string | null
+          registration_opens_at?: string | null
+          revision?: number
+          sport_id: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          arena_id?: string
+          capacity?: number | null
+          cash_hold_hours?: number
+          championship_id?: string
+          composition?: string
+          created_at?: string
+          division?: string | null
+          draw_status?: string
+          fee?: number
+          format?: string
+          format_config?: Json
+          id?: string
+          level_id?: string | null
+          max_age?: number | null
+          min_age?: number | null
+          min_entries?: number | null
+          name?: string
+          position?: number
+          registration_closes_at?: string | null
+          registration_opens_at?: string | null
+          revision?: number
+          sport_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_categories_championship_fkey"
+            columns: ["championship_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championships"
+            referencedColumns: ["id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_categories_level_id_fkey"
+            columns: ["level_id"]
+            isOneToOne: false
+            referencedRelation: "nivel_habilidade_esporte"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_categories_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      championship_court_windows: {
+        Row: {
+          arena_id: string
+          booking_id: string
+          championship_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+        }
+        Insert: {
+          arena_id: string
+          booking_id: string
+          championship_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+        }
+        Update: {
+          arena_id?: string
+          booking_id?: string
+          championship_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_court_windows_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_court_windows_championship_fkey"
+            columns: ["championship_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championships"
+            referencedColumns: ["id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_court_windows_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      championship_group_entries: {
+        Row: {
+          arena_id: string
+          category_id: string
+          created_at: string
+          draw_lot: number
+          group_id: string
+          position: number
+          registration_id: string
+        }
+        Insert: {
+          arena_id: string
+          category_id: string
+          created_at?: string
+          draw_lot: number
+          group_id: string
+          position: number
+          registration_id: string
+        }
+        Update: {
+          arena_id?: string
+          category_id?: string
+          created_at?: string
+          draw_lot?: number
+          group_id?: string
+          position?: number
+          registration_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_group_entries_group_fkey"
+            columns: ["group_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_groups"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_group_entries_registration_fkey"
+            columns: ["registration_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_registrations"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+        ]
+      }
+      championship_groups: {
+        Row: {
+          arena_id: string
+          category_id: string
+          championship_id: string
+          created_at: string
+          id: string
+          name: string
+          position: number
+        }
+        Insert: {
+          arena_id: string
+          category_id: string
+          championship_id: string
+          created_at?: string
+          id?: string
+          name: string
+          position: number
+        }
+        Update: {
+          arena_id?: string
+          category_id?: string
+          championship_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_groups_category_fkey"
+            columns: ["category_id", "championship_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_categories"
+            referencedColumns: ["id", "championship_id", "arena_id"]
+          },
+        ]
+      }
+      championship_match_events: {
+        Row: {
+          action: string
+          actor_user_id: string | null
+          arena_id: string
+          category_id: string
+          championship_id: string
+          created_at: string
+          id: string
+          match_id: string | null
+          operation_id: string
+          payload: Json
+          reason: string | null
+        }
+        Insert: {
+          action: string
+          actor_user_id?: string | null
+          arena_id: string
+          category_id: string
+          championship_id: string
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          operation_id: string
+          payload?: Json
+          reason?: string | null
+        }
+        Update: {
+          action?: string
+          actor_user_id?: string | null
+          arena_id?: string
+          category_id?: string
+          championship_id?: string
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          operation_id?: string
+          payload?: Json
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_match_events_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_match_events_category_fkey"
+            columns: ["category_id", "championship_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_categories"
+            referencedColumns: ["id", "championship_id", "arena_id"]
+          },
+        ]
+      }
+      championship_matches: {
+        Row: {
+          arena_id: string
+          category_id: string
+          championship_id: string
+          court_id: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          entry_a_id: string | null
+          entry_b_id: string | null
+          group_id: string | null
+          id: string
+          next_loser_match_id: string | null
+          next_loser_slot: string | null
+          next_winner_match_id: string | null
+          next_winner_slot: string | null
+          number: number
+          outcome: string | null
+          position: number
+          revision: number
+          round: number
+          scheduled_at: string | null
+          score: Json | null
+          source_a_group_id: string | null
+          source_a_rank: number | null
+          source_b_group_id: string | null
+          source_b_rank: number | null
+          stage: string
+          status: string
+          updated_at: string
+          winner_slot: string | null
+        }
+        Insert: {
+          arena_id: string
+          category_id: string
+          championship_id: string
+          court_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          entry_a_id?: string | null
+          entry_b_id?: string | null
+          group_id?: string | null
+          id?: string
+          next_loser_match_id?: string | null
+          next_loser_slot?: string | null
+          next_winner_match_id?: string | null
+          next_winner_slot?: string | null
+          number: number
+          outcome?: string | null
+          position: number
+          revision?: number
+          round: number
+          scheduled_at?: string | null
+          score?: Json | null
+          source_a_group_id?: string | null
+          source_a_rank?: number | null
+          source_b_group_id?: string | null
+          source_b_rank?: number | null
+          stage: string
+          status?: string
+          updated_at?: string
+          winner_slot?: string | null
+        }
+        Update: {
+          arena_id?: string
+          category_id?: string
+          championship_id?: string
+          court_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          entry_a_id?: string | null
+          entry_b_id?: string | null
+          group_id?: string | null
+          id?: string
+          next_loser_match_id?: string | null
+          next_loser_slot?: string | null
+          next_winner_match_id?: string | null
+          next_winner_slot?: string | null
+          number?: number
+          outcome?: string | null
+          position?: number
+          revision?: number
+          round?: number
+          scheduled_at?: string | null
+          score?: Json | null
+          source_a_group_id?: string | null
+          source_a_rank?: number | null
+          source_b_group_id?: string | null
+          source_b_rank?: number | null
+          stage?: string
+          status?: string
+          updated_at?: string
+          winner_slot?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_matches_court_fkey"
+            columns: ["court_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "courts"
+            referencedColumns: ["id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_matches_category_fkey"
+            columns: ["category_id", "championship_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_categories"
+            referencedColumns: ["id", "championship_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_matches_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_matches_entry_a_fkey"
+            columns: ["entry_a_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_registrations"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_matches_entry_b_fkey"
+            columns: ["entry_b_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_registrations"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_matches_group_fkey"
+            columns: ["group_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_groups"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_matches_next_loser_fkey"
+            columns: ["next_loser_match_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_matches"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_matches_next_winner_fkey"
+            columns: ["next_winner_match_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_matches"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_matches_source_a_group_fkey"
+            columns: ["source_a_group_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_groups"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_matches_source_b_group_fkey"
+            columns: ["source_b_group_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_groups"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+        ]
+      }
+      championship_registration_members: {
+        Row: {
+          arena_id: string
+          athlete_id: string
+          category_id: string
+          created_at: string
+          position: number
+          registration_id: string
+        }
+        Insert: {
+          arena_id: string
+          athlete_id: string
+          category_id: string
+          created_at?: string
+          position: number
+          registration_id: string
+        }
+        Update: {
+          arena_id?: string
+          athlete_id?: string
+          category_id?: string
+          created_at?: string
+          position?: number
+          registration_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_registration_members_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "atleta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_registration_members_registration_fkey"
+            columns: ["registration_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_registrations"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+        ]
+      }
+      championship_registration_payment_events: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          event_type: string
+          id: string
+          payload: Json | null
+          payment_id: string | null
+          processed_at: string | null
+          provider: string
+          provider_event_id: string
+          received_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          event_type: string
+          id?: string
+          payload?: Json | null
+          payment_id?: string | null
+          processed_at?: string | null
+          provider?: string
+          provider_event_id: string
+          received_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          event_type?: string
+          id?: string
+          payload?: Json | null
+          payment_id?: string | null
+          processed_at?: string | null
+          provider?: string
+          provider_event_id?: string
+          received_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_registration_payment_events_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "championship_registration_payments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      championship_registration_payments: {
+        Row: {
+          amount_cents: number
+          arena_id: string
+          athlete_id: string
+          attempt_count: number
+          category_id: string
+          commission_fixed_cents: number
+          commission_mode: string
+          commission_settled: boolean
+          created_at: string
+          external_reference: string
+          gateway_customer_id: string | null
+          gateway_payment_id: string | null
+          id: string
+          idempotency_key: string
+          last_error: Json | null
+          merchant_model: string
+          paid_at: string | null
+          pix_expires_at: string
+          pix_payload: string | null
+          pix_qr_code_base64: string | null
+          platform_fee_amount_cents: number | null
+          platform_fee_basis_points: number
+          platform_split_refusal_reason: string | null
+          platform_split_status: string
+          provider: string
+          provider_account_id: string
+          provider_net_amount_cents: number | null
+          reconciliation_required: boolean
+          registration_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_cents: number
+          arena_id: string
+          athlete_id: string
+          attempt_count?: number
+          category_id: string
+          commission_fixed_cents?: number
+          commission_mode: string
+          commission_settled?: boolean
+          created_at?: string
+          external_reference: string
+          gateway_customer_id?: string | null
+          gateway_payment_id?: string | null
+          id?: string
+          idempotency_key: string
+          last_error?: Json | null
+          merchant_model: string
+          paid_at?: string | null
+          pix_expires_at: string
+          pix_payload?: string | null
+          pix_qr_code_base64?: string | null
+          platform_fee_amount_cents?: number | null
+          platform_fee_basis_points: number
+          platform_split_refusal_reason?: string | null
+          platform_split_status?: string
+          provider?: string
+          provider_account_id: string
+          provider_net_amount_cents?: number | null
+          reconciliation_required?: boolean
+          registration_id: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          arena_id?: string
+          athlete_id?: string
+          attempt_count?: number
+          category_id?: string
+          commission_fixed_cents?: number
+          commission_mode?: string
+          commission_settled?: boolean
+          created_at?: string
+          external_reference?: string
+          gateway_customer_id?: string | null
+          gateway_payment_id?: string | null
+          id?: string
+          idempotency_key?: string
+          last_error?: Json | null
+          merchant_model?: string
+          paid_at?: string | null
+          pix_expires_at?: string
+          pix_payload?: string | null
+          pix_qr_code_base64?: string | null
+          platform_fee_amount_cents?: number | null
+          platform_fee_basis_points?: number
+          platform_split_refusal_reason?: string | null
+          platform_split_status?: string
+          provider?: string
+          provider_account_id?: string
+          provider_net_amount_cents?: number | null
+          reconciliation_required?: boolean
+          registration_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_registration_payments_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "atleta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_registration_payments_registration_fkey"
+            columns: ["registration_id", "category_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_registrations"
+            referencedColumns: ["id", "category_id", "arena_id"]
+          },
+        ]
+      }
+      championship_registration_refunds: {
+        Row: {
+          amount_cents: number
+          attempt_count: number
+          completed_at: string | null
+          created_at: string
+          last_error: Json | null
+          payment_id: string
+          provider_refund_id: string | null
+          reason: string
+          requested_at: string
+          requested_by: string | null
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          amount_cents: number
+          attempt_count?: number
+          completed_at?: string | null
+          created_at?: string
+          last_error?: Json | null
+          payment_id: string
+          provider_refund_id?: string | null
+          reason: string
+          requested_at?: string
+          requested_by?: string | null
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          attempt_count?: number
+          completed_at?: string | null
+          created_at?: string
+          last_error?: Json | null
+          payment_id?: string
+          provider_refund_id?: string | null
+          reason?: string
+          requested_at?: string
+          requested_by?: string | null
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_registration_refunds_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: true
+            referencedRelation: "championship_registration_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_registration_refunds_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      championship_registrations: {
+        Row: {
+          arena_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          category_id: string
+          championship_id: string
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          expired_at: string | null
+          fee: number
+          hold_expires_at: string | null
+          id: string
+          operation_id: string
+          paid_at: string | null
+          payment_status: string
+          registered_by_user_id: string | null
+          revision: number
+          seed: number | null
+          source: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          arena_id: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          category_id: string
+          championship_id: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          expired_at?: string | null
+          fee?: number
+          hold_expires_at?: string | null
+          id?: string
+          operation_id: string
+          paid_at?: string | null
+          payment_status: string
+          registered_by_user_id?: string | null
+          revision?: number
+          seed?: number | null
+          source: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          arena_id?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          category_id?: string
+          championship_id?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          expired_at?: string | null
+          fee?: number
+          hold_expires_at?: string | null
+          id?: string
+          operation_id?: string
+          paid_at?: string | null
+          payment_status?: string
+          registered_by_user_id?: string | null
+          revision?: number
+          seed?: number | null
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_registrations_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_registrations_category_fkey"
+            columns: ["category_id", "championship_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_categories"
+            referencedColumns: ["id", "championship_id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_registrations_confirmed_by_fkey"
+            columns: ["confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_registrations_registered_by_user_id_fkey"
+            columns: ["registered_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      championships: {
+        Row: {
+          age_range_label: string | null
+          arena_id: string
+          banner_url: string | null
+          blocked_at: string | null
+          blocked_by: string | null
+          blocked_reason: string | null
+          cancel_reason: string | null
+          cancellation_policy: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          contact_email: string | null
+          contact_phone: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          ends_at: string | null
+          finished_at: string | null
+          id: string
+          location_details: string | null
+          location_kind: string
+          max_entries_per_athlete: number | null
+          name: string
+          organizer_display_name: string | null
+          participation_mode: string
+          published_at: string | null
+          regulation: string | null
+          revision: number
+          schedule_interval_minutes: number
+          schedule_match_minutes: number
+          schedule_tolerance_minutes: number
+          starts_at: string | null
+          status: string
+          target_audience: string | null
+          updated_at: string
+        }
+        Insert: {
+          age_range_label?: string | null
+          arena_id: string
+          banner_url?: string | null
+          blocked_at?: string | null
+          blocked_by?: string | null
+          blocked_reason?: string | null
+          cancel_reason?: string | null
+          cancellation_policy?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_at?: string | null
+          finished_at?: string | null
+          id?: string
+          location_details?: string | null
+          location_kind?: string
+          max_entries_per_athlete?: number | null
+          name: string
+          organizer_display_name?: string | null
+          participation_mode?: string
+          published_at?: string | null
+          regulation?: string | null
+          revision?: number
+          schedule_interval_minutes?: number
+          schedule_match_minutes?: number
+          schedule_tolerance_minutes?: number
+          starts_at?: string | null
+          status?: string
+          target_audience?: string | null
+          updated_at?: string
+        }
+        Update: {
+          age_range_label?: string | null
+          arena_id?: string
+          banner_url?: string | null
+          blocked_at?: string | null
+          blocked_by?: string | null
+          blocked_reason?: string | null
+          cancel_reason?: string | null
+          cancellation_policy?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_at?: string | null
+          finished_at?: string | null
+          id?: string
+          location_details?: string | null
+          location_kind?: string
+          max_entries_per_athlete?: number | null
+          name?: string
+          organizer_display_name?: string | null
+          participation_mode?: string
+          published_at?: string | null
+          regulation?: string | null
+          revision?: number
+          schedule_interval_minutes?: number
+          schedule_match_minutes?: number
+          schedule_tolerance_minutes?: number
+          starts_at?: string | null
+          status?: string
+          target_audience?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championships_arena_id_fkey"
+            columns: ["arena_id"]
+            isOneToOne: false
+            referencedRelation: "arenas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championships_blocked_by_fkey"
+            columns: ["blocked_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championships_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championships_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comentario_escopo: {
         Row: {
           escopo: string
@@ -6445,6 +7423,60 @@ export type Database = {
         }
         Returns: Json
       }
+      get_championship_schedule: {
+        Args: { p_championship_id: string }
+        Returns: Json
+      }
+      platform_add_championship_note: {
+        Args: { p_body: string; p_championship_id: string }
+        Returns: Json
+      }
+      platform_get_championship: {
+        Args: { p_championship_id: string }
+        Returns: Json
+      }
+      platform_list_championships: {
+        Args: {
+          p_arena_id?: string
+          p_limit?: number
+          p_offset?: number
+          p_only_blocked?: boolean
+          p_search?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
+      platform_set_championship_block: {
+        Args: { p_action: string; p_championship_id: string; p_reason?: string }
+        Returns: Json
+      }
+      release_championship_court_window: {
+        Args: { p_window_id: string }
+        Returns: Json
+      }
+      reserve_championship_court_window: {
+        Args: {
+          p_championship_id: string
+          p_court_id: string
+          p_ends_at: string
+          p_starts_at: string
+        }
+        Returns: Json
+      }
+      save_championship_schedule_settings: {
+        Args: {
+          p_championship_id: string
+          p_expected_revision: number
+          p_interval_minutes: number
+          p_match_minutes: number
+          p_tolerance_minutes: number
+        }
+        Returns: Json
+      }
+      schedule_championship_matches: {
+        Args: { p_championship_id: string; p_items: Json }
+        Returns: Json
+      }
       start_asaas_subscription_checkout: {
         Args: { p_operation_id: string; p_gateway_customer_id: string }
         Returns: boolean
@@ -6810,6 +7842,10 @@ export type Database = {
         }
         Returns: Json
       }
+      archive_championship_category: {
+        Args: { p_category_id: string; p_expected_revision: number }
+        Returns: Json
+      }
       assert_athlete_connection_peer_acceptance_slot: {
         Args: { p_atleta_id: string }
         Returns: undefined
@@ -6841,6 +7877,15 @@ export type Database = {
       athlete_connection_usage_count: {
         Args: { p_atleta_id: string }
         Returns: number
+      }
+      backoffice_register_championship_entry: {
+        Args: {
+          p_athlete_ids: string[]
+          p_category_id: string
+          p_operation_id: string
+          p_payment_method_id?: string
+        }
+        Returns: Json
       }
       begin_booking_payment_refund: {
         Args: {
@@ -6887,6 +7932,19 @@ export type Database = {
       can_view_court_sport: { Args: { p_court_id: string }; Returns: boolean }
       can_view_open_game: { Args: { p_open_game_id: string }; Returns: boolean }
       can_view_team: { Args: { p_team_id: string }; Returns: boolean }
+      cancel_championship: {
+        Args: {
+          p_championship_id: string
+          p_expected_revision: number
+          p_reason: string
+          p_refund_paid: boolean
+        }
+        Returns: Json
+      }
+      cancel_championship_registration: {
+        Args: { p_reason: string; p_refund: boolean; p_registration_id: string }
+        Returns: Json
+      }
       cancel_monthly_plan_atomic: {
         Args: { p_arena_id: string; p_plan_id: string }
         Returns: Json
@@ -6896,6 +7954,10 @@ export type Database = {
         Returns: Database["public"]["Tables"]["app_booking_requests"]["Row"]
       }
       cancel_my_booking: { Args: { p_booking_id: string }; Returns: string }
+      cancel_my_championship_registration: {
+        Args: { p_reason?: string; p_registration_id: string }
+        Returns: Json
+      }
       cancel_open_game_request: {
         Args: { p_request_id: string }
         Returns: string
@@ -7367,6 +8429,10 @@ export type Database = {
         }
         Returns: string
       }
+      confirm_championship_registration_cash: {
+        Args: { p_payment_method_id: string; p_registration_id: string }
+        Returns: Json
+      }
       confirm_monthly_plan_month_atomic: {
         Args: {
           p_arena_id: string
@@ -7642,6 +8708,15 @@ export type Database = {
       delete_my_account: { Args: never; Returns: boolean }
       delete_my_athlete_account_internal: { Args: never; Returns: boolean }
       disablelongtransactions: { Args: never; Returns: string }
+      discard_championship_category_draw: {
+        Args: {
+          p_category_id: string
+          p_expected_revision: number
+          p_operation_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
       dropgeometrycolumn:
         | {
             Args: {
@@ -7899,6 +8974,10 @@ export type Database = {
           start_time: string
         }[]
       }
+      get_arena_championship: {
+        Args: { p_championship_id: string }
+        Returns: Json
+      }
       get_arena_finance_daily_totals: {
         Args: { p_arena_id: string; p_end_date: string; p_start_date: string }
         Returns: {
@@ -7919,6 +8998,14 @@ export type Database = {
         }[]
       }
       get_arena_presence: { Args: { p_arena_id: string }; Returns: number }
+      get_championship_category_competition: {
+        Args: { p_category_id: string }
+        Returns: Json
+      }
+      get_championship_detail: {
+        Args: { p_championship_id: string }
+        Returns: Json
+      }
       get_current_athlete: {
         Args: never
         Returns: {
@@ -8019,6 +9106,7 @@ export type Database = {
           review_note: string | null
         }[]
       }
+      list_arena_championships: { Args: { p_arena_id: string }; Returns: Json }
       list_arena_claim_requests: {
         Args: { p_actor_user_id: string; p_limit?: number; p_status?: string }
         Returns: {
@@ -8047,6 +9135,16 @@ export type Database = {
           reason: string
           updated_at: string
         }[]
+      }
+      list_my_championship_registrations: { Args: never; Returns: Json }
+      list_open_championships: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_only_open?: boolean
+          p_sport_id?: string
+        }
+        Returns: Json
       }
       list_platform_arena_metadata: {
         Args: { p_actor_user_id: string }
@@ -8154,6 +9252,15 @@ export type Database = {
         }
         Returns: Json
       }
+      persist_championship_category_draw: {
+        Args: {
+          p_category_id: string
+          p_draw: Json
+          p_expected_revision: number
+          p_operation_id: string
+        }
+        Returns: Json
+      }
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
         | { Args: { use_typmod?: boolean }; Returns: string }
@@ -8212,6 +9319,10 @@ export type Database = {
         }
         Returns: string
       }
+      publish_championship: {
+        Args: { p_championship_id: string; p_expected_revision: number }
+        Returns: Json
+      }
       purchase_backoffice_rotativo_credits: {
         Args: {
           p_arena_id: string
@@ -8254,6 +9365,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      record_championship_match_result: {
+        Args: {
+          p_expected_revision: number
+          p_match_id: string
+          p_operation_id: string
+          p_result: Json
+        }
+        Returns: Json
+      }
       record_edge_function_failure: {
         Args: {
           p_correlation_id?: string
@@ -8261,6 +9381,14 @@ export type Database = {
           p_function_name: string
         }
         Returns: undefined
+      }
+      register_championship_entry: {
+        Args: {
+          p_category_id: string
+          p_operation_id: string
+          p_partner_athlete_ids: string[]
+        }
+        Returns: Json
       }
       register_mensalista_payment_atomic: {
         Args: {
@@ -8357,6 +9485,15 @@ export type Database = {
       remove_team_member: {
         Args: { p_member_athlete_id: string; p_team_id: string }
         Returns: string
+      }
+      reopen_championship_match_result: {
+        Args: {
+          p_expected_revision: number
+          p_match_id: string
+          p_operation_id: string
+          p_reason: string
+        }
+        Returns: Json
       }
       replace_backoffice_rotativo_packages: {
         Args: { p_arena_id: string; p_packages: Json }
@@ -8549,6 +9686,24 @@ export type Database = {
           p_slots: Json
           p_sport_id: string
           p_update_booking_id: string
+        }
+        Returns: Json
+      }
+      save_championship: {
+        Args: {
+          p_arena_id: string
+          p_championship_id: string
+          p_expected_revision: number
+          p_payload: Json
+        }
+        Returns: Json
+      }
+      save_championship_category: {
+        Args: {
+          p_category_id: string
+          p_championship_id: string
+          p_expected_revision: number
+          p_payload: Json
         }
         Returns: Json
       }

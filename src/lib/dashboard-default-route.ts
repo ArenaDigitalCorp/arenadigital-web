@@ -11,6 +11,7 @@ type DashboardSection =
   | 'rotativo'
   | 'athletes'
   | 'turmas'
+  | 'campeonatos'
   | 'users'
   | 'subscription'
   | 'whatsapp'
@@ -40,6 +41,7 @@ function sectionPath(section: DashboardSection, arena: ArenaSummary): string | n
     case 'whatsapp': return has('settings.whatsapp') ? `/dashboard/settings/whatsapp/${id}` : null
     case 'templates-mensagens': return has('settings.templates') ? `/dashboard/settings/templates-mensagens/${id}` : null
     case 'turmas': return has('classes') ? `/dashboard/turmas/${id}` : null
+    case 'campeonatos': return has('championships') ? `/dashboard/campeonatos/${id}` : null
     case 'notifications': return ['dashboard','rotativo','bookings.single'].some(has) ? `/dashboard/notifications/${id}` : null
     default: return has(section) ? `/dashboard/${section}/${id}` : null
   }

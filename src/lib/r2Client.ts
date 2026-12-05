@@ -34,6 +34,10 @@ export function arenaBannerKey(arenaId: string, filename: string): string {
     return `arenas/${arenaId}/banner/${filename}`
 }
 
+export function championshipImageKey(arenaId: string, filename: string): string {
+    return `arenas/${arenaId}/championships/${filename}`
+}
+
 export function spaceImageKey(arenaId: string, spaceId: string, filename: string): string {
     return `arenas/${arenaId}/spaces/${spaceId}/${filename}`
 }

@@ -114,6 +114,12 @@ export const CLEANUP_MODULES = [
     "description": "Pacotes e valores de compra de créditos oferecidos pela arena."
   },
   {
+    "id": "championships",
+    "group": "Campeonatos",
+    "label": "Campeonatos",
+    "description": "Campeonatos inteiros com categorias, inscrições, chaves e resultados. Inscrições pagas no caixa levam junto os lançamentos financeiros; campeonatos com cobrança Pix ficam preservados."
+  },
+  {
     "id": "athlete_links",
     "group": "Pessoas",
     "label": "Atletas da arena",
