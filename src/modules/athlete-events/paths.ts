@@ -1,0 +1,88 @@
+export const EVENTS_HOME = '/eventos'
+export const EVENTS_SIGN_IN = '/eventos/entrar'
+export const EVENTS_SIGN_UP = '/eventos/cadastro'
+export const EVENTS_FORGOT_PASSWORD = '/eventos/recuperar-senha'
+export const EVENTS_NEW_PASSWORD = '/eventos/nova-senha'
+export const EVENTS_MY_REGISTRATIONS = '/eventos/minhas-inscricoes'
+
+const AUTH_PAGES = new Set([EVENTS_SIGN_IN, EVENTS_SIGN_UP, EVENTS_FORGOT_PASSWORD])
+const PARSE_ORIGIN = 'http://eventos.invalid'
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value)
+}
+
+export function normalizeEventsPath(value: string | null | undefined): string | null {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 512) return null
+  if (!value.startsWith('/') || value.startsWith('//') || /[\\\s\u0000-\u001f\u007f]/.test(value)) return null
+  let url: URL
+  try {
+    url = new URL(value, PARSE_ORIGIN)
+  } catch {
+    return null
+  }
+  if (url.origin !== PARSE_ORIGIN) return null
+  if (url.pathname !== EVENTS_HOME && !url.pathname.startsWith(`${EVENTS_HOME}/`)) return null
+  return `${url.pathname}${url.search}${url.hash}`
+}
+
+export function isEventsPath(value: string | null | undefined): boolean {
+  return normalizeEventsPath(value) !== null
+}
+
+export function postAuthPath(value: string | null | undefined): string {
+  const path = normalizeEventsPath(value)
+  if (!path) return EVENTS_HOME
+  const pathname = path.split(/[?#]/, 1)[0]
+  return AUTH_PAGES.has(pathname) ? EVENTS_HOME : path
+}
+
+function withNext(base: string, next: string | null | undefined) {
+  const target = next ? postAuthPath(next) : EVENTS_HOME
+  return target === EVENTS_HOME ? base : `${base}?next=${encodeURIComponent(target)}`
+}
+
+export type SignInNotice = 'link' | 'gestor' | 'perfil'
+
+const SIGN_IN_NOTICES: ReadonlySet<string> = new Set<SignInNotice>(['link', 'gestor', 'perfil'])
+
+export function isSignInNotice(value: unknown): value is SignInNotice {
+  return typeof value === 'string' && SIGN_IN_NOTICES.has(value)
+}
+
+export function signInPath(next?: string | null, notice?: SignInNotice) {
+  const base = withNext(EVENTS_SIGN_IN, next)
+  return notice ? `${base}${base.includes('?') ? '&' : '?'}aviso=${notice}` : base
+}
+
+export function signUpPath(next?: string | null) {
+  return withNext(EVENTS_SIGN_UP, next)
+}
+
+export function authCallbackPath(next: string) {
+  return `/auth/callback?next=${encodeURIComponent(normalizeEventsPath(next) ?? EVENTS_HOME)}`
+}
+
+export function championshipPath(championshipId: string) {
+  return `${EVENTS_HOME}/${championshipId}`
+}
+
+export function registrationPath(championshipId: string, categoryId?: string | null) {
+  const base = `${EVENTS_HOME}/${championshipId}/inscricao`
+  return categoryId ? `${base}?categoria=${encodeURIComponent(categoryId)}` : base
+}
+
+export function bracketPath(championshipId: string, categoryId?: string | null) {
+  const base = `${EVENTS_HOME}/${championshipId}/chave`
+  return categoryId ? `${base}?categoria=${encodeURIComponent(categoryId)}` : base
+}
+
+export function paymentPath(registrationId: string) {
+  return `${EVENTS_HOME}/inscricoes/${registrationId}/pagamento`
+}
+
+export function singleParam(value: string | string[] | undefined): string | null {
+  const first = Array.isArray(value) ? value[0] : value
+  return first?.trim() ? first : null
+}

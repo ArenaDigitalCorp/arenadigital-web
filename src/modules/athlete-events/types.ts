@@ -1,0 +1,161 @@
+import type {
+  CategoryCompetition,
+  CategoryRegistrationState,
+  ChampionshipFormat,
+  ChampionshipStatus,
+  Composition,
+  Division,
+  DrawStatus,
+  LocationKind,
+  ParticipationMode,
+  PaymentStatus,
+  PixPaymentStatus,
+  RegistrationPixSummary,
+  RegistrationStatus,
+} from '@/modules/championships/types'
+
+export type AthleteActionResult<T> = { success: true; data: T } | { success: false; error: string; code?: string }
+
+export interface PublicChampionshipListItem {
+  id: string
+  name: string
+  status: ChampionshipStatus
+  banner_url: string | null
+  starts_at: string | null
+  ends_at: string | null
+  location_kind: LocationKind
+  organizer_display_name: string | null
+  participation_mode: ParticipationMode
+  arena: { id: string; name: string; neighborhood: string | null; address: string | null }
+  sports: string[]
+  min_fee: string | number | null
+  registration_state: CategoryRegistrationState
+}
+
+export interface PublicCategory {
+  id: string
+  name: string
+  sport_id: string | null
+  sport_name: string | null
+  division: Division | null
+  level_name: string | null
+  min_age: number | null
+  max_age: number | null
+  composition: Composition
+  capacity: number | null
+  occupied: number
+  fee: string | number | null
+  cash_hold_hours: number | null
+  registration_opens_at: string | null
+  registration_closes_at: string | null
+  format: ChampionshipFormat
+  registration_state: CategoryRegistrationState
+  draw_status: DrawStatus
+  entries: { id: string; label: string }[]
+}
+
+export interface PublicChampionshipDetail {
+  id: string
+  name: string
+  description: string | null
+  status: ChampionshipStatus
+  banner_url: string | null
+  organizer_display_name: string | null
+  contact_phone: string | null
+  contact_email: string | null
+  target_audience: string | null
+  age_range_label: string | null
+  starts_at: string | null
+  ends_at: string | null
+  location_kind: LocationKind
+  location_details: string | null
+  participation_mode: ParticipationMode
+  max_entries_per_athlete: number | null
+  cancellation_policy: string | null
+  regulation: string | null
+  arena: {
+    id: string
+    name: string
+    address: string | null
+    number: string | null
+    complement: string | null
+    neighborhood: string | null
+    zip_code: string | null
+    phone: string | null
+    banner_url: string | null
+  }
+  categories: PublicCategory[]
+}
+
+export interface MyRegistrationMember {
+  athlete_id: string
+  name: string
+  photo_url: string | null
+  position: number
+}
+
+export interface MyRegistration {
+  id: string
+  status: RegistrationStatus
+  payment_status: PaymentStatus
+  fee: string | number | null
+  hold_expires_at: string | null
+  created_at: string
+  cancelled_at: string | null
+  cancel_reason: string | null
+  registered_by_me: boolean
+  can_cancel: boolean
+  pix_available: boolean
+  pix: RegistrationPixSummary | null
+  category: { id: string; name: string; composition: Composition; division: Division | null; sport_name: string | null }
+  championship: {
+    id: string
+    name: string
+    status: ChampionshipStatus
+    starts_at: string | null
+    ends_at: string | null
+    banner_url: string | null
+    arena_id: string
+    arena_name: string | null
+  }
+  members: MyRegistrationMember[]
+}
+
+export type RegistrationWriteResult = MyRegistration & { replayed?: boolean }
+
+export interface RegistrationPixCharge {
+  id: string
+  status: PixPaymentStatus
+  amount_cents: number
+  pix_expires_at: string | null
+  paid_at: string | null
+  pix_payload: string | null
+  pix_qr_code_base64: string | null
+}
+
+export interface RegistrationPaymentView {
+  registration: MyRegistration
+  payment: RegistrationPixCharge | null
+}
+
+export interface ChampionshipPartner {
+  athlete_id: string
+  name: string
+}
+
+export interface PublicCompetitionEntry {
+  id: string
+  label: string
+  seed: number | null
+  members: { name: string; photo_url: string | null }[]
+}
+
+export type PublicCompetition = Omit<CategoryCompetition, 'entries' | 'events' | 'can_manage'> & {
+  can_manage: false
+  entries: PublicCompetitionEntry[]
+  events: null
+}
+
+export interface CurrentAthlete {
+  athleteId: string
+}

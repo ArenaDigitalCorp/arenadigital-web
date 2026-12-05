@@ -19,6 +19,7 @@ import {
     ClipboardList,
     GraduationCap,
     Megaphone,
+    Trophy,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -63,6 +64,7 @@ export function Sidebar({ className, onNavItemClick }: { className?: string, onN
     const rotativoHref = selectedArena ? `/dashboard/rotativo/${selectedArena}` : "/dashboard/rotativo";
     const athletesHref = selectedArena ? `/dashboard/athletes/${selectedArena}` : "/dashboard/athletes";
     const turmasHref = selectedArena ? `/dashboard/turmas/${selectedArena}` : "/dashboard/turmas";
+    const campeonatosHref = selectedArena ? `/dashboard/campeonatos/${selectedArena}` : "/dashboard/campeonatos";
     const mensalistasHref = selectedArena ? `/dashboard/arenas/${selectedArena}/mensalistas` : "/dashboard/arenas";
     const preReservasHref = selectedArena ? `/dashboard/arenas/${selectedArena}/pre-reservas` : "/dashboard/arenas";
     const avulsasHref = selectedArena ? `/dashboard/arenas/${selectedArena}/avulsas` : "/dashboard/arenas";
@@ -123,6 +125,14 @@ export function Sidebar({ className, onNavItemClick }: { className?: string, onN
                 resource: "classes",
                 href: turmasHref,
                 isActive: (p: string) => p.startsWith("/dashboard/turmas/"),
+            },
+            {
+                icon: Trophy,
+                label: "Campeonatos",
+                tutorialKey: "championships",
+                resource: "championships",
+                href: campeonatosHref,
+                isActive: (p: string) => p.startsWith("/dashboard/campeonatos/"),
             },
             {
                 icon: Store,

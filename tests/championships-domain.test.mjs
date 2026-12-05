@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { loadTypescriptModule } from './helpers/load-typescript-module.mjs'
+
+const errors = loadTypescriptModule('src/modules/championships/errors.ts')
+const datetime = loadTypescriptModule('src/modules/championships/datetime.ts')
+const payload = loadTypescriptModule('src/modules/championships/payload.ts')
+const readiness = loadTypescriptModule('src/modules/championships/readiness.ts')
+const tabs = loadTypescriptModule('src/modules/championships/tabs.ts')
+
+const plain = value => JSON.parse(JSON.stringify(value))
+const SPORT = '0b1d6a2e-6f1a-4f43-9d55-0f6c2f9b7a10'
+
+function championship(overrides = {}) {
+  return {
+    status: 'draft',
+    starts_at: '2027-02-20T12:00:00+00:00',
+    location_kind: 'arena',
+    location_details: null,
+    participation_mode: 'free',
+    banner_url: null,
+    regulation: null,
+    categories: [{ id: 'c1', archived_at: null, fee: '0.00' }],
+    ...overrides,
+  }
+}
+
+function categoryDraft(overrides = {}) {
+  return { ...payload.emptyCategoryDraft('free'), sportId: SPORT, name: 'Masculino A', ...overrides }
+}
+
+test('RPC errors only surface messages the backend owns', () => {
+  assert.equal(errors.championshipErrorMessage({ code: 'P0002', message: 'Categoria esgotada.', details: 'sold_out' }), 'Categoria esgotada.')
+  assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'O campeonato foi alterado por outra pessoa.', details: 'stale_revision' }), 'O campeonato foi alterado por outra pessoa.')
+  assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'Publicação bloqueada pela plataforma.', details: 'platform_blocked' }), 'Publicação bloqueada pela plataforma.')
+  assert.equal(errors.championshipErrorMessage({ code: '40001', message: 'could not serialize access due to concurrent update' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
+  assert.equal(errors.championshipErrorMessage({ message: 'Something went wrong' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
+  assert.equal(errors.championshipErrorMessage({ code: '42501', message: 'permission denied for function x' }), errors.CHAMPIONSHIP_ACCESS_ERROR)
+  assert.equal(errors.championshipErrorMessage({ code: '42501', message: '' }), errors.CHAMPIONSHIP_ACCESS_ERROR)
+  assert.equal(errors.championshipErrorMessage({ code: 'XX000', message: 'relation "private.x" does not exist' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
+  assert.equal(errors.championshipErrorMessage({ code: '23505', message: 'duplicate key value violates', details: 'Key (id)=(1)' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
+  assert.equal(errors.championshipErrorMessage(null), errors.CHAMPIONSHIP_GENERIC_ERROR)
+})
+
+test('action failures never leak unexpected errors', () => {
+  const owned = errors.toChampionshipActionError({ code: 'P0002', message: 'Campeonato não encontrado.' })
+  assert.deepEqual(plain(errors.championshipFailure(owned)), { success: false, error: 'Campeonato não encontrado.' })
+  const authorization = Object.assign(new Error('Sem acesso.'), { name: 'AuthorizationError' })
+  assert.deepEqual(plain(errors.championshipFailure(authorization)), { success: false, error: 'Sem acesso.' })
+  const zod = Object.assign(new Error('x'), { name: 'ZodError', issues: [{ message: 'Informe o nome do campeonato.' }] })
+  assert.deepEqual(plain(errors.championshipFailure(zod)), { success: false, error: 'Informe o nome do campeonato.' })
+  assert.deepEqual(plain(errors.championshipFailure(new Error('connection reset'), 'Falhou.')), { success: false, error: 'Falhou.' })
+})
+
+test('competition refusals keep the code the panel reacts to', () => {
+  const blocked = errors.toChampionshipActionError({
+    code: '55000',
+    details: 'downstream_result_dependency',
+    hint: '68ad0ffd-7b7e-4158-9caa-59f9f3638769',
+    message: 'Há resultado lançado em uma partida seguinte. Reabra essa partida antes de alterar este resultado.',
+  })
+  assert.deepEqual(plain(errors.championshipFailure(blocked)), {
+    success: false,
+    error: 'Há resultado lançado em uma partida seguinte. Reabra essa partida antes de alterar este resultado.',
+    code: 'downstream_result_dependency',
+    blockingMatchId: '68ad0ffd-7b7e-4158-9caa-59f9f3638769',
+  })
+  const stale = errors.toChampionshipActionError({ code: '55000', details: 'stale_revision', hint: null, message: 'A partida foi alterada por outra pessoa. Recarregue e tente novamente.' })
+  assert.deepEqual(plain(errors.championshipFailure(stale)), { success: false, error: 'A partida foi alterada por outra pessoa. Recarregue e tente novamente.', code: 'stale' })
+  const tampered = errors.toChampionshipActionError({ code: '55000', details: 'downstream_result_dependency', hint: 'not-a-match', message: 'Há resultado lançado em uma partida seguinte.' })
+  assert.deepEqual(plain(errors.championshipFailure(tampered)), { success: false, error: 'Há resultado lançado em uma partida seguinte.', code: 'downstream_result_dependency' })
+  const masked = errors.toChampionshipActionError({ message: 'Something went wrong' })
+  assert.deepEqual(plain(errors.championshipFailure(masked)), { success: false, error: errors.CHAMPIONSHIP_GENERIC_ERROR })
+})
+
+test('local inputs are pinned to Brasília and round-trip', () => {
+  assert.equal(datetime.localInputToInstant('2027-02-20T09:00'), '2027-02-20T09:00:00-03:00')
+  assert.equal(datetime.localInputToInstant(''), null)
+  assert.equal(datetime.localInputToInstant('20/02/2027 09:00'), null)
+  assert.equal(datetime.localInputToInstant('2027-02-30T09:00'), null)
+  assert.equal(datetime.localInputToInstant('2027-02-20T24:00'), null)
+  assert.equal(datetime.localInputToInstant('2027-02-20T09:60'), null)
+  assert.equal(datetime.localInputToInstant('2028-02-29T23:59'), '2028-02-29T23:59:00-03:00')
+  assert.equal(datetime.instantToLocalInput('2027-02-20T12:00:00+00:00'), '2027-02-20T09:00')
+  assert.equal(datetime.instantToLocalInput('2027-02-21T02:30:00Z'), '2027-02-20T23:30')
+  assert.equal(datetime.instantToLocalInput('not a date'), '')
+  assert.equal(datetime.instantToLocalInput(datetime.localInputToInstant('2027-12-31T23:59')), '2027-12-31T23:59')
+})
+
+test('dates are formatted in Brasília time', () => {
+  assert.equal(datetime.formatChampionshipDateTime('2027-02-20T12:00:00+00:00'), '20/02/2027 às 09:00')
+  assert.equal(datetime.formatChampionshipDate('2027-02-21T02:00:00Z'), '20/02/2027')
+  assert.equal(datetime.formatChampionshipDateTime(null), '—')
+  assert.equal(datetime.formatChampionshipPeriod(null, null), 'A definir')
+  assert.equal(datetime.formatChampionshipPeriod('2027-02-20T12:00:00Z', null), '20/02/2027')
+  assert.equal(datetime.formatChampionshipPeriod('2027-02-20T12:00:00Z', '2027-02-20T22:00:00Z'), '20/02/2027')
+  assert.equal(datetime.formatChampionshipPeriod('2027-02-20T12:00:00Z', '2027-02-22T22:00:00Z'), '20/02/2027 a 22/02/2027')
+  assert.equal(datetime.formatChampionshipPeriod(null, '2027-02-22T22:00:00Z'), 'Até 22/02/2027')
+})
+
+test('championship drafts normalize blanks to null and validate ranges', () => {
+  const draft = { ...payload.emptyChampionshipDraft('Arena X'), name: '  Etapa Verão  ', startsAt: '2027-02-20T09:00', locationKind: 'to_confirm', locationDetails: 'Quadra 3' }
+  const result = payload.validateChampionshipDraft(draft)
+  assert.equal(result.ok, true)
+  assert.equal(result.payload.name, 'Etapa Verão')
+  assert.equal(result.payload.description, null)
+  assert.equal(result.payload.organizer_display_name, 'Arena X')
+  assert.equal(result.payload.starts_at, '2027-02-20T09:00:00-03:00')
+  assert.equal(result.payload.location_details, null)
+  assert.equal(result.payload.max_entries_per_athlete, null)
+
+  assert.deepEqual(plain(payload.validateChampionshipDraft({ ...draft, name: ' ' })), { ok: false, error: 'Informe o nome do campeonato.' })
+  assert.equal(payload.validateChampionshipDraft({ ...draft, endsAt: '2027-02-19T09:00' }).error, 'A data de término deve ser posterior ao início.')
+  assert.equal(payload.validateChampionshipDraft({ ...draft, maxEntriesPerAthlete: '21' }).ok, false)
+  assert.equal(payload.validateChampionshipDraft({ ...draft, maxEntriesPerAthlete: 'dois' }).ok, false)
+  assert.equal(payload.validateChampionshipDraft({ ...draft, contactEmail: 'sem-arroba' }).error, 'E-mail de contato inválido.')
+  assert.equal(payload.validateChampionshipDraft({ ...draft, bannerUrl: 'http://inseguro' }).error, 'Imagem de capa inválida.')
+})
+
+test('saved championships hydrate back into identical payloads', () => {
+  const saved = {
+    name: 'Etapa',
+    description: null,
+    banner_url: null,
+    organizer_display_name: 'Arena X',
+    contact_phone: null,
+    contact_email: null,
+    target_audience: null,
+    age_range_label: null,
+    starts_at: '2027-02-20T12:00:00+00:00',
+    ends_at: null,
+    location_kind: 'arena',
+    location_details: null,
+    participation_mode: 'paid',
+    max_entries_per_athlete: 2,
+    cancellation_policy: null,
+    regulation: null,
+  }
+  const restored = payload.championshipPayload(payload.championshipDraftFrom(saved))
+  assert.equal(restored.starts_at, '2027-02-20T09:00:00-03:00')
+  assert.equal(restored.max_entries_per_athlete, 2)
+  assert.equal(restored.participation_mode, 'paid')
+})
+
+test('category drafts build the RPC payload', () => {
+  const result = payload.validateCategoryDraft(categoryDraft({ fee: '80,5', capacity: '16', minEntries: '4' }))
+  assert.equal(result.ok, true)
+  assert.equal(result.payload.fee, '80.50')
+  assert.equal(result.payload.capacity, 16)
+  assert.equal(result.payload.min_entries, 4)
+  assert.equal(result.payload.cash_hold_hours, 48)
+  assert.deepEqual(plain(result.payload.format_config), {
+    sets_to_win: 1,
+    decider: 'set',
+    third_place: false,
+    games_per_set: 6,
+    group_size: 4,
+    qualifiers_per_group: 2,
+  })
+
+  const knockout = payload.validateCategoryDraft(categoryDraft({ format: 'single_elimination', thirdPlace: true, scoring: 'best_of_three_super_tiebreak', gamesPerSet: '4' }))
+  assert.deepEqual(plain(knockout.payload.format_config), { sets_to_win: 2, decider: 'super_tiebreak', third_place: true, games_per_set: 4 })
+  assert.equal(payload.validateCategoryDraft(categoryDraft({ capacity: '' })).payload.capacity, null)
+  assert.equal(payload.emptyCategoryDraft('free').fee, '0,00')
+  assert.equal(payload.emptyCategoryDraft('paid').fee, '')
+})
+
+test('category drafts reject inconsistent rules', () => {
+  const error = overrides => payload.validateCategoryDraft(categoryDraft(overrides)).error
+  assert.equal(error({ sportId: '' }), 'Escolha o esporte da categoria.')
+  assert.equal(error({ name: '' }), 'Informe o nome da categoria.')
+  assert.equal(error({ minAge: '40', maxAge: '18' }), 'A idade mínima deve ser menor que a máxima.')
+  assert.equal(error({ capacity: '8', minEntries: '10' }), 'O mínimo de inscrições não pode passar do número de vagas.')
+  assert.equal(error({ fee: '-5' }), 'Valor de inscrição inválido.')
+  assert.equal(error({ fee: '100000,01' }), 'Valor de inscrição inválido.')
+  assert.equal(error({ capacity: '1' }), 'O número de vagas deve estar entre 2 e 1024.')
+  assert.equal(error({ cashHoldHours: '0' }), 'O prazo de pagamento deve estar entre 1 e 720 horas.')
+  assert.equal(error({ gamesPerSet: '10' }), 'Os games por set devem estar entre 1 e 9.')
+  assert.equal(error({ groupSize: '2' }), 'Cada grupo precisa de 3 a 16 inscrições e de menos classificados que inscrições.')
+  assert.equal(error({ groupSize: '4', qualifiersPerGroup: '4' }), 'Cada grupo precisa de 3 a 16 inscrições e de menos classificados que inscrições.')
+  assert.equal(
+    error({ registrationOpensAt: '2027-02-10T10:00', registrationClosesAt: '2027-02-10T10:00' }),
+    'O encerramento das inscrições deve ser posterior à abertura.',
+  )
+})
+
+test('saved categories hydrate back into the same payload', () => {
+  const saved = {
+    sport_id: SPORT,
+    name: 'Feminino B',
+    division: 'female',
+    level_id: null,
+    min_age: 16,
+    max_age: null,
+    composition: 'single',
+    capacity: 12,
+    min_entries: null,
+    fee: '45.00',
+    cash_hold_hours: 24,
+    registration_opens_at: null,
+    registration_closes_at: '2027-02-18T23:00:00+00:00',
+    format: 'groups_knockout',
+    format_config: { group_size: 3, qualifiers_per_group: 1, third_place: true, sets_to_win: 2, decider: 'set', tiebreakers: ['wins', 'head_to_head'], points_win: 2 },
+    position: 2,
+  }
+  const result = payload.validateCategoryDraft(payload.categoryDraftFrom(saved))
+  assert.equal(result.ok, true)
+  assert.equal(result.payload.fee, '45.00')
+  assert.equal(result.payload.cash_hold_hours, 24)
+  assert.equal(result.payload.registration_closes_at, '2027-02-18T20:00:00-03:00')
+  assert.deepEqual(plain(result.payload.format_config), {
+    third_place: true,
+    sets_to_win: 2,
+    decider: 'set',
+    tiebreakers: ['wins', 'head_to_head'],
+    points_win: 2,
+    games_per_set: 6,
+    group_size: 3,
+    qualifiers_per_group: 1,
+  })
+  const switched = payload.validateCategoryDraft({ ...payload.categoryDraftFrom(saved), format: 'single_elimination' })
+  assert.deepEqual(Object.keys(plain(switched.payload.format_config)).sort(), ['decider', 'games_per_set', 'points_win', 'sets_to_win', 'third_place', 'tiebreakers'])
+})
+
+test('action inputs require a reason and valid ids', () => {
+  const id = '6a24953d-d08a-4e0f-af5c-fdcebc4a759f'
+  assert.equal(payload.cancelChampionshipInputSchema.safeParse({ championshipId: id, expectedRevision: 3, reason: '   ', refundPaid: true }).success, false)
+  assert.equal(payload.cancelChampionshipInputSchema.safeParse({ championshipId: id, expectedRevision: 3, reason: 'Chuva', refundPaid: true }).success, true)
+  assert.equal(payload.cancelRegistrationInputSchema.safeParse({ registrationId: id, reason: 'x'.repeat(501), refund: false }).success, false)
+  assert.equal(payload.entryInputSchema.safeParse({ categoryId: id, athleteIds: [id, id, id], operationId: id, paymentMethodId: null }).success, false)
+  assert.equal(payload.entryInputSchema.safeParse({ categoryId: id, athleteIds: [id], operationId: 'nope', paymentMethodId: null }).success, false)
+})
+
+test('publish checklist blocks only on required items', () => {
+  assert.equal(readiness.canPublish(championship()), true)
+  assert.equal(readiness.canPublish(championship({ status: 'published' })), false)
+  assert.equal(readiness.canPublish(championship({ starts_at: null })), false)
+  assert.equal(readiness.canPublish(championship({ location_kind: 'other', location_details: '  ' })), false)
+  assert.equal(readiness.canPublish(championship({ location_kind: 'other', location_details: 'Rua A, 10' })), true)
+  assert.equal(readiness.canPublish(championship({ categories: [{ id: 'c1', archived_at: '2027-01-01T00:00:00Z', fee: '0.00' }] })), false)
+  assert.equal(readiness.canPublish(championship({ participation_mode: 'paid' })), false)
+  assert.equal(readiness.canPublish(championship({ participation_mode: 'paid', categories: [{ id: 'c1', archived_at: null, fee: '80.00' }] })), true)
+
+  const optional = readiness.publishChecklist(championship()).filter(item => !item.blocking).map(item => item.key)
+  assert.deepEqual(plain(optional), ['banner', 'regulation'])
+  assert.equal(readiness.canPublish(championship({ blocked_at: '2027-01-10T12:00:00Z', blocked_reason: 'Banner impróprio' })), false)
+  assert.equal(readiness.publishChecklist(championship({ blocked_at: '2027-01-10T12:00:00Z' }))[0].key, 'platform')
+  assert.equal(readiness.publishChecklist(championship()).some(item => item.key === 'platform'), false)
+})
+
+test('detail tabs fall back to the overview', () => {
+  assert.deepEqual(plain([...tabs.CHAMPIONSHIP_TABS]), [
+    'visao-geral',
+    'categorias',
+    'inscricoes',
+    'chaves',
+    'resultados',
+    'resultado-geral',
+    'programacao',
+    'regulamento',
+    'configuracoes',
+  ])
+  assert.equal(tabs.championshipTabFrom('inscricoes'), 'inscricoes')
+  assert.equal(tabs.championshipTabFrom('chaves'), 'chaves')
+  assert.equal(tabs.championshipTabFrom('resultado-geral'), 'resultado-geral')
+  assert.equal(tabs.championshipTabFrom('programacao'), 'programacao')
+  assert.equal(tabs.championshipTabFrom('agenda'), 'visao-geral')
+  assert.equal(tabs.championshipTabFrom(undefined), 'visao-geral')
+  assert.equal(tabs.championshipTabFrom(['configuracoes']), 'visao-geral')
+  for (const tab of tabs.CHAMPIONSHIP_TABS) assert.ok(tabs.CHAMPIONSHIP_TAB_LABEL[tab])
+})
