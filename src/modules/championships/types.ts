@@ -63,6 +63,8 @@ export interface ChampionshipListItem {
   banner_url: string | null
   blocked_at: string | null
   blocked_reason: string | null
+  archived_at: string | null
+  registrations_closed_at: string | null
   starts_at: string | null
   ends_at: string | null
   location_kind: LocationKind
@@ -81,6 +83,8 @@ export interface ChampionshipListItem {
   confirmed: number
   pending: number
   cancelled: number
+  registrations_total: number
+  pending_matches: number
   collected_amount: number
 }
 
@@ -154,6 +158,7 @@ export interface ChampionshipRegistration {
 export interface Championship {
   id: string
   arena_id: string
+  code: string
   name: string
   description: string | null
   banner_url: string | null
@@ -177,12 +182,22 @@ export interface Championship {
   cancelled_at: string | null
   cancel_reason: string | null
   finished_at: string | null
+  archived_at: string | null
+  registrations_closed_at: string | null
   revision: number
   created_at: string
   updated_at: string
   collected_amount: number
+  pending_matches: number
   categories: ChampionshipCategory[]
   registrations: ChampionshipRegistration[]
+}
+
+export interface DeletedChampionship {
+  id: string
+  code: string
+  name: string
+  deleted: true
 }
 
 export interface SportOption {

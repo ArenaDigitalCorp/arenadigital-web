@@ -157,7 +157,13 @@ export function ChampionshipsPageClient({
       title: 'Status',
       render: item => (
         <span className="inline-flex flex-wrap items-center gap-1">
-          <ChampionshipStatusBadge status={item.status} startsAt={item.starts_at} registrationState={item.registration_state} now={now} />
+          <ChampionshipStatusBadge
+            status={item.status}
+            startsAt={item.starts_at}
+            registrationState={item.registration_state}
+            archivedAt={item.archived_at}
+            now={now}
+          />
           {item.blocked_at && (
             <span title={item.blocked_reason ?? undefined} className={cn(badgeClass, 'gap-1 bg-red-600 text-white')}>
               <Lock className="h-3 w-3" />

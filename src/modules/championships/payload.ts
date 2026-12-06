@@ -355,6 +355,21 @@ export const cancelChampionshipInputSchema = z.object({
   refundPaid: z.boolean(),
 })
 
+export const LIFECYCLE_ACTIONS = ['close_registrations', 'reopen_registrations', 'finish', 'reopen', 'revert', 'archive'] as const
+
+export const lifecycleInputSchema = z.object({
+  championshipId: z.guid(),
+  expectedRevision: z.number().int().min(1),
+  action: z.enum(LIFECYCLE_ACTIONS),
+})
+
+export const deleteDraftInputSchema = z.object({
+  championshipId: z.guid(),
+  expectedRevision: z.number().int().min(1),
+})
+
+export const duplicateInputSchema = z.object({ championshipId: z.guid() })
+
 const reasonText = z.string().trim().max(500, 'O motivo deve ter no máximo 500 caracteres.')
 
 export const drawInputSchema = z.object({

@@ -39,7 +39,7 @@ type Loaded = { schedule: ChampionshipSchedule | null; error: string | null }
 type View = 'calendario' | 'lista'
 type Recording = { competition: CategoryCompetition; match: CompetitionMatch }
 
-const RESULT_STATUSES = new Set(['published', 'in_progress', 'finished'])
+const RESULT_STATUSES = new Set(['published', 'in_progress'])
 
 export function SchedulePanel({ arenaId, championship, onChampionshipChanged }: { arenaId: string; championship: Championship; onChampionshipChanged: () => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null)

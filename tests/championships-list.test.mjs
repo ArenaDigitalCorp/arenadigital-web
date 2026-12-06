@@ -16,6 +16,8 @@ function item(overrides = {}) {
     banner_url: null,
     blocked_at: null,
     blocked_reason: null,
+    archived_at: null,
+    registrations_closed_at: null,
     starts_at: '2027-01-20T12:00:00+00:00',
     ends_at: '2027-01-21T21:00:00+00:00',
     location_kind: 'arena',
@@ -34,6 +36,8 @@ function item(overrides = {}) {
     confirmed: 4,
     pending: 2,
     cancelled: 0,
+    registrations_total: 6,
+    pending_matches: 0,
     collected_amount: 320,
     ...overrides,
   }
@@ -96,6 +100,22 @@ test('status filter uses the derived situation, so started championships count a
   assert.deepEqual(plain(ids('sold_out')), ['soldout'])
   assert.deepEqual(plain(ids('draft')), ['draft'])
   assert.deepEqual(plain(list.listKpis(items, NOW)), { active: 4, open: 1, inProgress: 1, drafts: 1 })
+})
+
+test('archived championships leave the default list and the KPIs but stay reachable by their own filter', () => {
+  const items = [
+    item({ id: 'finished', status: 'finished' }),
+    item({ id: 'archived-finished', status: 'finished', archived_at: '2026-12-05T12:00:00+00:00' }),
+    item({ id: 'archived-cancelled', status: 'cancelled', archived_at: '2026-12-05T12:00:00+00:00' }),
+    item({ id: 'open' }),
+  ]
+  const ids = search => list.filterChampionships(items, list.parseListQuery(params(search)), NOW).map(entry => entry.id)
+  assert.deepEqual(plain(ids('')), ['finished', 'open'])
+  assert.deepEqual(plain(ids('status=archived')), ['archived-finished', 'archived-cancelled'])
+  assert.deepEqual(plain(ids('status=finished')), ['finished'])
+  assert.deepEqual(plain(ids('status=cancelled')), [])
+  assert.equal(list.parseListQuery(params('status=archived')).status, 'archived')
+  assert.deepEqual(plain(list.listKpis(items, NOW)), { active: 1, open: 1, inProgress: 0, drafts: 0 })
 })
 
 test('registration filter treats championships without categories as without registration', () => {

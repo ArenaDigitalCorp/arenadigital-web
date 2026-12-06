@@ -10,6 +10,7 @@ import type {
   ChampionshipRegistration,
   ChampionshipSchedule,
   CompetitionWriteResult,
+  DeletedChampionship,
   MatchOutcome,
   MatchSlot,
   PendingRefund,
@@ -41,6 +42,13 @@ type RpcDefinitions = {
     { p_championship_id: string; p_expected_revision: number; p_reason: string; p_refund_paid: boolean },
     Championship,
   ]
+  set_championship_registrations_closed: [{ p_championship_id: string; p_expected_revision: number; p_closed: boolean }, Championship]
+  finish_championship: [{ p_championship_id: string; p_expected_revision: number }, Championship]
+  reopen_championship: [{ p_championship_id: string; p_expected_revision: number }, Championship]
+  revert_championship_to_draft: [{ p_championship_id: string; p_expected_revision: number }, Championship]
+  archive_championship: [{ p_championship_id: string; p_expected_revision: number }, Championship]
+  delete_championship_draft: [{ p_championship_id: string; p_expected_revision: number }, DeletedChampionship]
+  duplicate_championship: [{ p_championship_id: string }, Championship]
   backoffice_register_championship_entry: [
     { p_category_id: string; p_athlete_ids: string[]; p_operation_id: string; p_payment_method_id: string | null },
     RegistrationResult,
