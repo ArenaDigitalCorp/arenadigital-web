@@ -1,0 +1,68 @@
+import type { ChampionshipDraft } from './payload'
+import type { Championship } from './types'
+
+export const WIZARD_STEPS = [
+  { id: 'basic', title: 'Informações básicas', description: 'Nome, descrição, capa e organização' },
+  { id: 'categories', title: 'Modalidades e categorias', description: 'Divisões competitivas independentes' },
+  { id: 'schedule', title: 'Data, horário e local', description: 'Período de realização e endereço' },
+  { id: 'participation', title: 'Inscrição paga e bilheteria', description: 'Regras de inscrição, valores e ingressos' },
+  { id: 'regulation', title: 'Regulamento', description: 'Regras, orientações e cancelamento' },
+  { id: 'review', title: 'Revisão e publicação', description: 'Confira tudo antes de publicar' },
+] as const
+
+export type WizardStepId = (typeof WIZARD_STEPS)[number]['id']
+
+export interface WizardStepState {
+  current: boolean
+  done: boolean
+  error: boolean
+}
+
+function activeCategoryCount(championship: Championship | null): number {
+  return championship ? championship.categories.filter(category => !category.archived_at).length : 0
+}
+
+function chargesSomeCategory(championship: Championship | null): boolean {
+  return Boolean(championship?.categories.some(category => !category.archived_at && Number(category.fee) > 0))
+}
+
+export function stepIssues(id: WizardStepId, draft: ChampionshipDraft, championship: Championship | null): string[] {
+  const issues: string[] = []
+  if (id === 'basic') {
+    if (draft.name.trim().length < 3) issues.push('Informe um nome com pelo menos 3 caracteres.')
+    if (draft.description.trim().length < 10) issues.push('Descreva em pelo menos 10 caracteres. É o que o público lê primeiro.')
+    if (!draft.organizerDisplayName.trim()) issues.push('Informe o organizador.')
+  }
+  if (id === 'categories' && activeCategoryCount(championship) === 0) {
+    issues.push('Crie ao menos uma categoria competitiva.')
+  }
+  if (id === 'schedule') {
+    if (!draft.startsAt) issues.push('Informe a data e o horário de início.')
+    if (draft.startsAt && draft.endsAt && draft.endsAt < draft.startsAt) issues.push('A data de término deve ser posterior ao início.')
+    if (draft.locationKind === 'other' && !draft.locationDetails.trim()) issues.push('Informe o endereço do local.')
+  }
+  if (id === 'participation' && draft.participationMode === 'paid' && !chargesSomeCategory(championship)) {
+    issues.push('Defina o valor de inscrição em ao menos uma categoria.')
+  }
+  return issues
+}
+
+export function pendingSteps(draft: ChampionshipDraft, championship: Championship | null): WizardStepId[] {
+  return WIZARD_STEPS.filter(step => stepIssues(step.id, draft, championship).length > 0).map(step => step.id)
+}
+
+export function stepStates(
+  current: number,
+  attempted: ReadonlySet<WizardStepId>,
+  draft: ChampionshipDraft,
+  championship: Championship | null,
+): WizardStepState[] {
+  return WIZARD_STEPS.map((step, index) => {
+    const valid = stepIssues(step.id, draft, championship).length === 0
+    return {
+      current: index === current,
+      done: index < current && valid,
+      error: attempted.has(step.id) && !valid,
+    }
+  })
+}

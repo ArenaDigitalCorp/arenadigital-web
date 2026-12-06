@@ -1,0 +1,82 @@
+import { normalizeString } from '@/lib/utils'
+import type { ChampionshipRegistration, PaymentStatus, RegistrationStatus } from './types'
+
+type HoldSource = Pick<ChampionshipRegistration, 'status' | 'hold_expires_at'>
+
+export const REGISTRATION_STATUS_FILTERS: RegistrationStatus[] = ['confirmed', 'pending_payment', 'expired', 'cancelled']
+export const REGISTRATION_PAYMENT_FILTERS: PaymentStatus[] = ['paid', 'pending', 'refund_pending', 'refunded', 'not_required']
+export const REGISTRATION_PAGE_SIZES = [10, 25, 50] as const
+export type RegistrationPageSize = (typeof REGISTRATION_PAGE_SIZES)[number]
+
+export interface RegistrationFilters {
+  term: string
+  status: RegistrationStatus | null
+  categoryId: string | null
+  payment: PaymentStatus | null
+}
+
+export interface RegistrationRowActions {
+  confirmCash: boolean
+  cancel: boolean
+}
+
+export function holdExpired(registration: HoldSource, now = Date.now()): boolean {
+  return registration.status === 'pending_payment' && registration.hold_expires_at !== null && new Date(registration.hold_expires_at).getTime() <= now
+}
+
+export function isActiveRegistration(registration: HoldSource, now = Date.now()): boolean {
+  if (registration.status === 'confirmed') return true
+  return registration.status === 'pending_payment' && !holdExpired(registration, now)
+}
+
+export function effectiveStatus(registration: HoldSource, now = Date.now()): RegistrationStatus {
+  return holdExpired(registration, now) ? 'expired' : registration.status
+}
+
+export function matchesRegistrationSearch(registration: Pick<ChampionshipRegistration, 'code' | 'label' | 'members'>, term: string): boolean {
+  const needle = normalizeString(term.trim())
+  if (!needle) return true
+  const haystack = normalizeString(
+    [registration.code, registration.label, ...registration.members.flatMap(member => [member.name ?? '', member.email ?? ''])].join(' '),
+  )
+  return haystack.includes(needle)
+}
+
+export function filterRegistrations(registrations: ChampionshipRegistration[], filters: RegistrationFilters, now = Date.now()): ChampionshipRegistration[] {
+  return registrations
+    .filter(registration => !filters.categoryId || registration.category_id === filters.categoryId)
+    .filter(registration => !filters.status || effectiveStatus(registration, now) === filters.status)
+    .filter(registration => !filters.payment || registration.payment_status === filters.payment)
+    .filter(registration => matchesRegistrationSearch(registration, filters.term))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.code.localeCompare(a.code))
+}
+
+export function registrationStatusCounts(registrations: HoldSource[], now = Date.now()): Record<RegistrationStatus, number> {
+  const counts: Record<RegistrationStatus, number> = { confirmed: 0, pending_payment: 0, expired: 0, cancelled: 0 }
+  for (const registration of registrations) counts[effectiveStatus(registration, now)] += 1
+  return counts
+}
+
+export function pageCount(total: number, pageSize: number): number {
+  return Math.max(1, Math.ceil(total / pageSize))
+}
+
+export function clampPage(page: number, total: number, pageSize: number): number {
+  return Math.min(Math.max(1, page), pageCount(total, pageSize))
+}
+
+export function pageItems<T>(items: T[], page: number, pageSize: number): T[] {
+  const current = clampPage(page, items.length, pageSize)
+  return items.slice((current - 1) * pageSize, current * pageSize)
+}
+
+export function registrationRowActions(
+  registration: Pick<ChampionshipRegistration, 'status' | 'payment_status'>,
+  categoryLocked: boolean,
+): RegistrationRowActions {
+  if (categoryLocked) return { confirmCash: false, cancel: false }
+  return {
+    confirmCash: registration.payment_status === 'pending' && (registration.status === 'pending_payment' || registration.status === 'expired'),
+    cancel: registration.status === 'confirmed' || registration.status === 'pending_payment',
+  }
+}

@@ -97,7 +97,7 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
               name="q"
               defaultValue={filters.search}
               maxLength={120}
-              placeholder="Nome, arena ou modalidade"
+              placeholder="Código, nome, arena ou modalidade"
               className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"
             />
           </label>
@@ -164,9 +164,10 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[860px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs text-slate-500">
+                  <th scope="col" className="px-5 py-3 font-semibold">Código</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Campeonato</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Arena</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Data</th>
@@ -180,6 +181,7 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
                     key={item.id}
                     className={cn("border-b border-slate-100 align-top", item.blocked_at && "bg-rose-50/60")}
                   >
+                    <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-slate-500">{item.code}</td>
                     <td className="px-5 py-3">
                       <Link
                         href={`/admin/campeonatos/${item.id}`}
