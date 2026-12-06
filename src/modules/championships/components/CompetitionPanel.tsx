@@ -19,7 +19,7 @@ export type CompetitionView = 'chaves' | 'resultados' | 'resultado-geral'
 type Loaded = { categoryId: string; competition: CategoryCompetition | null; error: string | null; warnings: string[] }
 
 const DRAW_EDIT_STATUSES = new Set(['published', 'in_progress'])
-const RESULT_EDIT_STATUSES = new Set(['published', 'in_progress', 'finished'])
+const RESULT_EDIT_STATUSES = new Set(['published', 'in_progress'])
 
 async function loadCompetition(arenaId: string, categoryId: string): Promise<Loaded> {
   const result = await getCategoryCompetitionAction(arenaId, categoryId)
@@ -78,7 +78,7 @@ export function CompetitionPanel({
     void loadCompetition(arenaId, selectedId).then(next => {
       if (request === requestRef.current) setLoaded(next)
     })
-  }, [arenaId, selectedId])
+  }, [arenaId, selectedId, championship.status])
 
   useEffect(() => {
     if (!highlightId) return
@@ -157,7 +157,7 @@ export function CompetitionPanel({
     return <p className="text-sm text-arena-navy-800/60">Cadastre categorias para gerar chaves e lançar resultados.</p>
   }
 
-  const status = competition?.championship.status ?? championship.status
+  const status = championship.status
   const canDraw = Boolean(competition?.can_manage) && DRAW_EDIT_STATUSES.has(status)
   const actions: MatchActions = {
     canRecord: Boolean(competition?.can_manage) && RESULT_EDIT_STATUSES.has(status),
@@ -175,6 +175,11 @@ export function CompetitionPanel({
 
   return (
     <div className="space-y-8">
+      {status === 'finished' && (
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Campeonato encerrado: os resultados estão publicados como finais. Para corrigir um resultado, use Reabrir em Mais ações.
+        </p>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Field label="Categoria" htmlFor="competition-category" className="w-full max-w-sm">
           <select id="competition-category" className={selectClass} value={selectedId ?? ''} onChange={event => onCategoryChange(event.target.value)}>

@@ -6,7 +6,7 @@ import type { ChampionshipListItem, ParticipationMode } from './types'
 export const ANY = 'todos'
 export const PAGE_SIZES = [10, 25, 50] as const
 
-export const SITUATION_FILTERS: ChampionshipSituation[] = ['draft', 'published', 'open', 'closed', 'sold_out', 'in_progress', 'finished', 'cancelled']
+export const SITUATION_FILTERS: ChampionshipSituation[] = ['draft', 'published', 'open', 'closed', 'sold_out', 'in_progress', 'finished', 'cancelled', 'archived']
 
 export type PeriodFilter = 'todos' | 'proximos_30' | 'este_mes' | 'futuros' | 'passados' | 'personalizado'
 
@@ -95,7 +95,7 @@ export function registrationSituation(item: Pick<ChampionshipListItem, 'categori
   return item.registration_state === 'archived' ? 'closed' : item.registration_state
 }
 
-export function listSituation(item: Pick<ChampionshipListItem, 'status' | 'starts_at' | 'registration_state'>, now: number) {
+export function listSituation(item: Pick<ChampionshipListItem, 'status' | 'starts_at' | 'registration_state' | 'archived_at'>, now: number) {
   return championshipSituation(item, now)
 }
 
@@ -136,7 +136,7 @@ export function filterChampionships(items: ChampionshipListItem[], query: ListQu
   const term = normalizeString(query.q.trim())
   return items.filter(
     item =>
-      (query.status === ANY || listSituation(item, now) === query.status) &&
+      (query.status === ANY ? !item.archived_at : listSituation(item, now) === query.status) &&
       (query.sport === ANY || item.sports.includes(query.sport)) &&
       (query.registration === ANY || registrationSituation(item) === query.registration) &&
       matchesPeriod(item, query, now) &&
@@ -211,7 +211,8 @@ export function pageList(page: number, pageCount: number): (number | 'ellipsis')
   return result
 }
 
-export function listKpis(items: ChampionshipListItem[], now: number) {
+export function listKpis(all: ChampionshipListItem[], now: number) {
+  const items = all.filter(item => !item.archived_at)
   return {
     active: items.filter(item => item.status !== 'cancelled' && item.status !== 'finished').length,
     open: items.filter(item => listSituation(item, now) === 'open').length,

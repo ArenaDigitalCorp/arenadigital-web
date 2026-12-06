@@ -10,9 +10,12 @@ import {
   categoryPayloadSchema,
   championshipPayloadSchema,
   courtWindowInputSchema,
+  deleteDraftInputSchema,
   discardDrawInputSchema,
   drawInputSchema,
+  duplicateInputSchema,
   entryInputSchema,
+  lifecycleInputSchema,
   matchResultInputSchema,
   releaseCourtWindowInputSchema,
   reopenResultInputSchema,
@@ -30,6 +33,7 @@ import type {
   ChampionshipRegistration,
   ChampionshipSchedule,
   CompetitionWriteResult,
+  DeletedChampionship,
   PendingRefund,
   ProcessRefundsResult,
 } from './types'
@@ -168,6 +172,61 @@ export async function cancelChampionshipAction(arenaId: string, input: unknown):
     return { success: true, data: sameArena(arenaId, data) }
   } catch (error) {
     return championshipFailure(error, 'Não foi possível cancelar o campeonato.')
+  }
+}
+
+export async function changeChampionshipLifecycleAction(arenaId: string, input: unknown): Promise<ActionResult<Championship>> {
+  try {
+    await assertArenaResourceAccess(arenaId, 'championships')
+    const parsed = lifecycleInputSchema.parse(input)
+    await ownedChampionship(arenaId, parsed.championshipId)
+    const target = { p_championship_id: parsed.championshipId, p_expected_revision: parsed.expectedRevision }
+    const data = await (() => {
+      switch (parsed.action) {
+        case 'close_registrations':
+          return championshipRpc('set_championship_registrations_closed', { ...target, p_closed: true })
+        case 'reopen_registrations':
+          return championshipRpc('set_championship_registrations_closed', { ...target, p_closed: false })
+        case 'finish':
+          return championshipRpc('finish_championship', target)
+        case 'reopen':
+          return championshipRpc('reopen_championship', target)
+        case 'revert':
+          return championshipRpc('revert_championship_to_draft', target)
+        case 'archive':
+          return championshipRpc('archive_championship', target)
+      }
+    })()
+    return { success: true, data: sameArena(arenaId, data) }
+  } catch (error) {
+    return championshipFailure(error, 'Não foi possível atualizar o campeonato.')
+  }
+}
+
+export async function deleteChampionshipDraftAction(arenaId: string, input: unknown): Promise<ActionResult<DeletedChampionship>> {
+  try {
+    await assertArenaResourceAccess(arenaId, 'championships')
+    const parsed = deleteDraftInputSchema.parse(input)
+    await ownedChampionship(arenaId, parsed.championshipId)
+    const data = await championshipRpc('delete_championship_draft', {
+      p_championship_id: parsed.championshipId,
+      p_expected_revision: parsed.expectedRevision,
+    })
+    return { success: true, data }
+  } catch (error) {
+    return championshipFailure(error, 'Não foi possível excluir o rascunho.')
+  }
+}
+
+export async function duplicateChampionshipAction(arenaId: string, input: unknown): Promise<ActionResult<Championship>> {
+  try {
+    await assertArenaResourceAccess(arenaId, 'championships')
+    const parsed = duplicateInputSchema.parse(input)
+    await ownedChampionship(arenaId, parsed.championshipId)
+    const data = await championshipRpc('duplicate_championship', { p_championship_id: parsed.championshipId })
+    return { success: true, data: sameArena(arenaId, data) }
+  } catch (error) {
+    return championshipFailure(error, 'Não foi possível duplicar o campeonato.')
   }
 }
 

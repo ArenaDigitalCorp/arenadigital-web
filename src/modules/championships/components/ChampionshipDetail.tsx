@@ -2,21 +2,25 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Loader2, Pencil, Plus, RefreshCw } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, Ellipsis, ExternalLink, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { DashboardTabs } from '@/components/dashboard/DashboardTabs'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { championshipPath } from '@/modules/athlete-events/paths'
 import { getChampionshipAction } from '../actions'
 import { categoryLocked } from '../competition'
 import type { ChampionshipCatalog } from '../catalog'
 import { formatChampionshipDateTime, formatChampionshipPeriod } from '../datetime'
+import { menuItems } from '../lifecycle'
 import { REGISTRATION_STATE_LABEL, REGISTRATION_STATE_TONE, occupancyLabel } from '../labels'
 import { CHAMPIONSHIP_TABS, CHAMPIONSHIP_TAB_LABEL, type ChampionshipTab } from '../tabs'
 import type { Championship, ChampionshipCategory } from '../types'
 import { activeCategories, CategoryManager } from './CategoryManager'
+import { ChampionshipActionsMenu } from './ChampionshipActionsMenu'
 import { ChampionshipSettings } from './ChampionshipSettings'
 import { ChampionshipStatusBadge } from './ChampionshipStatusBadge'
 import { PlatformBlockNotice } from './PlatformBlockNotice'
@@ -26,6 +30,8 @@ import { NewRegistrationDialog } from './RegistrationDialogs'
 import { RegistrationsPanel } from './RegistrationsPanel'
 import { SchedulePanel } from './SchedulePanel'
 import { Section } from './form'
+
+const primaryButton = 'h-10 bg-arena-button font-semibold text-white shadow-sm hover:bg-arena-button-hover'
 
 export function ChampionshipDetail({
   arenaId,
@@ -38,14 +44,15 @@ export function ChampionshipDetail({
   initial: Championship
   initialTab: ChampionshipTab
 }) {
+  const router = useRouter()
   const base = `/dashboard/campeonatos/${arenaId}`
   const [championship, setChampionship] = useState(initial)
   const [tab, setTab] = useState<ChampionshipTab>(initialTab)
   const [creating, setCreating] = useState(false)
-  const [reloading, setReloading] = useState(false)
   const [competitionCategoryId, setCompetitionCategoryId] = useState<string | null>(null)
   const openCategories = activeCategories(championship).filter(category => !categoryLocked(category))
   const canRegister = championship.status === 'published' && openCategories.length > 0
+  const headerActions = menuItems(championship, { includeManage: false })
 
   function selectTab(next: ChampionshipTab) {
     setTab(next)
@@ -54,9 +61,7 @@ export function ChampionshipDetail({
   }
 
   async function reload() {
-    setReloading(true)
     const result = await getChampionshipAction(arenaId, championship.id)
-    setReloading(false)
     if (!result.success) {
       toast.error(result.error)
       return
@@ -75,29 +80,48 @@ export function ChampionshipDetail({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-3xl font-bold text-arena-navy-800">{championship.name}</h1>
-              <ChampionshipStatusBadge status={championship.status} />
+              <ChampionshipStatusBadge status={championship.status} archivedAt={championship.archived_at} />
             </div>
             <p className="text-muted-foreground">{formatChampionshipPeriod(championship.starts_at, championship.ends_at)}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" variant="outline" className="h-10" disabled={reloading} onClick={() => void reload()}>
-              {reloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-              Atualizar
-            </Button>
-            {championship.status === 'draft' && (
-              <Button asChild className="h-10 bg-arena-button font-semibold text-white hover:bg-arena-button-hover">
-                <Link href={`${base}/novo?campeonato=${championship.id}`}>
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Continuar cadastro
-                </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {headerActions.publicPage && (
+              <Button asChild variant="outline" className="h-10">
+                <a href={championshipPath(championship.id)} target="_blank" rel="noreferrer">
+                  <ExternalLink className="mr-1 h-4 w-4" /> Página pública
+                </a>
               </Button>
             )}
+            {headerActions.edit &&
+              (championship.status === 'draft' ? (
+                <Button asChild className={primaryButton}>
+                  <Link href={`${base}/novo?campeonato=${championship.id}`}>
+                    <Pencil className="mr-1 h-4 w-4" /> Editar
+                  </Link>
+                </Button>
+              ) : (
+                <Button type="button" className={primaryButton} onClick={() => selectTab('configuracoes')}>
+                  <Pencil className="mr-1 h-4 w-4" /> Editar
+                </Button>
+              ))}
             {canRegister && (
-              <Button type="button" className="h-10 bg-arena-button font-semibold text-white hover:bg-arena-button-hover" onClick={() => setCreating(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Nova inscrição
+              <Button type="button" className={primaryButton} onClick={() => setCreating(true)}>
+                <Plus className="mr-1 h-4 w-4" /> Nova inscrição
               </Button>
             )}
+            <ChampionshipActionsMenu
+              arenaId={arenaId}
+              item={championship}
+              includeManage={false}
+              trigger={
+                <Button type="button" variant="outline" size="icon" className="h-10 w-10" aria-label="Mais ações">
+                  <Ellipsis className="h-4 w-4" />
+                </Button>
+              }
+              onOpenTab={selectTab}
+              onChanged={next => (next ? setChampionship(next) : void reload())}
+              onDeleted={() => router.push(base)}
+            />
           </div>
         </div>
         {championship.blocked_at && <PlatformBlockNotice blockedAt={championship.blocked_at} reason={championship.blocked_reason} />}
