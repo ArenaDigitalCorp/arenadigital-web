@@ -8,15 +8,17 @@ export function ChampionshipStatusBadge({
   status,
   startsAt = null,
   registrationState = null,
+  archivedAt = null,
   now,
   className,
 }: {
   status: ChampionshipStatus
   startsAt?: string | null
   registrationState?: CategoryRegistrationState | null
+  archivedAt?: string | null
   now?: number
   className?: string
 }) {
-  const situation = championshipSituation({ status, starts_at: startsAt, registration_state: registrationState }, now)
+  const situation = championshipSituation({ status, starts_at: startsAt, registration_state: registrationState, archived_at: archivedAt }, now)
   return <span className={cn(badgeClass, SITUATION_TONE[situation], className)}>{SITUATION_LABEL[situation]}</span>
 }

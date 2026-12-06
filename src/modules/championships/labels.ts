@@ -29,13 +29,14 @@ export const STATUS_TONE: Record<ChampionshipStatus, string> = {
   cancelled: 'bg-red-50 text-red-600',
 }
 
-export type ChampionshipSituation = ChampionshipStatus | 'open' | 'closed' | 'sold_out'
+export type ChampionshipSituation = ChampionshipStatus | 'open' | 'closed' | 'sold_out' | 'archived'
 
 export const SITUATION_LABEL: Record<ChampionshipSituation, string> = {
   ...STATUS_LABEL,
   open: 'Inscrições abertas',
   closed: 'Inscrições encerradas',
   sold_out: 'Esgotado',
+  archived: 'Arquivado',
 }
 
 export const SITUATION_TONE: Record<ChampionshipSituation, string> = {
@@ -43,12 +44,19 @@ export const SITUATION_TONE: Record<ChampionshipSituation, string> = {
   open: 'bg-teal-50 text-teal-700',
   closed: 'bg-amber-50 text-amber-700',
   sold_out: 'bg-orange-50 text-orange-700',
+  archived: 'bg-slate-200/70 text-slate-500',
 }
 
 export function championshipSituation(
-  championship: { status: ChampionshipStatus; starts_at: string | null; registration_state?: CategoryRegistrationState | null },
+  championship: {
+    status: ChampionshipStatus
+    starts_at: string | null
+    registration_state?: CategoryRegistrationState | null
+    archived_at?: string | null
+  },
   now = Date.now(),
 ): ChampionshipSituation {
+  if (championship.archived_at) return 'archived'
   if (championship.status !== 'published') return championship.status
   if (championship.starts_at && new Date(championship.starts_at).getTime() <= now) return 'in_progress'
   if (championship.registration_state === 'open') return 'open'

@@ -3552,6 +3552,8 @@ export type Database = {
       championships: {
         Row: {
           age_range_label: string | null
+          archived_at: string | null
+          archived_by: string | null
           arena_id: string
           banner_url: string | null
           blocked_at: string | null
@@ -3576,6 +3578,8 @@ export type Database = {
           organizer_display_name: string | null
           participation_mode: string
           published_at: string | null
+          registrations_closed_at: string | null
+          registrations_closed_by: string | null
           regulation: string | null
           revision: number
           schedule_interval_minutes: number
@@ -3588,6 +3592,8 @@ export type Database = {
         }
         Insert: {
           age_range_label?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           arena_id: string
           banner_url?: string | null
           blocked_at?: string | null
@@ -3612,6 +3618,8 @@ export type Database = {
           organizer_display_name?: string | null
           participation_mode?: string
           published_at?: string | null
+          registrations_closed_at?: string | null
+          registrations_closed_by?: string | null
           regulation?: string | null
           revision?: number
           schedule_interval_minutes?: number
@@ -3624,6 +3632,8 @@ export type Database = {
         }
         Update: {
           age_range_label?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           arena_id?: string
           banner_url?: string | null
           blocked_at?: string | null
@@ -3648,6 +3658,8 @@ export type Database = {
           organizer_display_name?: string | null
           participation_mode?: string
           published_at?: string | null
+          registrations_closed_at?: string | null
+          registrations_closed_by?: string | null
           regulation?: string | null
           revision?: number
           schedule_interval_minutes?: number
@@ -3659,6 +3671,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "championships_archived_by_fkey"
+            columns: ["archived_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "championships_arena_id_fkey"
             columns: ["arena_id"]
@@ -3683,6 +3702,13 @@ export type Database = {
           {
             foreignKeyName: "championships_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championships_registrations_closed_by_fkey"
+            columns: ["registrations_closed_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -7414,6 +7440,10 @@ export type Database = {
       }
     }
     Functions: {
+      archive_championship: {
+        Args: { p_championship_id: string; p_expected_revision: number }
+        Returns: Json
+      }
       claim_asaas_subscription_checkout: {
         Args: {
           p_arena_id: string
@@ -7421,6 +7451,18 @@ export type Database = {
           p_plan_id: string
           p_created_by: string | null
         }
+        Returns: Json
+      }
+      delete_championship_draft: {
+        Args: { p_championship_id: string; p_expected_revision: number }
+        Returns: Json
+      }
+      duplicate_championship: {
+        Args: { p_championship_id: string }
+        Returns: Json
+      }
+      finish_championship: {
+        Args: { p_championship_id: string; p_expected_revision: number }
         Returns: Json
       }
       get_championship_schedule: {
@@ -7454,6 +7496,10 @@ export type Database = {
         Args: { p_window_id: string }
         Returns: Json
       }
+      reopen_championship: {
+        Args: { p_championship_id: string; p_expected_revision: number }
+        Returns: Json
+      }
       reserve_championship_court_window: {
         Args: {
           p_championship_id: string
@@ -7461,6 +7507,10 @@ export type Database = {
           p_ends_at: string
           p_starts_at: string
         }
+        Returns: Json
+      }
+      revert_championship_to_draft: {
+        Args: { p_championship_id: string; p_expected_revision: number }
         Returns: Json
       }
       save_championship_schedule_settings: {
@@ -7475,6 +7525,14 @@ export type Database = {
       }
       schedule_championship_matches: {
         Args: { p_championship_id: string; p_items: Json }
+        Returns: Json
+      }
+      set_championship_registrations_closed: {
+        Args: {
+          p_championship_id: string
+          p_closed: boolean
+          p_expected_revision: number
+        }
         Returns: Json
       }
       start_asaas_subscription_checkout: {
