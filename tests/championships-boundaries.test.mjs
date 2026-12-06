@@ -70,6 +70,8 @@ test('championship module covers every expected source file', () => {
     'src/modules/championships/actions.ts',
     'src/modules/championships/catalog.ts',
     'src/modules/championships/server.ts',
+    'src/modules/championships/ticketing-actions.ts',
+    'src/modules/championships/ownership.ts',
     'src/app/dashboard/campeonatos/[arenaId]/page.tsx',
     'src/app/dashboard/campeonatos/[arenaId]/[id]/page.tsx',
     'src/app/dashboard/campeonatos/[arenaId]/novo/page.tsx',
@@ -101,7 +103,11 @@ test('championship RPCs run with the caller session', () => {
 })
 
 test('every exported server action asserts the championships resource first', () => {
-  for (const path of ['src/modules/championships/actions.ts', 'src/modules/championships/catalog.ts']) {
+  for (const path of [
+    'src/modules/championships/actions.ts',
+    'src/modules/championships/catalog.ts',
+    'src/modules/championships/ticketing-actions.ts',
+  ]) {
     const source = read(path)
     assert.match(source, /^'use server'/)
     assert.deepEqual(exportsOtherThanFunctions(source), [], `${path} exports something other than functions and types`)
@@ -120,7 +126,9 @@ test('every exported server action asserts the championships resource first', ()
 })
 
 test('server actions never throw to the client', () => {
-  const declarations = exportedFunctions(read('src/modules/championships/actions.ts'))
+  const declarations = ['src/modules/championships/actions.ts', 'src/modules/championships/ticketing-actions.ts'].flatMap(path =>
+    exportedFunctions(read(path)),
+  )
   for (const declaration of declarations) {
     const statements = declaration.body?.statements ?? []
     assert.equal(statements.length, 1, `${declaration.name?.getText()} must wrap its body in try/catch`)
@@ -265,4 +273,34 @@ test('the schedule domain stays pure so client components can import it', () => 
     assert.match(component, /^'use client'/, `${path} must be a client component`)
     assert.doesNotMatch(component, /from '\.\.\/server'|from '\.\.\/bracket\/generate'|createSupabase/, `${path} must not reach the server client`)
   }
+})
+
+test('ticketing actions confirm the championship belongs to the arena before writing or listing orders', () => {
+  const path = 'src/modules/championships/ticketing-actions.ts'
+  const scoped = {
+    saveChampionshipTicketingAction: 'save_championship_ticketing',
+    listTicketOrdersAction: 'list_championship_ticket_orders',
+    sellTicketsAtCounterAction: 'sell_championship_tickets_at_counter',
+  }
+  for (const [name, rpc] of Object.entries(scoped)) {
+    const body = exportedFunctionBody(path, name)
+    const owned = body.indexOf('await ownedChampionship(arenaId, parsed.championshipId)')
+    const call = body.indexOf(`championshipRpc('${rpc}'`)
+    assert.ok(owned > 0 && call > owned, `${name} must check ownership before ${rpc}`)
+  }
+  assert.match(exportedFunctionBody(path, 'saveChampionshipTicketingAction'), /p_expected_revision: parsed\.expectedRevision/)
+  assert.match(exportedFunctionBody(path, 'sellTicketsAtCounterAction'), /p_operation_id: parsed\.operationId/)
+  assert.match(exportedFunctionBody(path, 'listTicketOrdersAction'), /p_limit: TICKET_ORDERS_PAGE_SIZE/)
+  assert.match(
+    exportedFunctionBody(path, 'listPendingTicketRefundsAction'),
+    /championshipRpc\('list_championship_ticket_order_pending_refunds', \{ p_championship_id: championshipId \}\)/,
+  )
+  const ownership = read('src/modules/championships/ownership.ts')
+  assert.match(ownership, /^import 'server-only'/)
+  assert.match(ownership, /championship\.arena_id !== arenaId/)
+})
+
+test('arena refund processing returns the pending ticket refunds next to the registration ones', () => {
+  const body = exportedFunctionBody('src/modules/championships/actions.ts', 'processChampionshipRefundsAction')
+  assert.match(body, /ticketRefunds: result\.ticketRefunds \?\? \[\]/)
 })

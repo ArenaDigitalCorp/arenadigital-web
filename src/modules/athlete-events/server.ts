@@ -10,9 +10,13 @@ import type {
   PublicChampionshipDetail,
   PublicChampionshipListItem,
   PublicCompetition,
+  BuyerTicketOrder,
   RegistrationPaymentView,
   RegistrationWriteResult,
+  TicketOrderPaymentView,
+  TicketPurchaseResult,
 } from './types'
+import type { TicketSaleItem } from '@/modules/championships/types'
 
 type RpcDefinitions = {
   list_public_championships: [
@@ -33,6 +37,18 @@ type RpcDefinitions = {
   mark_my_championship_notifications_read: [{ p_notification_ids: string[] | null }, number]
   cancel_my_championship_registration: [{ p_registration_id: string; p_reason: string | null }, MyRegistration]
   get_my_championship_registration_payment: [{ p_registration_id: string }, RegistrationPaymentView]
+  purchase_championship_tickets: [
+    {
+      p_championship_id: string
+      p_items: TicketSaleItem[]
+      p_buyer_name: string
+      p_buyer_email: string
+      p_operation_id: string
+    },
+    TicketPurchaseResult,
+  ]
+  list_my_championship_tickets: [Record<string, never>, BuyerTicketOrder[]]
+  get_my_championship_ticket_order_payment: [{ p_order_id: string }, TicketOrderPaymentView]
 }
 
 type RpcName = keyof RpcDefinitions
@@ -103,6 +119,30 @@ export function listMyRegistrations() {
 
 export function getMyRegistrationPayment(registrationId: string) {
   return readOrNull(() => athleteRpc('payment', 'get_my_championship_registration_payment', { p_registration_id: registrationId }))
+}
+
+export function purchaseChampionshipTickets(input: {
+  championshipId: string
+  items: TicketSaleItem[]
+  buyerName: string
+  buyerEmail: string
+  operationId: string
+}) {
+  return athleteRpc('buy', 'purchase_championship_tickets', {
+    p_championship_id: input.championshipId,
+    p_items: input.items,
+    p_buyer_name: input.buyerName,
+    p_buyer_email: input.buyerEmail,
+    p_operation_id: input.operationId,
+  })
+}
+
+export function listMyTicketOrders() {
+  return athleteRpc('tickets', 'list_my_championship_tickets', {})
+}
+
+export function getMyTicketOrderPayment(orderId: string) {
+  return readOrNull(() => athleteRpc('order', 'get_my_championship_ticket_order_payment', { p_order_id: orderId }))
 }
 
 export function findChampionshipPartner(categoryId: string, email: string) {

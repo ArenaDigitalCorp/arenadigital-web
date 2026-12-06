@@ -84,6 +84,10 @@ export function paymentPath(registrationId: string) {
   return `${EVENTS_HOME}/inscricoes/${registrationId}/pagamento`
 }
 
+export function ticketOrderPaymentPath(orderId: string) {
+  return `${EVENTS_HOME}/pedidos/${orderId}/pagamento`
+}
+
 export function notificationPath(notification: Pick<ChampionshipNotification, 'type' | 'championship_id' | 'category_id'>): string | null {
   if (!notification.championship_id) return null
   if (notification.type === 'championship_draw_published' && notification.category_id) {

@@ -9,18 +9,29 @@ import { onlyDigits } from '@/lib/brasil-document'
 import { observeServerAction } from '@/lib/observability/server'
 import { ARENA_TERMS_VERSION } from '@/modules/terms/arena-terms'
 import { ChampionshipPixError, invokeChampionshipPix, type ChampionshipPixRequest } from '@/modules/championships/pix-edge'
-import { ATHLETE_SESSION_REQUIRED_MESSAGE, AthleteEventsError, paymentErrorMessage } from './errors'
-import { EVENTS_MY_REGISTRATIONS, authCallbackPath, championshipPath, isUuid, paymentPath, postAuthPath } from './paths'
+import { ticketPurchaseInputSchema } from '@/modules/championships/ticketing-payload'
+import { ATHLETE_SESSION_REQUIRED_MESSAGE, AthleteEventsError, orderPaymentErrorMessage, paymentErrorMessage } from './errors'
+import { EVENTS_MY_REGISTRATIONS, authCallbackPath, championshipPath, isUuid, paymentPath, postAuthPath, ticketOrderPaymentPath } from './paths'
 import { isPaymentMethod, type PaymentMethod } from './payment-phase'
 import {
   cancelMyRegistration,
   ensureAthleteProfile,
   findChampionshipPartner,
   getMyRegistrationPayment,
+  getMyTicketOrderPayment,
   markMyNotificationsRead,
+  purchaseChampionshipTickets,
   registerChampionshipEntry,
 } from './server'
-import type { AthleteActionResult, ChampionshipPartner, MyRegistration, RegistrationPaymentView, RegistrationWriteResult } from './types'
+import type {
+  AthleteActionResult,
+  ChampionshipPartner,
+  MyRegistration,
+  RegistrationPaymentView,
+  RegistrationWriteResult,
+  TicketOrderPaymentView,
+  TicketPurchaseResult,
+} from './types'
 import { normalizeSignUpEmail, validateAthleteSignUp, validatePartnerEmail, type AthleteSignUpInput } from './validation'
 
 type Observer = Awaited<ReturnType<typeof observeServerAction>>
@@ -36,13 +47,19 @@ function finish<T>(observer: Observer, result: AthleteActionResult<T>): AthleteA
   return result
 }
 
-function fail<T>(observer: Observer, operation: string, error: unknown, fallback: string): AthleteActionResult<T> {
+function fail<T>(
+  observer: Observer,
+  operation: string,
+  error: unknown,
+  fallback: string,
+  edgeMessage: (code: string | null | undefined) => string = paymentErrorMessage,
+): AthleteActionResult<T> {
   if (error instanceof AthleteEventsError) {
     return finish<T>(observer, { success: false, error: error.message, ...(error.code ? { code: error.code } : {}) })
   }
   if (error instanceof ChampionshipPixError) {
     if ((error.status ?? 500) >= 500 && error.status !== 503) observer.log('error', `athlete_events.${operation}.edge_failed`, { code: error.code, status: error.status })
-    return finish<T>(observer, { success: false, error: paymentErrorMessage(error.code), ...(error.code ? { code: error.code } : {}) })
+    return finish<T>(observer, { success: false, error: edgeMessage(error.code), ...(error.code ? { code: error.code } : {}) })
   }
   observer.log('error', `athlete_events.${operation}.failed`, { error })
   observer.complete('failed')
@@ -268,4 +285,72 @@ export async function createRegistrationPaymentAction(registrationId: string, me
 
 export async function refreshRegistrationPaymentAction(registrationId: string) {
   return runPaymentAction('refresh_registration_payment', registrationId, { action: 'status' })
+}
+
+const REQUEST_FIELDS = new Set(['championshipId', 'operationId'])
+
+function purchaseIssueMessage(issues: { message: string; path: PropertyKey[] }[]): string {
+  const [issue] = issues
+  if (!issue || REQUEST_FIELDS.has(String(issue.path[0]))) return INVALID_REQUEST_MESSAGE
+  return issue.message
+}
+
+export async function purchaseTicketsAction(input: unknown): Promise<AthleteActionResult<TicketPurchaseResult>> {
+  const observer = await observeServerAction({ component: 'athlete_events', operation: 'purchase_tickets' })
+  try {
+    const parsed = ticketPurchaseInputSchema.safeParse(input)
+    if (!parsed.success) return finish(observer, { success: false, error: purchaseIssueMessage(parsed.error.issues) })
+    const order = await purchaseChampionshipTickets(parsed.data)
+    revalidatePath(championshipPath(parsed.data.championshipId))
+    revalidatePath(EVENTS_MY_REGISTRATIONS)
+    return finish(observer, { success: true, data: order })
+  } catch (error) {
+    return fail(observer, 'purchase_tickets', error, 'Não foi possível concluir a compra. Tente novamente.')
+  }
+}
+
+export async function readTicketOrderPaymentAction(orderId: string): Promise<AthleteActionResult<TicketOrderPaymentView>> {
+  const observer = await observeServerAction({ component: 'athlete_events', operation: 'read_ticket_order_payment' })
+  try {
+    if (!isUuid(orderId)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    const view = await getMyTicketOrderPayment(orderId)
+    if (!view) return finish(observer, { success: false, error: 'Pedido não encontrado.', code: 'P0002' })
+    return finish(observer, { success: true, data: view })
+  } catch (error) {
+    return fail(observer, 'read_ticket_order_payment', error, 'Não foi possível carregar o pagamento do pedido. Tente novamente.')
+  }
+}
+
+function orderEdgeRequest(orderId: string, request: PaymentRequest): ChampionshipPixRequest {
+  if (request.action === 'status') return { action: 'order-status', orderId }
+  return { action: 'create-order', orderId, method: request.method === 'card' ? 'card' : 'pix' }
+}
+
+async function runOrderPaymentAction(
+  operation: 'create_ticket_order_payment' | 'refresh_ticket_order_payment',
+  orderId: string,
+  request: PaymentRequest,
+): Promise<AthleteActionResult<TicketOrderPaymentView>> {
+  const observer = await observeServerAction({ component: 'athlete_events', operation })
+  try {
+    if (!isUuid(orderId)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    if (request.action === 'create' && !isPaymentMethod(request.method)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    const result = await invokeChampionshipPix<TicketOrderPaymentView>(orderEdgeRequest(orderId, request))
+    if (result.order.status !== 'pending_payment') {
+      revalidatePath(EVENTS_MY_REGISTRATIONS)
+      revalidatePath(championshipPath(result.order.championship.id))
+      revalidatePath(ticketOrderPaymentPath(orderId))
+    }
+    return finish(observer, { success: true, data: { order: result.order, payment: result.payment } })
+  } catch (error) {
+    return fail(observer, operation, error, orderPaymentErrorMessage(null), orderPaymentErrorMessage)
+  }
+}
+
+export async function createTicketOrderPaymentAction(orderId: string, method: PaymentMethod) {
+  return runOrderPaymentAction('create_ticket_order_payment', orderId, { action: 'create', method })
+}
+
+export async function refreshTicketOrderPaymentAction(orderId: string) {
+  return runOrderPaymentAction('refresh_ticket_order_payment', orderId, { action: 'status' })
 }
