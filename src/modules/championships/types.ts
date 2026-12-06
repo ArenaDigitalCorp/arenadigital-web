@@ -9,6 +9,7 @@ export type ChampionshipFormat = 'single_elimination' | 'round_robin' | 'groups_
 export type CategoryRegistrationState = 'open' | 'soon' | 'closed' | 'sold_out' | 'archived'
 export type RegistrationStatus = 'pending_payment' | 'confirmed' | 'cancelled' | 'expired'
 export type PaymentStatus = 'not_required' | 'pending' | 'paid' | 'refund_pending' | 'refunded'
+export type OnlineBillingType = 'PIX' | 'CREDIT_CARD'
 export type PixPaymentStatus = 'creating' | 'retryable' | 'pending' | 'paid' | 'failed' | 'expired' | 'refund_pending' | 'refunded'
 export type RefundState = 'requested' | 'claimed' | 'retryable' | 'external_unknown' | 'completed'
 export type RefundReason =
@@ -22,6 +23,7 @@ export type RefundReason =
 
 export interface RegistrationPixSummary {
   payment_id: string
+  billing_type?: OnlineBillingType
   status: PixPaymentStatus
   amount_cents: number
   pix_expires_at: string | null

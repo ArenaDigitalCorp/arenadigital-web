@@ -30,9 +30,10 @@ const paths = loadTypescriptModule('src/modules/athlete-events/paths.ts')
 const errors = loadTypescriptModule('src/modules/athlete-events/errors.ts')
 const format = loadTypescriptModule('src/modules/athlete-events/format.ts')
 const validation = loadTypescriptModule('src/modules/athlete-events/validation.ts')
-const pixPhase = loadTypescriptModule('src/modules/athlete-events/pix-phase.ts')
+const paymentPhase = loadTypescriptModule('src/modules/athlete-events/payment-phase.ts')
 const showcase = loadTypescriptModule('src/modules/athlete-events/showcase.ts')
 const championshipLabels = loadTypescriptModule('src/modules/championships/labels.ts')
+const championshipPayments = loadTypescriptModule('src/modules/championships/payments.ts')
 
 const CHAMPIONSHIP_ID = '11111111-1111-4111-8111-111111111111'
 const CATEGORY_ID = '22222222-2222-4222-8222-222222222222'
@@ -459,20 +460,27 @@ test('athlete area source has no comments', () => {
   }
 })
 
-test('payment path and Pix error messages', () => {
+test('payment path and payment error messages', () => {
   assert.equal(paths.paymentPath(CHAMPIONSHIP_ID), `/eventos/inscricoes/${CHAMPIONSHIP_ID}/pagamento`)
   assert.equal(paths.isEventsPath(paths.paymentPath(CHAMPIONSHIP_ID)), true)
-  assert.equal(errors.pixErrorMessage('hold_expired'), 'O prazo de pagamento desta inscrição terminou e a vaga foi liberada.')
-  assert.equal(errors.pixErrorMessage('pix_unavailable'), 'O pagamento por Pix não está disponível para esta inscrição. Pague na arena.')
-  assert.equal(errors.pixErrorMessage('asaas_secret_leak'), 'Não foi possível gerar o Pix agora. Tente novamente em instantes.')
-  assert.equal(errors.pixErrorMessage('constructor'), 'Não foi possível gerar o Pix agora. Tente novamente em instantes.')
-  assert.equal(errors.pixErrorMessage(null), 'Não foi possível gerar o Pix agora. Tente novamente em instantes.')
-  assert.equal(errors.isPixRetryCode('billing_customer_pending'), true)
-  assert.equal(errors.isPixRetryCode('already_paid'), false)
-  assert.equal(errors.isPixRetryCode(undefined), false)
+  const fallback = 'Não foi possível gerar a cobrança agora. Tente novamente em instantes.'
+  assert.equal(errors.paymentErrorMessage('hold_expired'), 'O prazo de pagamento desta inscrição terminou e a vaga foi liberada.')
+  assert.equal(errors.paymentErrorMessage('pix_unavailable'), 'O pagamento online não está disponível para esta inscrição. Pague na arena.')
+  assert.equal(errors.paymentErrorMessage('card_unavailable'), 'O pagamento com cartão não está disponível para esta inscrição. Pague com Pix ou na arena.')
+  assert.equal(errors.paymentErrorMessage('payment_method_switch_blocked'), 'A cobrança anterior já está em processamento e não pode ser trocada. Aguarde a confirmação.')
+  for (const code of ['invalid_payment_method', 'payment_method_mismatch', 'payment_method_switch_pending', 'payment_method_switch_failed', 'card_invoice_missing']) {
+    assert.notEqual(errors.paymentErrorMessage(code), fallback, code)
+  }
+  assert.equal(errors.paymentErrorMessage('asaas_secret_leak'), fallback)
+  assert.equal(errors.paymentErrorMessage('constructor'), fallback)
+  assert.equal(errors.paymentErrorMessage(null), fallback)
+  assert.equal(errors.isPaymentRetryCode('billing_customer_pending'), true)
+  assert.equal(errors.isPaymentRetryCode('payment_method_switch_pending'), true)
+  assert.equal(errors.isPaymentRetryCode('already_paid'), false)
+  assert.equal(errors.isPaymentRetryCode(undefined), false)
 })
 
-test('Pix screen offers a retry only while an uncertain attempt is still open', () => {
+test('payment screen offers a retry only while an uncertain attempt is still open', () => {
   const now = Date.parse('2026-12-05T15:00:00Z')
   const open = '2026-12-05T15:10:00Z'
   const closed = '2026-12-05T14:59:59Z'
@@ -480,7 +488,7 @@ test('Pix screen offers a retry only while an uncertain attempt is still open', 
     registration: { status, pix_available: true },
     payment: payment ? { pix_payload: null, ...payment } : null,
   })
-  const phase = (status, payment) => pixPhase.pixPhaseOf(view(status, payment), now)
+  const phase = (status, payment) => paymentPhase.paymentPhaseOf(view(status, payment), now)
   assert.equal(phase('pending_payment', { status: 'retryable', pix_expires_at: open }), 'retry')
   assert.equal(phase('pending_payment', { status: 'retryable', pix_expires_at: open, pix_payload: 'pix' }), 'retry')
   assert.equal(phase('pending_payment', { status: 'retryable', pix_expires_at: closed }), 'choose')
@@ -490,34 +498,124 @@ test('Pix screen offers a retry only while an uncertain attempt is still open', 
   assert.equal(phase('pending_payment', { status: 'pending', pix_expires_at: closed, pix_payload: 'pix' }), 'choose')
   assert.equal(phase('pending_payment', { status: 'failed', pix_expires_at: open }), 'choose')
   assert.equal(phase('pending_payment', null), 'choose')
-  assert.equal(pixPhase.pixPhaseOf({ registration: { status: 'pending_payment', pix_available: false }, payment: null }, now), 'unavailable')
+  assert.equal(paymentPhase.paymentPhaseOf({ registration: { status: 'pending_payment', pix_available: false }, payment: null }, now), 'unavailable')
   assert.equal(phase('expired', { status: 'retryable', pix_expires_at: open }), 'expired')
   assert.equal(phase('confirmed', { status: 'retryable', pix_expires_at: open }), 'confirmed')
   assert.equal(phase('cancelled', { status: 'retryable', pix_expires_at: open }), 'cancelled')
-  assert.deepEqual([...pixPhase.OPEN_CHARGE_PHASES].sort(), ['generating', 'qr'])
-  assert.deepEqual([...pixPhase.POLLING_PHASES].sort(), ['generating', 'qr', 'retry'])
+  assert.deepEqual([...paymentPhase.OPEN_CHARGE_PHASES].sort(), ['generating', 'invoice', 'qr'])
+  assert.deepEqual([...paymentPhase.POLLING_PHASES].sort(), ['generating', 'invoice', 'qr', 'retry'])
+  assert.deepEqual([...paymentPhase.LOCKED_METHOD_PHASES].sort(), ['generating', 'retry'])
 })
 
-test('Pix payment goes through the Edge function with the athlete session and keys outcomes on the registration', () => {
+test('card charges open the hosted invoice and never read the Pix payload', () => {
+  const now = Date.parse('2026-12-05T15:00:00Z')
+  const open = '2026-12-05T15:10:00Z'
+  const closed = '2026-12-05T14:59:59Z'
+  const invoice = 'http://127.0.0.1:57999/i/pay_1'
+  const registrationOf = overrides => ({ status: 'pending_payment', pix_available: true, card_available: true, ...overrides })
+  const card = overrides => ({ billing_type: 'CREDIT_CARD', status: 'pending', pix_payload: null, invoice_url: invoice, expires_at: open, pix_expires_at: open, ...overrides })
+  const phase = (payment, registration = registrationOf({})) => paymentPhase.paymentPhaseOf({ registration, payment }, now)
+  assert.equal(phase(card({})), 'invoice')
+  assert.equal(phase(card({ pix_payload: 'pix' })), 'invoice')
+  assert.equal(phase(card({ invoice_url: null })), 'generating')
+  assert.equal(phase(card({ invoice_url: 'javascript:alert(1)' })), 'generating')
+  assert.equal(phase(card({ expires_at: closed, pix_expires_at: closed })), 'choose')
+  assert.equal(phase(card({ status: 'retryable' })), 'retry')
+  assert.equal(phase(card({ status: 'creating', invoice_url: null })), 'generating')
+  assert.equal(phase({ billing_type: 'PIX', status: 'pending', pix_payload: 'pix', invoice_url: invoice, pix_expires_at: open }), 'qr')
+  assert.equal(phase(null, registrationOf({ pix_available: false, card_available: true })), 'choose')
+  assert.equal(phase(null, registrationOf({ pix_available: false, card_available: false })), 'unavailable')
+  assert.equal(phase(null, { status: 'pending_payment', pix_available: false }), 'unavailable')
+
+  assert.equal(paymentPhase.safeInvoiceUrl('https://sandbox.asaas.com/i/abc'), 'https://sandbox.asaas.com/i/abc')
+  assert.equal(paymentPhase.safeInvoiceUrl(invoice), invoice)
+  assert.equal(paymentPhase.safeInvoiceUrl('javascript:alert(1)'), null)
+  assert.equal(paymentPhase.safeInvoiceUrl('data:text/html,hi'), null)
+  assert.equal(paymentPhase.safeInvoiceUrl('/i/relative'), null)
+  assert.equal(paymentPhase.safeInvoiceUrl(null), null)
+})
+
+test('payment method follows the server charge and older backends stay Pix-only', () => {
+  const now = Date.parse('2026-12-05T15:00:00Z')
+  const open = '2026-12-05T15:10:00Z'
+  const closed = '2026-12-05T14:59:59Z'
+  const legacy = { status: 'pending_payment', pix_available: true }
+  const both = { ...legacy, card_available: true }
+  assert.deepEqual(plain(paymentPhase.availableMethods(legacy)), ['pix'])
+  assert.deepEqual(plain(paymentPhase.availableMethods(both)), ['pix', 'card'])
+  assert.deepEqual(plain(paymentPhase.availableMethods({ pix_available: false, card_available: true })), ['card'])
+  assert.equal(paymentPhase.onlinePaymentAvailable({ pix_available: false }), false)
+  assert.equal(paymentPhase.onlinePaymentAvailable({ pix_available: false, card_available: true }), true)
+  assert.equal(paymentPhase.paymentOptionsLabel(legacy), 'com Pix ou na arena')
+  assert.equal(paymentPhase.paymentOptionsLabel(both), 'com Pix, cartão ou na arena')
+  assert.equal(paymentPhase.paymentOptionsLabel({ pix_available: false }), 'na arena')
+  assert.equal(paymentPhase.billingTypeOf({}), 'PIX')
+  assert.equal(paymentPhase.methodOfCharge({ billing_type: 'CREDIT_CARD' }), 'card')
+  assert.equal(paymentPhase.chargeExpiresAt({ pix_expires_at: open }), open)
+  assert.equal(paymentPhase.chargeExpiresAt({ expires_at: closed, pix_expires_at: open }), closed)
+  assert.equal(paymentPhase.isPaymentMethod('card'), true)
+  assert.equal(paymentPhase.isPaymentMethod('boleto'), false)
+  assert.equal(paymentPhase.isPaymentMethod(undefined), false)
+  const defaultMethod = (registration, payment) => {
+    const view = { registration, payment }
+    return paymentPhase.defaultPaymentMethod(view, paymentPhase.paymentPhaseOf(view, now))
+  }
+  assert.equal(defaultMethod(both, null), 'pix')
+  assert.equal(defaultMethod({ ...both, pix_available: false }, null), 'card')
+  assert.equal(defaultMethod(both, { billing_type: 'CREDIT_CARD', status: 'pending', invoice_url: 'https://x.test/i/1', pix_expires_at: open }), 'card')
+  assert.equal(defaultMethod(both, { billing_type: 'CREDIT_CARD', status: 'retryable', pix_expires_at: open }), 'card')
+  assert.equal(defaultMethod(both, { billing_type: 'CREDIT_CARD', status: 'expired', pix_expires_at: closed }), 'card')
+  assert.equal(defaultMethod(legacy, { billing_type: 'CREDIT_CARD', status: 'expired', pix_expires_at: closed }), 'pix')
+})
+
+test('online refunds and labels follow the charge method', () => {
+  const paidCard = { payment_status: 'paid', fee: 50, pix: { status: 'paid', billing_type: 'CREDIT_CARD', amount_cents: 5000, refund_state: null } }
+  const paidPix = { ...paidCard, pix: { ...paidCard.pix, billing_type: 'PIX' } }
+  const legacyPix = { ...paidCard, pix: { status: 'paid', amount_cents: 5000, refund_state: null } }
+  assert.equal(championshipPayments.isPaidOnline(paidCard), true)
+  assert.equal(championshipPayments.isPaidOnline({ ...paidCard, pix: { ...paidCard.pix, refund_state: 'requested' } }), false)
+  assert.equal(championshipPayments.onlineRefundChannel(paidCard), 'no cartão')
+  assert.equal(championshipPayments.onlineRefundChannel(paidPix), 'pelo Pix')
+  assert.equal(championshipPayments.onlineRefundChannel(legacyPix), 'pelo Pix')
+  assert.equal(championshipPayments.refundableAmount(paidCard), 50)
+  assert.equal(championshipLabels.onlinePaymentStatusLabel({ status: 'paid', billing_type: 'CREDIT_CARD' }), 'Pago no cartão')
+  assert.equal(championshipLabels.onlinePaymentStatusLabel({ status: 'paid', billing_type: 'PIX' }), 'Pago via Pix')
+  assert.equal(championshipLabels.onlinePaymentStatusLabel({ status: 'refunded' }), 'Pix estornado')
+  for (const status of Object.keys(championshipLabels.PIX_STATUS_LABEL)) {
+    assert.ok(championshipLabels.CARD_STATUS_LABEL[status], status)
+    assert.ok(championshipLabels.ONLINE_PAYMENT_STATUS_TONE[status], status)
+  }
+})
+
+test('online payment goes through the Edge function with the athlete session and keys outcomes on the registration', () => {
   const actions = read('src/modules/athlete-events/actions.ts')
-  assert.match(actions, /invokeChampionshipPix<[^>]+>\(\{\s*action,\s*registrationId/)
-  assert.match(actions, /export async function createRegistrationPixAction\(registrationId: string\) \{\s*return runPixAction\('create_registration_pix', 'create', registrationId\)/)
-  assert.match(actions, /export async function refreshRegistrationPixAction\(registrationId: string\) \{\s*return runPixAction\('refresh_registration_pix', 'status', registrationId\)/)
+  assert.match(actions, /invokeChampionshipPix<[^>]+>\(\s*edgeRequest\(registrationId, request\),?\s*\)/)
+  assert.match(actions, /if \(request\.action === 'create' && !isPaymentMethod\(request\.method\)\) return finish\(observer, \{ success: false, error: INVALID_REQUEST_MESSAGE \}\)/)
+  assert.match(actions, /request\.method === 'card' \? \{ action: 'create', registrationId, method: 'card' \} : \{ action: 'create', registrationId \}/)
+  assert.match(actions, /export async function createRegistrationPaymentAction\(registrationId: string, method: PaymentMethod\) \{\s*return runPaymentAction\('create_registration_payment', registrationId, \{ action: 'create', method \}\)/)
+  assert.match(actions, /export async function refreshRegistrationPaymentAction\(registrationId: string\) \{\s*return runPaymentAction\('refresh_registration_payment', registrationId, \{ action: 'status' \}\)/)
   const edge = read('src/modules/championships/pix-edge.ts')
   assert.match(edge, /^import 'server-only'/)
   assert.match(edge, /createSupabaseServerClient\(\)/)
   assert.match(edge, /functions\.invoke<unknown>\('championship-pix-payment'/)
   assert.doesNotMatch(edge, /getSupabaseAdmin|SERVICE_ROLE/)
-  const pix = read('src/modules/athlete-events/components/PixPayment.tsx')
-  assert.doesNotMatch(pix, /payment\.status === 'failed'/)
-  assert.doesNotMatch(read('src/modules/athlete-events/pix-phase.ts'), /payment\.status === 'failed'/)
-  assert.match(pix, /src=\{`data:image\/png;base64,/)
-  assert.match(pix, /const shownPhase = latest\?\.success \? pixPhaseOf\(latest\.data, Date\.now\(\)\) : phase\s*if \(OPEN_CHARGE_PHASES\.has\(shownPhase\)\) return\s*setFailure\(\{ phase: shownPhase,/)
-  assert.match(pix, /const error = failure\?\.phase === phase \? failure\.message : null/)
-  assert.match(pix, /const polling = POLLING_PHASES\.has\(phase\)/)
-  assert.match(pix, /phase === 'retry' \? \([\s\S]*?onClick=\{generate\} disabled=\{creating\}[\s\S]*?Tentar de novo[\s\S]*?\) : phase === 'generating'/)
+  const screen = read('src/modules/athlete-events/components/RegistrationPayment.tsx')
+  assert.doesNotMatch(screen, /payment\.status === 'failed'/)
+  assert.doesNotMatch(read('src/modules/athlete-events/payment-phase.ts'), /payment\.status === 'failed'/)
+  assert.match(screen, /src=\{`data:image\/png;base64,/)
+  assert.match(screen, /<a href=\{invoiceUrl\} target="_blank" rel="noopener noreferrer"/)
+  assert.match(screen, /const invoiceUrl = !switching && phase === 'invoice' \? safeInvoiceUrl\(payment\?\.invoice_url\) : null/)
+  assert.doesNotMatch(screen, /window\.open/)
+  assert.match(screen, /if \(OPEN_CHARGE_PHASES\.has\(shownPhase\) && shownView\.payment && methodOfCharge\(shownView\.payment\) === method\) \{\s*setChosen\(null\)\s*return\s*\}\s*setFailure\(\{ phase: shownPhase,/)
+  assert.match(screen, /const selected = methodLocked && chargeMethod \? chargeMethod : \(chosen \?\? defaultPaymentMethod\(view, phase\)\)/)
+  assert.match(screen, /const error = failure\?\.phase === phase \? failure\.message : null/)
+  assert.match(screen, /const polling = POLLING_PHASES\.has\(phase\)/)
+  assert.match(screen, /document\.addEventListener\('visibilitychange', reloadWhenVisible\)/)
+  assert.match(screen, /phase === 'retry' \? \([\s\S]*?onClick=\{\(\) => generate\(selected\)\} disabled=\{creating\}[\s\S]*?Tentar de novo[\s\S]*?\) : phase === 'generating'/)
   const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
-  assert.match(form, /result\.data\.status === 'pending_payment' && result\.data\.pix_available\) \{\s*router\.push\(paymentPath\(result\.data\.id\)\)/)
+  assert.match(form, /result\.data\.status === 'pending_payment' && onlinePaymentAvailable\(result\.data\)\) \{\s*router\.push\(paymentPath\(result\.data\.id\)\)/)
+  assert.doesNotMatch(form, /pix_available/)
+  assert.doesNotMatch(read('src/modules/athlete-events/components/MyRegistrationsList.tsx'), /pix_available/)
 })
 
 test('a notification links only to targets the database still resolves', () => {

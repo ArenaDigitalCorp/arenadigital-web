@@ -3,13 +3,14 @@
 import { useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Clock, Loader2, QrCode, Search, UserRound, X } from 'lucide-react'
+import { CheckCircle2, Clock, Loader2, Search, UserRound, Wallet, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatChampionshipDateTime } from '@/modules/championships/datetime'
 import { COMPOSITION_LABEL } from '@/modules/championships/labels'
 import { findPartnerAction, registerEntryAction } from '../actions'
 import { categoryDetails, feeAmount, formatFee } from '../format'
 import { EVENTS_MY_REGISTRATIONS, championshipPath, paymentPath } from '../paths'
+import { onlinePaymentAvailable, paymentOptionsLabel } from '../payment-phase'
 import type { ChampionshipPartner, MyRegistration, PublicCategory, RegistrationWriteResult } from '../types'
 import { validatePartnerEmail } from '../validation'
 import { cardClass, errorBox, inputClass, labelClass, mutedText, noticeBox, primaryButton, secondaryButton } from './styles'
@@ -22,6 +23,7 @@ function newOperationId() {
 
 export function RegistrationStatusCard({ championshipId, registration }: { championshipId: string; registration: MyRegistration }) {
   const pending = registration.status === 'pending_payment'
+  const payOnline = pending && onlinePaymentAvailable(registration)
   return (
     <div className={cn(cardClass, 'space-y-5 p-6 text-center')}>
       {pending ? <Clock className="mx-auto h-12 w-12 text-amber-600" /> : <CheckCircle2 className="mx-auto h-12 w-12 text-teal-600" />}
@@ -29,17 +31,17 @@ export function RegistrationStatusCard({ championshipId, registration }: { champ
         <h2 className="font-heading text-xl font-bold text-arena-navy-800">{pending ? 'Vaga reservada' : 'Inscrição confirmada'}</h2>
         <p className={mutedText}>
           {pending
-            ? `Pague ${formatFee(registration.fee)} ${registration.pix_available ? 'com Pix ou na arena' : 'na arena'}${registration.hold_expires_at ? ` até ${formatChampionshipDateTime(registration.hold_expires_at)}` : ''} para confirmar. Depois desse prazo a vaga é liberada.`
+            ? `Pague ${formatFee(registration.fee)} ${paymentOptionsLabel(registration)}${registration.hold_expires_at ? ` até ${formatChampionshipDateTime(registration.hold_expires_at)}` : ''} para confirmar. Depois desse prazo a vaga é liberada.`
             : `${registration.category.name} · ${registration.members.map(member => member.name).join(' e ')}`}
         </p>
       </div>
       <div className="flex flex-col justify-center gap-2 sm:flex-row">
-        {pending && registration.pix_available && (
+        {payOnline && (
           <Link href={paymentPath(registration.id)} className={primaryButton}>
-            <QrCode className="h-4 w-4" /> Pagar com Pix
+            <Wallet className="h-4 w-4" /> Pagar agora
           </Link>
         )}
-        <Link href={EVENTS_MY_REGISTRATIONS} className={pending && registration.pix_available ? secondaryButton : primaryButton}>
+        <Link href={EVENTS_MY_REGISTRATIONS} className={payOnline ? secondaryButton : primaryButton}>
           Ver minhas inscrições
         </Link>
         <Link href={championshipPath(championshipId)} className={secondaryButton}>
@@ -119,7 +121,7 @@ export function RegistrationForm({ championshipId, category }: { championshipId:
       setError(result.error)
       return
     }
-    if (result.data.status === 'pending_payment' && result.data.pix_available) {
+    if (result.data.status === 'pending_payment' && onlinePaymentAvailable(result.data)) {
       router.push(paymentPath(result.data.id))
       return
     }
@@ -195,7 +197,7 @@ export function RegistrationForm({ championshipId, category }: { championshipId:
         )}
       </dl>
 
-      {paid && <p className={noticeBox}>A vaga fica reservada até o prazo de pagamento. Pague com Pix logo após reservar, quando a arena aceitar, ou na arena. Sem pagamento no prazo, a vaga é liberada automaticamente.</p>}
+      {paid && <p className={noticeBox}>A vaga fica reservada até o prazo de pagamento. Pague online, com Pix ou cartão, logo após reservar, quando a arena aceitar, ou na arena. Sem pagamento no prazo, a vaga é liberada automaticamente.</p>}
 
       {error && (
         <p role="alert" className={errorBox}>

@@ -124,7 +124,7 @@ export default async function PlatformChampionshipPage({ params }: { params: Pro
         <MetricCard
           label="Valor arrecadado"
           value={formatCurrency(kpis.collected_amount)}
-          detail="Caixa e Pix pagos, menos estornos"
+          detail="Caixa, Pix e cartão pagos, menos estornos"
           icon={Wallet}
           tone="orange"
         />

@@ -2,7 +2,8 @@ import 'server-only'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export type ChampionshipPixRequest =
-  | { action: 'create' | 'status'; registrationId: string }
+  | { action: 'create'; registrationId: string; method?: 'card' }
+  | { action: 'status'; registrationId: string }
   | { action: 'process-refunds'; championshipId: string }
 
 type EdgeBody = Record<string, unknown> & { ok?: unknown; code?: unknown }

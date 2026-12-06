@@ -5,6 +5,7 @@ import type {
   Composition,
   Division,
   LocationKind,
+  OnlineBillingType,
   ParticipationMode,
   PaymentStatus,
   PixPaymentStatus,
@@ -151,7 +152,22 @@ export const PIX_STATUS_LABEL: Record<PixPaymentStatus, string> = {
   refunded: 'Pix estornado',
 }
 
-export const PIX_STATUS_TONE: Record<PixPaymentStatus, string> = {
+export const CARD_STATUS_LABEL: Record<PixPaymentStatus, string> = {
+  creating: 'Gerando cobrança no cartão',
+  retryable: 'Gerando cobrança no cartão',
+  pending: 'Cartão aguardando pagamento',
+  paid: 'Pago no cartão',
+  failed: 'Cartão não concluído',
+  expired: 'Cobrança no cartão expirada',
+  refund_pending: 'Estorno no cartão em andamento',
+  refunded: 'Cartão estornado',
+}
+
+export function onlinePaymentStatusLabel(payment: { status: PixPaymentStatus; billing_type?: OnlineBillingType }): string {
+  return (payment.billing_type === 'CREDIT_CARD' ? CARD_STATUS_LABEL : PIX_STATUS_LABEL)[payment.status]
+}
+
+export const ONLINE_PAYMENT_STATUS_TONE: Record<PixPaymentStatus, string> = {
   creating: 'bg-sky-50 text-sky-700',
   retryable: 'bg-sky-50 text-sky-700',
   pending: 'bg-sky-50 text-sky-700',

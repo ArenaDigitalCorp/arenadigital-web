@@ -13,7 +13,7 @@ import { cancelChampionshipAction, saveChampionshipAction } from '../actions'
 import { uploadChampionshipBanner } from '../banner-upload'
 import { formatChampionshipDateTime } from '../datetime'
 import { championshipDraftFrom, championshipPayload, validateChampionshipDraft, type ChampionshipDraft } from '../payload'
-import { isPaidByPix, refundableAmount } from '../payments'
+import { isPaidOnline, refundableAmount } from '../payments'
 import type { Championship } from '../types'
 import { BasicFields, ParticipationFields, RegulationFields, ScheduleFields } from './ChampionshipFields'
 import { Field, Section, textareaClass } from './form'
@@ -153,7 +153,7 @@ function DangerZone({ arenaId, championship, onChange }: { arenaId: string; cham
             activeCount={active.length}
             paidTotal={paid.reduce((sum, registration) => sum + refundableAmount(registration), 0)}
             paidCount={paid.length}
-            pixCount={paid.filter(isPaidByPix).length}
+            onlineCount={paid.filter(isPaidOnline).length}
             onClose={() => setOpen(false)}
             onChange={onChange}
           />
@@ -169,7 +169,7 @@ export function CancelChampionshipForm({
   activeCount,
   paidTotal,
   paidCount,
-  pixCount,
+  onlineCount,
   onClose,
   onChange,
 }: {
@@ -178,7 +178,7 @@ export function CancelChampionshipForm({
   activeCount: number
   paidTotal: number
   paidCount: number
-  pixCount: number
+  onlineCount: number
   onClose: () => void
   onChange: (championship: Championship) => void
 }) {
@@ -237,11 +237,11 @@ export function CancelChampionshipForm({
           <Checkbox checked={refundPaid} disabled={pending} onCheckedChange={checked => setRefundPaid(checked === true)} className="mt-0.5" />
           <span>
             Estornar {formatCurrency(paidTotal)} de {paidCount} {paidCount === 1 ? 'inscrição paga' : 'inscrições pagas'}
-            {paidCount > pixCount && (
+            {paidCount > onlineCount && (
               <span className="block text-xs text-arena-navy-800/60">Pagas no caixa: lança as saídas no financeiro da arena, e a devolução aos atletas é feita pela própria arena.</span>
             )}
-            {pixCount > 0 && (
-              <span className="block text-xs text-arena-navy-800/60">Pagas por Pix: o valor volta ao atleta pela conta Asaas da arena e fica em Estornos Pix pendentes até o Asaas confirmar.</span>
+            {onlineCount > 0 && (
+              <span className="block text-xs text-arena-navy-800/60">Pagas online, com Pix ou cartão: o valor volta ao atleta pela conta Asaas da arena e fica em Estornos online pendentes até o Asaas confirmar.</span>
             )}
           </span>
         </label>
