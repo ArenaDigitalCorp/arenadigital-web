@@ -322,7 +322,7 @@ export function ChampionshipWizard({
         {championship?.blocked_at && <PlatformBlockNotice blockedAt={championship.blocked_at} reason={championship.blocked_reason} />}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <ChampionshipStepper steps={WIZARD_STEPS} states={states} reachable={Boolean(championship) && !disabled} onSelect={index => void goTo(index)} />
 
         <div className="min-w-0 space-y-4">
