@@ -48,7 +48,7 @@ import {
   type ConfirmKind,
   type MenuSubject,
 } from '../lifecycle'
-import { isPaidByPix, refundableAmount } from '../payments'
+import { isPaidOnline, refundableAmount } from '../payments'
 import { canPublish, publishChecklist } from '../readiness'
 import type { ActionFailure, Championship } from '../types'
 import { CancelChampionshipForm } from './ChampionshipSettings'
@@ -328,7 +328,7 @@ export function ChampionshipActionsMenu({
             activeCount={active.length}
             paidTotal={paid.reduce((sum, registration) => sum + refundableAmount(registration), 0)}
             paidCount={paid.length}
-            pixCount={paid.filter(isPaidByPix).length}
+            onlineCount={paid.filter(isPaidOnline).length}
             onClose={() => setPending(null)}
             onChange={championship => changed(championship)}
           />

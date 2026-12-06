@@ -209,7 +209,7 @@ export function ScheduleFields({ draft, onChange, disabled }: FieldsProps) {
 
 const PARTICIPATION_OPTIONS: { value: ParticipationMode | 'paid_and_tickets'; label: string; description: string; disabled?: boolean; badge?: string }[] = [
   { value: 'free', label: 'Inscrição gratuita', description: 'Nenhuma categoria cobra valor.' },
-  { value: 'paid', label: 'Inscrição paga', description: 'Cada categoria tem seu valor, pago por Pix ou no caixa da arena.' },
+  { value: 'paid', label: 'Inscrição paga', description: 'Cada categoria tem seu valor, pago por Pix, cartão ou no caixa da arena.' },
   { value: 'paid_and_tickets', label: 'Inscrição paga + bilheteria', description: 'Venda de ingressos para o público.', disabled: true, badge: 'Em breve' },
 ]
 
@@ -218,7 +218,7 @@ export function ParticipationFields({ draft, onChange, disabled, modeLocked }: F
     <div className="space-y-8">
       <Section
         title="Formato de participação"
-        description={modeLocked ? 'O formato de participação não muda depois da publicação.' : 'O atleta paga por Pix na inscrição, ou a arena confirma o pagamento no caixa.'}
+        description={modeLocked ? 'O formato de participação não muda depois da publicação.' : 'O atleta paga por Pix ou cartão na inscrição, ou a arena confirma o pagamento no caixa.'}
       >
         <ChoiceCards
           name="Formato de participação"

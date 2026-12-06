@@ -243,7 +243,7 @@ export function ChampionshipWizard({
                 {championship.participation_mode === 'paid' && (
                   <Section
                     title="Valor por categoria"
-                    description="A inscrição feita pelo atleta fica pendente até o pagamento por Pix ou no caixa da arena."
+                    description="A inscrição feita pelo atleta fica pendente até o pagamento online, com Pix ou cartão, ou no caixa da arena."
                   >
                     <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adopt} />
                   </Section>

@@ -13,7 +13,7 @@ import { formatCurrency } from '@/lib/format'
 import { cancelChampionshipRegistrationAction, confirmChampionshipCashAction, registerChampionshipEntryAction } from '../actions'
 import { searchChampionshipAthletesAction } from '../catalog'
 import { COMPOSITION_LABEL, REGISTRATION_STATE_LABEL } from '../labels'
-import { isPaidByPix, refundableAmount } from '../payments'
+import { isPaidOnline, onlineRefundChannel, refundableAmount } from '../payments'
 import type { AthleteOption, ChampionshipCategory, ChampionshipRegistration, PaymentMethodOption } from '../types'
 import { DialogActions, Field, inputClass, selectClass, textareaClass } from './form'
 
@@ -394,7 +394,7 @@ function CancelRegistrationForm({
   onDone: () => void
 }) {
   const paid = registration.payment_status === 'paid'
-  const viaPix = isPaidByPix(registration)
+  const paidOnline = isPaidOnline(registration)
   const [reason, setReason] = useState('')
   const [refund, setRefund] = useState(paid)
   const [pending, setPending] = useState(false)
@@ -408,7 +408,7 @@ function CancelRegistrationForm({
       return
     }
     if (!paid || !refund) toast.success('Inscrição cancelada.')
-    else toast.success(viaPix ? 'Inscrição cancelada. O estorno Pix foi pedido ao Asaas.' : 'Inscrição cancelada e valor estornado no caixa.')
+    else toast.success(paidOnline ? `Inscrição cancelada. O estorno ${onlineRefundChannel(registration)} foi pedido ao Asaas.` : 'Inscrição cancelada e valor estornado no caixa.')
     onDone()
     onOpenChange(false)
   }
@@ -436,10 +436,10 @@ function CancelRegistrationForm({
       {paid && (
         <label className="flex items-start gap-3 text-sm text-arena-navy-800">
           <Checkbox checked={refund} disabled={pending} onCheckedChange={checked => setRefund(checked === true)} className="mt-0.5" />
-          {viaPix ? (
+          {paidOnline ? (
             <span>
-              Estornar {formatCurrency(refundableAmount(registration))} pelo Pix
-              <span className="block text-xs text-arena-navy-800/60">O valor volta ao atleta pela conta Asaas da arena. Fica em Estornos Pix pendentes até o Asaas confirmar.</span>
+              Estornar {formatCurrency(refundableAmount(registration))} {onlineRefundChannel(registration)}
+              <span className="block text-xs text-arena-navy-800/60">O valor volta ao atleta pela conta Asaas da arena. Fica em Estornos online pendentes até o Asaas confirmar.</span>
             </span>
           ) : (
             <span>

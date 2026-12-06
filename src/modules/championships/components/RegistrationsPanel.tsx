@@ -20,12 +20,12 @@ import { paginationPages } from '@/modules/athletes/lib/pagination-pages'
 import { categoryLocked } from '../competition'
 import { formatChampionshipDateTime } from '../datetime'
 import {
+  ONLINE_PAYMENT_STATUS_TONE,
   PAYMENT_STATUS_LABEL,
   PAYMENT_STATUS_TONE,
-  PIX_STATUS_LABEL,
-  PIX_STATUS_TONE,
   REGISTRATION_STATUS_LABEL,
   REGISTRATION_STATUS_TONE,
+  onlinePaymentStatusLabel,
 } from '../labels'
 import {
   clampPage,
@@ -292,10 +292,10 @@ function RegistrationRow({
         {Number(registration.fee) > 0 && <p className="mt-0.5 text-xs text-arena-navy-800/50">{formatCurrency(Number(registration.fee))}</p>}
         {registration.pix && (
           <span
-            className={cn(badge, 'mt-1', PIX_STATUS_TONE[registration.pix.status])}
-            title={registration.pix.reconciliation_required ? 'Pagamento Pix em conciliação' : undefined}
+            className={cn(badge, 'mt-1', ONLINE_PAYMENT_STATUS_TONE[registration.pix.status])}
+            title={registration.pix.reconciliation_required ? 'Pagamento online em conciliação' : undefined}
           >
-            {PIX_STATUS_LABEL[registration.pix.status]}
+            {onlinePaymentStatusLabel(registration.pix)}
           </span>
         )}
       </td>
