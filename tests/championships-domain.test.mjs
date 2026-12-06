@@ -239,13 +239,39 @@ test('publish checklist blocks only on required items', () => {
   assert.equal(readiness.canPublish(championship({ location_kind: 'other', location_details: 'Rua A, 10' })), true)
   assert.equal(readiness.canPublish(championship({ categories: [{ id: 'c1', archived_at: '2027-01-01T00:00:00Z', fee: '0.00' }] })), false)
   assert.equal(readiness.canPublish(championship({ participation_mode: 'paid' })), false)
-  assert.equal(readiness.canPublish(championship({ participation_mode: 'paid', categories: [{ id: 'c1', archived_at: null, fee: '80.00' }] })), true)
+  assert.equal(readiness.canPublish(championship({ participation_mode: 'paid', categories: [{ id: 'c1', archived_at: null, fee: '80.00' }] })), false)
+  assert.equal(
+    readiness.canPublish(championship({ participation_mode: 'paid', cancellation_policy: 'Reembolso até 7 dias antes.', categories: [{ id: 'c1', archived_at: null, fee: '80.00' }] })),
+    true,
+  )
 
   const optional = readiness.publishChecklist(championship()).filter(item => !item.blocking).map(item => item.key)
   assert.deepEqual(plain(optional), ['banner', 'regulation'])
   assert.equal(readiness.canPublish(championship({ blocked_at: '2027-01-10T12:00:00Z', blocked_reason: 'Banner impróprio' })), false)
   assert.equal(readiness.publishChecklist(championship({ blocked_at: '2027-01-10T12:00:00Z' }))[0].key, 'platform')
   assert.equal(readiness.publishChecklist(championship()).some(item => item.key === 'platform'), false)
+})
+
+test('publish checklist mirrors the ticketing guards of publish_championship', () => {
+  const ticketType = (overrides = {}) => ({ active: true, sales_ends_on: '2027-02-21', ...overrides })
+  const withTickets = (types, overrides = {}) =>
+    championship({
+      ticketing_enabled: true,
+      ends_at: '2027-02-21T23:30:00-03:00',
+      cancellation_policy: 'Reembolso até 7 dias antes.',
+      ticketing: { enabled: true, types },
+      ...overrides,
+    })
+  const keys = value => readiness.publishChecklist(value).filter(item => item.blocking && !item.ok).map(item => item.key)
+
+  assert.equal(readiness.canPublish(withTickets([ticketType()])), true)
+  assert.deepEqual(plain(keys(withTickets([ticketType()], { cancellation_policy: '  ' }))), ['policy'])
+  assert.deepEqual(plain(keys(withTickets([]))), ['tickets'])
+  assert.deepEqual(plain(keys(withTickets([ticketType({ active: false })]))), ['tickets'])
+  assert.deepEqual(plain(keys(withTickets([ticketType(), ticketType({ active: false, sales_ends_on: '2027-02-22' })]))), ['ticket_sales'])
+  assert.deepEqual(plain(keys(withTickets([ticketType()], { ends_at: '2027-02-22T01:30:00+00:00' }))), [])
+  assert.deepEqual(plain(keys(withTickets([ticketType({ sales_ends_on: '2027-02-21' })], { ends_at: null, starts_at: '2027-02-21T02:00:00+00:00' }))), ['ticket_sales'])
+  assert.equal(readiness.publishChecklist(championship()).some(item => item.key === 'policy' || item.key === 'tickets'), false)
 })
 
 test('detail tabs fall back to the overview', () => {

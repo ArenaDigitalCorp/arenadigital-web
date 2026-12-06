@@ -77,6 +77,17 @@ export const PARTICIPATION_LABEL: Record<ParticipationMode, string> = {
   paid: 'Inscrição paga',
 }
 
+export type ParticipationChoice = ParticipationMode | 'paid_and_tickets'
+
+export const PARTICIPATION_CHOICE_LABEL: Record<ParticipationChoice, string> = {
+  ...PARTICIPATION_LABEL,
+  paid_and_tickets: 'Inscrição e bilheteria',
+}
+
+export function participationChoiceOf(mode: ParticipationMode, ticketingEnabled: boolean): ParticipationChoice {
+  return ticketingEnabled ? 'paid_and_tickets' : mode
+}
+
 export const DIVISION_LABEL: Record<Division, string> = {
   open: 'Livre',
   male: 'Masculino',

@@ -4,8 +4,13 @@ import { getChampionshipAction } from '@/modules/championships/actions'
 import { getChampionshipCatalogAction } from '@/modules/championships/catalog'
 import { ChampionshipLoadError } from '@/modules/championships/components/ChampionshipLoadError'
 import { ChampionshipWizard } from '@/modules/championships/components/ChampionshipWizard'
+import type { WizardStepId } from '@/modules/championships/wizard-steps'
 
 const NOT_FOUND = 'Campeonato não encontrado.'
+const START_STEPS = new Map<string, WizardStepId>([
+  ['revisao', 'review'],
+  ['participacao', 'participation'],
+])
 
 export default async function NovoCampeonatoPage({
   params,
@@ -49,7 +54,7 @@ export default async function NovoCampeonatoPage({
       arenaId={arenaId}
       catalog={catalog.data}
       initial={championship.data}
-      startAtReview={passo === 'revisao'}
+      startStep={typeof passo === 'string' ? (START_STEPS.get(passo) ?? null) : null}
     />
   )
 }

@@ -12,6 +12,7 @@ import { formatCurrency } from '@/lib/format'
 import { cancelChampionshipAction, saveChampionshipAction } from '../actions'
 import { uploadChampionshipBanner } from '../banner-upload'
 import { formatChampionshipDateTime } from '../datetime'
+import { participationChoiceOf } from '../labels'
 import { championshipDraftFrom, championshipPayload, validateChampionshipDraft, type ChampionshipDraft } from '../payload'
 import { isPaidOnline, refundableAmount } from '../payments'
 import type { Championship } from '../types'
@@ -104,7 +105,13 @@ function SettingsForm({ arenaId, championship, onChange }: { arenaId: string; ch
     >
       <BasicFields draft={draft} onChange={change} disabled={saving} bannerFile={bannerFile} onBannerFile={setBannerFile} />
       <ScheduleFields draft={draft} onChange={change} disabled={saving} />
-      <ParticipationFields draft={draft} onChange={change} disabled={saving} modeLocked />
+      <ParticipationFields
+        draft={draft}
+        onChange={change}
+        disabled={saving}
+        modeLocked
+        mode={participationChoiceOf(championship.participation_mode, Boolean(championship.ticketing_enabled ?? championship.ticketing?.enabled))}
+      />
       <RegulationFields draft={draft} onChange={change} disabled={saving} />
       <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 bg-white py-4">
         {dirty && <span className="text-sm text-arena-navy-800/60">Há alterações não salvas.</span>}

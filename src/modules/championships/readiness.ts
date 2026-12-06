@@ -1,3 +1,4 @@
+import { eventLastDay } from './ticketing-draft'
 import type { Championship } from './types'
 
 export interface ReadinessItem {
@@ -29,6 +30,28 @@ export function publishChecklist(championship: Championship): ReadinessItem[] {
       ok: categories.some(category => Number(category.fee) > 0),
       blocking: true,
     })
+  }
+  const ticketingEnabled = Boolean(championship.ticketing_enabled ?? championship.ticketing?.enabled)
+  if (championship.participation_mode === 'paid' || ticketingEnabled) {
+    items.push({
+      key: 'policy',
+      label: 'Política de cancelamento',
+      ok: Boolean(championship.cancellation_policy?.trim()),
+      blocking: true,
+    })
+  }
+  if (ticketingEnabled) {
+    const types = championship.ticketing?.types ?? []
+    const lastDay = eventLastDay(championship.starts_at, championship.ends_at)
+    items.push(
+      { key: 'tickets', label: 'Ao menos um ingresso ativo', ok: types.some(type => type.active), blocking: true },
+      {
+        key: 'ticket_sales',
+        label: 'Vendas de ingresso terminam até o último dia do evento',
+        ok: !lastDay || types.every(type => type.sales_ends_on <= lastDay),
+        blocking: true,
+      },
+    )
   }
   items.push(
     { key: 'banner', label: 'Imagem de capa', ok: Boolean(championship.banner_url), blocking: false },
