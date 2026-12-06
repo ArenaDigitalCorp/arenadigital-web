@@ -66,6 +66,7 @@ export interface ChampionshipListItem {
   starts_at: string | null
   ends_at: string | null
   location_kind: LocationKind
+  participation_mode: ParticipationMode
   published_at: string | null
   revision: number
   created_at: string

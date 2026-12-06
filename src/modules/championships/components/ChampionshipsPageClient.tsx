@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Lock, Pencil, Plus, Search, Trophy } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Lock, Plus, Search, Trophy, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -12,7 +12,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { arenaDataTable } from '@/lib/arena-data-table'
 import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { formatChampionshipPeriod } from '../datetime'
 import { SITUATION_LABEL } from '../labels'
 import {
   ANY,
@@ -21,7 +20,9 @@ import {
   REGISTRATION_FILTER_LABEL,
   SITUATION_FILTERS,
   filterChampionships,
+  formatListPeriod,
   hasActiveFilters,
+  listCharges,
   listKpis,
   listSports,
   nextListSearch,
@@ -35,6 +36,7 @@ import {
   type SortKey,
 } from '../list-view'
 import type { ChampionshipListItem, LocationKind } from '../types'
+import { ChampionshipActionsMenu } from './ChampionshipActionsMenu'
 import { ChampionshipStatusBadge, badgeClass } from './ChampionshipStatusBadge'
 
 const primaryButton = 'bg-arena-button hover:bg-arena-button-hover text-white font-semibold shadow-sm'
@@ -97,9 +99,6 @@ export function ChampionshipsPageClient({
   const page = paginate(sorted, query.page, query.perPage)
   const filtered = hasActiveFilters(query)
 
-  const editHref = (item: ChampionshipListItem) =>
-    item.status === 'draft' ? `${base}/novo?campeonato=${item.id}` : `${base}/${item.id}?aba=configuracoes`
-
   const columns: Column[] = [
     {
       id: 'codigo',
@@ -126,7 +125,7 @@ export function ChampionshipsPageClient({
     {
       id: 'data',
       title: 'Data do campeonato',
-      render: item => <span className="whitespace-nowrap">{formatChampionshipPeriod(item.starts_at, item.ends_at)}</span>,
+      render: item => <span className="whitespace-nowrap">{formatListPeriod(item.starts_at, item.ends_at)}</span>,
     },
     {
       id: 'inscricoes',
@@ -135,7 +134,7 @@ export function ChampionshipsPageClient({
         item.categories_count === 0 ? (
           <span className="text-xs text-arena-navy-800/40">Sem inscrição</span>
         ) : (
-          <span className="whitespace-nowrap">{formatChampionshipPeriod(item.registration_opens_at, item.registration_closes_at)}</span>
+          <span className="whitespace-nowrap">{formatListPeriod(item.registration_opens_at, item.registration_closes_at)}</span>
         ),
     },
     {
@@ -171,7 +170,17 @@ export function ChampionshipsPageClient({
     {
       id: 'cobranca',
       title: 'Valor arrecadado',
-      render: item => <span className="whitespace-nowrap text-xs font-semibold text-arena-navy-800/60">{formatCurrency(item.collected_amount)}</span>,
+      render: item =>
+        listCharges(item.participation_mode).registration ? (
+          <div className="leading-tight">
+            <span title="Inscrição paga" className={cn(badgeClass, 'gap-1 bg-teal-50 text-teal-700')}>
+              <Wallet className="h-3 w-3" /> Inscrição
+            </span>
+            <p className="mt-1 whitespace-nowrap text-xs font-semibold text-arena-navy-800/60">{formatCurrency(item.collected_amount)}</p>
+          </div>
+        ) : (
+          <span className="text-xs text-arena-navy-800/40">Gratuito</span>
+        ),
     },
   ]
 
@@ -277,11 +286,7 @@ export function ChampionshipsPageClient({
                               <IconLink label="Visualizar campeonato" href={`${base}/${item.id}`}>
                                 <Eye className="h-4 w-4" />
                               </IconLink>
-                              {item.status !== 'cancelled' && item.status !== 'finished' && (
-                                <IconLink label={item.status === 'draft' ? 'Continuar cadastro' : 'Editar campeonato'} href={editHref(item)}>
-                                  <Pencil className="h-4 w-4" />
-                                </IconLink>
-                              )}
+                              <ChampionshipActionsMenu arenaId={arenaId} item={item} />
                             </div>
                           </td>
                         </tr>

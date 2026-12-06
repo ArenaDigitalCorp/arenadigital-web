@@ -41,17 +41,19 @@ export function ChampionshipWizard({
   arenaId,
   catalog,
   initial,
+  startAtReview = false,
 }: {
   arenaId: string
   catalog: ChampionshipCatalog
   initial: Championship | null
+  startAtReview?: boolean
 }) {
   const router = useRouter()
   const base = `/dashboard/campeonatos/${arenaId}`
   const [championship, setChampionship] = useState<Championship | null>(initial)
   const [draft, setDraft] = useState<ChampionshipDraft>(() => (initial ? championshipDraftFrom(initial) : emptyChampionshipDraft(catalog.arenaName)))
   const [bannerFile, setBannerFile] = useState<File | null>(null)
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(initial && startAtReview ? REVIEW_STEP : 0)
   const [busy, setBusy] = useState<Busy>(null)
   const disabled = busy !== null
 

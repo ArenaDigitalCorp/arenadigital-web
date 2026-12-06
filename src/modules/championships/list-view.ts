@@ -1,7 +1,7 @@
 import { normalizeString } from '@/lib/utils'
 import { instantToLocalInput } from './datetime'
 import { SITUATION_LABEL, championshipSituation, type ChampionshipSituation } from './labels'
-import type { ChampionshipListItem } from './types'
+import type { ChampionshipListItem, ParticipationMode } from './types'
 
 export const ANY = 'todos'
 export const PAGE_SIZES = [10, 25, 50] as const
@@ -218,4 +218,26 @@ export function listKpis(items: ChampionshipListItem[], now: number) {
     inProgress: items.filter(item => listSituation(item, now) === 'in_progress').length,
     drafts: items.filter(item => item.status === 'draft').length,
   }
+}
+
+const shortDay = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'short' })
+
+export function formatListDay(value: string | null) {
+  const date = value ? new Date(value) : null
+  if (!date || Number.isNaN(date.getTime())) return '—'
+  const parts = shortDay.formatToParts(date)
+  const day = parts.find(part => part.type === 'day')?.value ?? ''
+  const month = (parts.find(part => part.type === 'month')?.value ?? '').replace('.', '')
+  return `${day} ${month}`
+}
+
+export function formatListPeriod(start: string | null, end: string | null) {
+  const startDay = localDay(start)
+  if (!startDay) return '—'
+  const endDay = localDay(end) ?? startDay
+  return startDay === endDay ? formatListDay(start) : `${formatListDay(start)} – ${formatListDay(end)}`
+}
+
+export function listCharges(mode: ParticipationMode) {
+  return { registration: mode === 'paid' }
 }

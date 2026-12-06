@@ -19,6 +19,7 @@ function item(overrides = {}) {
     starts_at: '2027-01-20T12:00:00+00:00',
     ends_at: '2027-01-21T21:00:00+00:00',
     location_kind: 'arena',
+    participation_mode: 'paid',
     published_at: '2026-11-01T12:00:00+00:00',
     revision: 1,
     created_at: '2026-11-01T12:00:00+00:00',
@@ -153,4 +154,19 @@ test('pagination clamps out-of-range pages and collapses long page lists', () =>
   assert.deepEqual(plain(list.pageList(1, 1)), [1])
   assert.deepEqual(plain(list.pageList(5, 10)), [1, 'ellipsis', 4, 5, 6, 'ellipsis', 10])
   assert.deepEqual(plain(list.pageList(2, 4)), [1, 2, 3, 4])
+})
+
+test('short list dates use São Paulo days and collapse single-day periods', () => {
+  assert.equal(list.formatListPeriod('2027-01-20T12:00:00+00:00', '2027-01-21T21:00:00+00:00'), '20 jan – 21 jan')
+  assert.equal(list.formatListPeriod('2026-12-06T12:00:00Z', '2026-12-07T02:30:00Z'), '6 dez')
+  assert.equal(list.formatListPeriod('2026-12-06T12:00:00Z', null), '6 dez')
+  assert.equal(list.formatListPeriod(null, '2026-12-06T12:00:00Z'), '—')
+  assert.equal(list.formatListPeriod('2026-12-31T23:30:00-03:00', '2027-01-01T02:59:00Z'), '31 dez')
+  assert.equal(list.formatListPeriod('2026-12-31T23:30:00-03:00', '2027-01-01T03:30:00Z'), '31 dez – 1 jan')
+  assert.equal(list.formatListDay('invalid'), '—')
+})
+
+test('only paid championships show the registration charge', () => {
+  assert.deepEqual(plain(list.listCharges('free')), { registration: false })
+  assert.deepEqual(plain(list.listCharges('paid')), { registration: true })
 })
