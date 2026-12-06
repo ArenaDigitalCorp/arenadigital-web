@@ -1,17 +1,22 @@
 import { cn } from '@/lib/utils'
-import { STATUS_LABEL, STATUS_TONE } from '../labels'
-import type { ChampionshipStatus } from '../types'
+import { SITUATION_LABEL, SITUATION_TONE, championshipSituation } from '../labels'
+import type { CategoryRegistrationState, ChampionshipStatus } from '../types'
 
-export function ChampionshipStatusBadge({ status, className }: { status: ChampionshipStatus; className?: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex w-fit items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold',
-        STATUS_TONE[status],
-        className,
-      )}
-    >
-      {STATUS_LABEL[status]}
-    </span>
-  )
+export const badgeClass = 'inline-flex w-fit items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold'
+
+export function ChampionshipStatusBadge({
+  status,
+  startsAt = null,
+  registrationState = null,
+  now,
+  className,
+}: {
+  status: ChampionshipStatus
+  startsAt?: string | null
+  registrationState?: CategoryRegistrationState | null
+  now?: number
+  className?: string
+}) {
+  const situation = championshipSituation({ status, starts_at: startsAt, registration_state: registrationState }, now)
+  return <span className={cn(badgeClass, SITUATION_TONE[situation], className)}>{SITUATION_LABEL[situation]}</span>
 }

@@ -47,7 +47,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         />
       </div>
 
-      <div className="flex-1 flex flex-col transition-all duration-300 ease-in-out bg-arena-app-surface">
+      <div className="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out bg-arena-app-surface">
         <Button
           type="button"
           variant="ghost"

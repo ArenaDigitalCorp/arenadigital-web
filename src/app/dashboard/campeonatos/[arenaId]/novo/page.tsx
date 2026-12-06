@@ -12,10 +12,10 @@ export default async function NovoCampeonatoPage({
   searchParams,
 }: {
   params: Promise<{ arenaId: string }>
-  searchParams: Promise<{ campeonato?: string | string[] }>
+  searchParams: Promise<{ campeonato?: string | string[]; passo?: string | string[] }>
 }) {
   const { arenaId } = await params
-  const { campeonato } = await searchParams
+  const { campeonato, passo } = await searchParams
   const championshipId = typeof campeonato === 'string' && campeonato ? campeonato : null
 
   try {
@@ -43,5 +43,13 @@ export default async function NovoCampeonatoPage({
     redirect(`/dashboard/campeonatos/${arenaId}/${championship.data.id}?aba=configuracoes`)
   }
 
-  return <ChampionshipWizard key={championship.data.id} arenaId={arenaId} catalog={catalog.data} initial={championship.data} />
+  return (
+    <ChampionshipWizard
+      key={championship.data.id}
+      arenaId={arenaId}
+      catalog={catalog.data}
+      initial={championship.data}
+      startAtReview={passo === 'revisao'}
+    />
+  )
 }

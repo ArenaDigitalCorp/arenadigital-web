@@ -150,6 +150,7 @@ function DangerZone({ arenaId, championship, onChange }: { arenaId: string; cham
           <CancelChampionshipForm
             arenaId={arenaId}
             championship={championship}
+            activeCount={active.length}
             paidTotal={paid.reduce((sum, registration) => sum + refundableAmount(registration), 0)}
             paidCount={paid.length}
             pixCount={paid.filter(isPaidByPix).length}
@@ -162,9 +163,10 @@ function DangerZone({ arenaId, championship, onChange }: { arenaId: string; cham
   )
 }
 
-function CancelChampionshipForm({
+export function CancelChampionshipForm({
   arenaId,
   championship,
+  activeCount,
   paidTotal,
   paidCount,
   pixCount,
@@ -173,6 +175,7 @@ function CancelChampionshipForm({
 }: {
   arenaId: string
   championship: Championship
+  activeCount: number
   paidTotal: number
   paidCount: number
   pixCount: number
@@ -184,8 +187,8 @@ function CancelChampionshipForm({
   const [pending, setPending] = useState(false)
 
   async function submit() {
-    if (!reason.trim()) {
-      toast.error('Informe o motivo do cancelamento.')
+    if (reason.trim().length < 5) {
+      toast.error('Explique o motivo: ele é enviado aos inscritos.')
       return
     }
     setPending(true)
@@ -213,7 +216,12 @@ function CancelChampionshipForm({
         void submit()
       }}
     >
-      <Field label="Motivo" htmlFor="championship-cancel-reason" hint="Fica registrado no campeonato e em cada inscrição cancelada.">
+      {(activeCount > 0 || paidTotal > 0) && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+          Impacto: {[activeCount > 0 && `${activeCount} ${activeCount === 1 ? 'inscrição' : 'inscrições'}`, paidTotal > 0 && `${formatCurrency(paidTotal)} a reembolsar`].filter(Boolean).join(' · ')}
+        </p>
+      )}
+      <Field label="Motivo do cancelamento" htmlFor="championship-cancel-reason" hint="Fica registrado no campeonato e é enviado aos inscritos.">
         <Textarea
           id="championship-cancel-reason"
           className={textareaClass}

@@ -17,16 +17,44 @@ export const STATUS_LABEL: Record<ChampionshipStatus, string> = {
   draft: 'Rascunho',
   published: 'Publicado',
   in_progress: 'Em andamento',
-  finished: 'Finalizado',
+  finished: 'Concluído',
   cancelled: 'Cancelado',
 }
 
 export const STATUS_TONE: Record<ChampionshipStatus, string> = {
   draft: 'bg-slate-100 text-slate-600',
-  published: 'bg-teal-50 text-teal-700',
-  in_progress: 'bg-sky-50 text-sky-700',
-  finished: 'bg-arena-navy-800/5 text-arena-navy-800',
+  published: 'bg-sky-50 text-sky-700',
+  in_progress: 'bg-amber-50 text-amber-700',
+  finished: 'bg-emerald-50 text-emerald-700',
   cancelled: 'bg-red-50 text-red-600',
+}
+
+export type ChampionshipSituation = ChampionshipStatus | 'open' | 'closed' | 'sold_out'
+
+export const SITUATION_LABEL: Record<ChampionshipSituation, string> = {
+  ...STATUS_LABEL,
+  open: 'Inscrições abertas',
+  closed: 'Inscrições encerradas',
+  sold_out: 'Esgotado',
+}
+
+export const SITUATION_TONE: Record<ChampionshipSituation, string> = {
+  ...STATUS_TONE,
+  open: 'bg-teal-50 text-teal-700',
+  closed: 'bg-amber-50 text-amber-700',
+  sold_out: 'bg-orange-50 text-orange-700',
+}
+
+export function championshipSituation(
+  championship: { status: ChampionshipStatus; starts_at: string | null; registration_state?: CategoryRegistrationState | null },
+  now = Date.now(),
+): ChampionshipSituation {
+  if (championship.status !== 'published') return championship.status
+  if (championship.starts_at && new Date(championship.starts_at).getTime() <= now) return 'in_progress'
+  if (championship.registration_state === 'open') return 'open'
+  if (championship.registration_state === 'sold_out') return 'sold_out'
+  if (championship.registration_state === 'closed') return 'closed'
+  return 'published'
 }
 
 export const LOCATION_LABEL: Record<LocationKind, string> = {
@@ -75,7 +103,7 @@ export const REGISTRATION_STATE_TONE: Record<CategoryRegistrationState, string> 
 }
 
 export const REGISTRATION_STATUS_LABEL: Record<RegistrationStatus, string> = {
-  pending_payment: 'Aguardando pagamento',
+  pending_payment: 'Pendente',
   confirmed: 'Confirmada',
   cancelled: 'Cancelada',
   expired: 'Prazo vencido',
@@ -84,16 +112,24 @@ export const REGISTRATION_STATUS_LABEL: Record<RegistrationStatus, string> = {
 export const REGISTRATION_STATUS_TONE: Record<RegistrationStatus, string> = {
   pending_payment: 'bg-amber-50 text-amber-700',
   confirmed: 'bg-teal-50 text-teal-700',
-  cancelled: 'bg-slate-100 text-slate-500',
-  expired: 'bg-red-50 text-red-600',
+  cancelled: 'bg-red-50 text-red-600',
+  expired: 'bg-slate-100 text-slate-500',
 }
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   not_required: 'Gratuita',
-  pending: 'Pendente',
+  pending: 'Aguardando pagamento',
   paid: 'Pago',
-  refund_pending: 'Estorno em andamento',
-  refunded: 'Estornado',
+  refund_pending: 'Reembolso em andamento',
+  refunded: 'Reembolsado',
+}
+
+export const PAYMENT_STATUS_TONE: Record<PaymentStatus, string> = {
+  not_required: 'bg-slate-100 text-slate-500',
+  pending: 'bg-amber-50 text-amber-700',
+  paid: 'bg-emerald-50 text-emerald-700',
+  refund_pending: 'bg-amber-50 text-amber-700',
+  refunded: 'bg-slate-200/70 text-slate-600',
 }
 
 export const PIX_STATUS_LABEL: Record<PixPaymentStatus, string> = {

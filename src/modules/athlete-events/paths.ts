@@ -1,3 +1,5 @@
+import type { ChampionshipNotification } from './types'
+
 export const EVENTS_HOME = '/eventos'
 export const EVENTS_SIGN_IN = '/eventos/entrar'
 export const EVENTS_SIGN_UP = '/eventos/cadastro'
@@ -80,6 +82,14 @@ export function bracketPath(championshipId: string, categoryId?: string | null) 
 
 export function paymentPath(registrationId: string) {
   return `${EVENTS_HOME}/inscricoes/${registrationId}/pagamento`
+}
+
+export function notificationPath(notification: Pick<ChampionshipNotification, 'type' | 'championship_id' | 'category_id'>): string | null {
+  if (!notification.championship_id) return null
+  if (notification.type === 'championship_draw_published' && notification.category_id) {
+    return bracketPath(notification.championship_id, notification.category_id)
+  }
+  return championshipPath(notification.championship_id)
 }
 
 export function singleParam(value: string | string[] | undefined): string | null {
