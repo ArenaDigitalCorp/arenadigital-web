@@ -80,7 +80,7 @@ export function PendingRefundsPanel({ arenaId, championship, onChanged }: { aren
     <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h3 className="text-sm font-bold text-arena-navy-800">Estornos Pix pendentes</h3>
+          <h3 className="text-sm font-bold text-arena-navy-800">Estornos online pendentes</h3>
           <p className="text-xs text-arena-navy-800/70">
             {plural(refunds.length, 'estorno', 'estornos')} · {formatCurrency(total / 100)}. A fila também é processada automaticamente a cada poucos minutos.
           </p>

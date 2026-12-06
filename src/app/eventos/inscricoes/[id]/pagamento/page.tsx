@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { PixPayment } from '@/modules/athlete-events/components/PixPayment'
+import { RegistrationPayment } from '@/modules/athlete-events/components/RegistrationPayment'
 import { cardClass, mutedText, pageContainer } from '@/modules/athlete-events/components/styles'
 import { AthleteEventsError } from '@/modules/athlete-events/errors'
 import { EVENTS_MY_REGISTRATIONS, isUuid, paymentPath, signInPath } from '@/modules/athlete-events/paths'
@@ -41,7 +41,7 @@ export default async function RegistrationPaymentPage({ params }: PageProps) {
         <h1 className="font-heading text-2xl font-bold text-arena-navy-800 sm:text-3xl">Pagamento da inscrição</h1>
         {view && <p className={mutedText}>{view.registration.championship.name}</p>}
       </div>
-      {view ? <PixPayment initial={view} /> : <p className={cn(cardClass, 'p-8 text-center', mutedText)}>{error}</p>}
+      {view ? <RegistrationPayment initial={view} /> : <p className={cn(cardClass, 'p-8 text-center', mutedText)}>{error}</p>}
     </div>
   )
 }

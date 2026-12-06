@@ -9,17 +9,18 @@ import { cn } from '@/lib/utils'
 import { ChampionshipStatusBadge } from '@/modules/championships/components/ChampionshipStatusBadge'
 import { formatChampionshipDateTime } from '@/modules/championships/datetime'
 import {
+  ONLINE_PAYMENT_STATUS_TONE,
   PAYMENT_STATUS_LABEL,
   PAYMENT_STATUS_TONE,
-  PIX_STATUS_LABEL,
-  PIX_STATUS_TONE,
   REFUND_REASON_LABEL,
   REGISTRATION_STATUS_LABEL,
   REGISTRATION_STATUS_TONE,
+  onlinePaymentStatusLabel,
 } from '@/modules/championships/labels'
 import { cancelRegistrationAction } from '../actions'
 import { formatShortPeriod, splitRegistrations } from '../format'
 import { EVENTS_HOME, bracketPath, championshipPath, paymentPath } from '../paths'
+import { onlinePaymentAvailable } from '../payment-phase'
 import type { MyRegistration } from '../types'
 import { ChampionshipCover } from './ChampionshipCover'
 import { EmptyState } from './EmptyState'
@@ -129,7 +130,7 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
           </span>
           <span className={cn(chipClass, REGISTRATION_STATUS_TONE[status])}>{REGISTRATION_STATUS_LABEL[status]}</span>
           <span className={cn(chipClass, PAYMENT_STATUS_TONE[registration.payment_status])}>{PAYMENT_STATUS_LABEL[registration.payment_status]}</span>
-          {pending && registration.pix_available && (
+          {pending && onlinePaymentAvailable(registration) && (
             <Link href={paymentPath(registration.id)} className={linkAction}>
               Pagar agora
             </Link>
@@ -137,13 +138,13 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
         </div>
         {registration.pix && (
           <p className="flex flex-wrap items-center gap-2 text-xs text-arena-navy-800/60">
-            <span className={cn(chipClass, PIX_STATUS_TONE[registration.pix.status])}>{PIX_STATUS_LABEL[registration.pix.status]}</span>
+            <span className={cn(chipClass, ONLINE_PAYMENT_STATUS_TONE[registration.pix.status])}>{onlinePaymentStatusLabel(registration.pix)}</span>
             {registration.pix.refund_reason && <span>{REFUND_REASON_LABEL[registration.pix.refund_reason]}</span>}
           </p>
         )}
         {pending && registration.hold_expires_at && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            Pague {registration.pix_available ? 'pelo site ou na arena' : 'na arena'} até {formatChampionshipDateTime(registration.hold_expires_at)} para garantir a vaga.
+            Pague {onlinePaymentAvailable(registration) ? 'pelo site, com Pix ou cartão, ou na arena' : 'na arena'} até {formatChampionshipDateTime(registration.hold_expires_at)} para garantir a vaga.
           </p>
         )}
         {!registration.registered_by_me && active && registration.can_cancel && (

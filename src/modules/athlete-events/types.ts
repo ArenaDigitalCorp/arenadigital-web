@@ -7,6 +7,7 @@ import type {
   Division,
   DrawStatus,
   LocationKind,
+  OnlineBillingType,
   ParticipationMode,
   PaymentStatus,
   PixPaymentStatus,
@@ -113,6 +114,7 @@ export interface MyRegistration {
   registered_by_me: boolean
   can_cancel: boolean
   pix_available: boolean
+  card_available?: boolean
   pix: RegistrationPixSummary | null
   category: {
     id: string
@@ -139,12 +141,15 @@ export type RegistrationWriteResult = MyRegistration & { replayed?: boolean }
 
 export interface RegistrationPixCharge {
   id: string
+  billing_type?: OnlineBillingType
   status: PixPaymentStatus
   amount_cents: number
+  expires_at?: string | null
   pix_expires_at: string | null
   paid_at: string | null
   pix_payload: string | null
   pix_qr_code_base64: string | null
+  invoice_url?: string | null
 }
 
 export interface RegistrationPaymentView {

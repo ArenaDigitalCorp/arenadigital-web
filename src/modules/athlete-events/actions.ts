@@ -8,9 +8,10 @@ import { findAthleteByCpf, findUserByCpf, findUserByEmail } from '@/lib/account-
 import { onlyDigits } from '@/lib/brasil-document'
 import { observeServerAction } from '@/lib/observability/server'
 import { ARENA_TERMS_VERSION } from '@/modules/terms/arena-terms'
-import { ChampionshipPixError, invokeChampionshipPix } from '@/modules/championships/pix-edge'
-import { ATHLETE_SESSION_REQUIRED_MESSAGE, AthleteEventsError, pixErrorMessage } from './errors'
+import { ChampionshipPixError, invokeChampionshipPix, type ChampionshipPixRequest } from '@/modules/championships/pix-edge'
+import { ATHLETE_SESSION_REQUIRED_MESSAGE, AthleteEventsError, paymentErrorMessage } from './errors'
 import { EVENTS_MY_REGISTRATIONS, authCallbackPath, championshipPath, isUuid, paymentPath, postAuthPath } from './paths'
+import { isPaymentMethod, type PaymentMethod } from './payment-phase'
 import {
   cancelMyRegistration,
   ensureAthleteProfile,
@@ -41,7 +42,7 @@ function fail<T>(observer: Observer, operation: string, error: unknown, fallback
   }
   if (error instanceof ChampionshipPixError) {
     if ((error.status ?? 500) >= 500 && error.status !== 503) observer.log('error', `athlete_events.${operation}.edge_failed`, { code: error.code, status: error.status })
-    return finish<T>(observer, { success: false, error: pixErrorMessage(error.code), ...(error.code ? { code: error.code } : {}) })
+    return finish<T>(observer, { success: false, error: paymentErrorMessage(error.code), ...(error.code ? { code: error.code } : {}) })
   }
   observer.log('error', `athlete_events.${operation}.failed`, { error })
   observer.complete('failed')
@@ -231,18 +232,25 @@ export async function markNotificationsReadAction(notificationIds: string[] | nu
   }
 }
 
-async function runPixAction(
-  operation: 'create_registration_pix' | 'refresh_registration_pix',
-  action: 'create' | 'status',
+type PaymentRequest = { action: 'create'; method: unknown } | { action: 'status' }
+
+function edgeRequest(registrationId: string, request: PaymentRequest): ChampionshipPixRequest {
+  if (request.action === 'status') return { action: 'status', registrationId }
+  return request.method === 'card' ? { action: 'create', registrationId, method: 'card' } : { action: 'create', registrationId }
+}
+
+async function runPaymentAction(
+  operation: 'create_registration_payment' | 'refresh_registration_payment',
   registrationId: string,
+  request: PaymentRequest,
 ): Promise<AthleteActionResult<RegistrationPaymentView>> {
   const observer = await observeServerAction({ component: 'athlete_events', operation })
   try {
     if (!isUuid(registrationId)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
-    const result = await invokeChampionshipPix<{ registration: RegistrationPaymentView['registration']; payment: RegistrationPaymentView['payment'] }>({
-      action,
-      registrationId,
-    })
+    if (request.action === 'create' && !isPaymentMethod(request.method)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    const result = await invokeChampionshipPix<{ registration: RegistrationPaymentView['registration']; payment: RegistrationPaymentView['payment'] }>(
+      edgeRequest(registrationId, request),
+    )
     if (result.registration.status !== 'pending_payment') {
       revalidatePath(EVENTS_MY_REGISTRATIONS)
       revalidatePath(championshipPath(result.registration.championship.id))
@@ -250,14 +258,14 @@ async function runPixAction(
     }
     return finish(observer, { success: true, data: { registration: result.registration, payment: result.payment } })
   } catch (error) {
-    return fail(observer, operation, error, pixErrorMessage(null))
+    return fail(observer, operation, error, paymentErrorMessage(null))
   }
 }
 
-export async function createRegistrationPixAction(registrationId: string) {
-  return runPixAction('create_registration_pix', 'create', registrationId)
+export async function createRegistrationPaymentAction(registrationId: string, method: PaymentMethod) {
+  return runPaymentAction('create_registration_payment', registrationId, { action: 'create', method })
 }
 
-export async function refreshRegistrationPixAction(registrationId: string) {
-  return runPixAction('refresh_registration_pix', 'status', registrationId)
+export async function refreshRegistrationPaymentAction(registrationId: string) {
+  return runPaymentAction('refresh_registration_payment', registrationId, { action: 'status' })
 }

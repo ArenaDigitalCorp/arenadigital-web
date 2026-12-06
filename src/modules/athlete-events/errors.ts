@@ -75,11 +75,11 @@ const FALLBACK_MESSAGE: Record<AthleteOperation, string> = {
   register: 'Não foi possível concluir a inscrição. Tente novamente.',
   cancel: 'Não foi possível cancelar a inscrição. Tente novamente.',
   payment: 'Não foi possível carregar o pagamento da inscrição. Tente novamente.',
-  pay: 'Não foi possível gerar o Pix agora. Tente novamente em instantes.',
+  pay: 'Não foi possível gerar a cobrança agora. Tente novamente em instantes.',
   notices: 'Não foi possível carregar seus avisos. Tente novamente.',
 }
 
-const PIX_CODE_MESSAGE: Record<string, string> = {
+const PAYMENT_CODE_MESSAGE: Record<string, string> = {
   athlete_required: ATHLETE_SESSION_REQUIRED_MESSAGE,
   registration_not_found: 'Inscrição não encontrada.',
   already_paid: 'Esta inscrição já está paga.',
@@ -88,27 +88,34 @@ const PIX_CODE_MESSAGE: Record<string, string> = {
   registration_closed: 'As inscrições desta categoria estão fechadas.',
   amount_changed: 'O valor da inscrição mudou. Recarregue a página.',
   arena_payment_account_changed: 'A conta de recebimento da arena mudou. Recarregue a página e tente de novo.',
-  pix_unavailable: 'O pagamento por Pix não está disponível para esta inscrição. Pague na arena.',
-  arena_payment_account_not_ready: 'A arena ainda não está pronta para receber Pix. Pague na arena.',
-  athlete_email_required: 'Seu cadastro precisa ter um e-mail válido para pagar com Pix.',
-  athlete_document_required: 'Seu cadastro precisa ter um CPF válido para pagar com Pix. Fale com a arena para atualizar.',
-  invalid_payment_request: 'Não foi possível preparar o Pix desta inscrição. Recarregue a página.',
+  pix_unavailable: 'O pagamento online não está disponível para esta inscrição. Pague na arena.',
+  card_unavailable: 'O pagamento com cartão não está disponível para esta inscrição. Pague com Pix ou na arena.',
+  invalid_payment_method: 'Escolha Pix ou cartão para pagar.',
+  arena_payment_account_not_ready: 'A arena ainda não está pronta para receber pagamentos online. Pague na arena.',
+  athlete_email_required: 'Seu cadastro precisa ter um e-mail válido para pagar online.',
+  athlete_document_required: 'Seu cadastro precisa ter um CPF válido para pagar online. Fale com a arena para atualizar.',
+  invalid_payment_request: 'Não foi possível preparar a cobrança desta inscrição. Recarregue a página.',
   billing_customer_pending: 'Estamos preparando seu cadastro de cobrança. Tente de novo em instantes.',
   billing_customer_retryable: 'Estamos preparando seu cadastro de cobrança. Tente de novo em instantes.',
-  pix_reconciliation_pending: 'O Pix está sendo conferido. Aguarde alguns instantes.',
-  platform_wallet_missing: 'Pagamento por Pix indisponível no momento. Pague na arena.',
-  commission_checkout_blocked: 'Não foi possível gerar o Pix desta inscrição. Pague na arena.',
-  invalid_fixed_commission: 'Não foi possível gerar o Pix desta inscrição. Pague na arena.',
+  pix_reconciliation_pending: 'O pagamento está sendo conferido. Aguarde alguns instantes.',
+  payment_method_mismatch: 'Já existe uma cobrança em andamento com outra forma de pagamento. Recarregue a página.',
+  payment_method_switch_pending: 'A cobrança anterior ainda está sendo criada. Tente trocar a forma de pagamento em instantes.',
+  payment_method_switch_failed: 'Não foi possível cancelar a cobrança anterior agora. Tente de novo em instantes.',
+  payment_method_switch_blocked: 'A cobrança anterior já está em processamento e não pode ser trocada. Aguarde a confirmação.',
+  card_invoice_missing: 'Não foi possível abrir o pagamento com cartão agora. Tente de novo em instantes.',
+  platform_wallet_missing: 'Pagamento online indisponível no momento. Pague na arena.',
+  commission_checkout_blocked: 'Não foi possível gerar a cobrança desta inscrição. Pague na arena.',
+  invalid_fixed_commission: 'Não foi possível gerar a cobrança desta inscrição. Pague na arena.',
 }
 
-const PIX_RETRY_CODES = new Set(['billing_customer_pending', 'billing_customer_retryable', 'pix_reconciliation_pending'])
+const PAYMENT_RETRY_CODES = new Set(['billing_customer_pending', 'billing_customer_retryable', 'pix_reconciliation_pending', 'payment_method_switch_pending'])
 
-export function pixErrorMessage(code: string | null | undefined): string {
-  return (code && Object.hasOwn(PIX_CODE_MESSAGE, code) ? PIX_CODE_MESSAGE[code] : undefined) ?? FALLBACK_MESSAGE.pay
+export function paymentErrorMessage(code: string | null | undefined): string {
+  return (code && Object.hasOwn(PAYMENT_CODE_MESSAGE, code) ? PAYMENT_CODE_MESSAGE[code] : undefined) ?? FALLBACK_MESSAGE.pay
 }
 
-export function isPixRetryCode(code: string | null | undefined): boolean {
-  return Boolean(code && PIX_RETRY_CODES.has(code))
+export function isPaymentRetryCode(code: string | null | undefined): boolean {
+  return Boolean(code && PAYMENT_RETRY_CODES.has(code))
 }
 
 export function athleteEventsErrorMessage(operation: AthleteOperation, error: AthleteRpcError | null | undefined): string {
