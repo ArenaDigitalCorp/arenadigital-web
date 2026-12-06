@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { AthleteEventsError, isNotFound, type AthleteOperation, type AthleteRpcError } from './errors'
 import type {
+  ChampionshipNotificationList,
   ChampionshipPartner,
   CurrentAthlete,
   MyRegistration,
@@ -24,10 +25,12 @@ type RpcDefinitions = {
   ensure_my_athlete_profile: [Record<string, never>, string]
   list_my_championship_registrations: [Record<string, never>, MyRegistration[]]
   find_championship_partner: [{ p_category_id: string; p_email: string }, ChampionshipPartner]
-  register_championship_entry: [
+  register_championship_web_entry: [
     { p_category_id: string; p_partner_athlete_ids: string[]; p_operation_id: string },
     RegistrationWriteResult,
   ]
+  list_my_championship_notifications: [{ p_limit: number }, ChampionshipNotificationList]
+  mark_my_championship_notifications_read: [{ p_notification_ids: string[] | null }, number]
   cancel_my_championship_registration: [{ p_registration_id: string; p_reason: string | null }, MyRegistration]
   get_my_championship_registration_payment: [{ p_registration_id: string }, RegistrationPaymentView]
 }
@@ -107,11 +110,19 @@ export function findChampionshipPartner(categoryId: string, email: string) {
 }
 
 export function registerChampionshipEntry(categoryId: string, partnerIds: string[], operationId: string) {
-  return athleteRpc('register', 'register_championship_entry', {
+  return athleteRpc('register', 'register_championship_web_entry', {
     p_category_id: categoryId,
     p_partner_athlete_ids: partnerIds,
     p_operation_id: operationId,
   })
+}
+
+export function listMyNotifications(limit = 20) {
+  return athleteRpc('notices', 'list_my_championship_notifications', { p_limit: limit })
+}
+
+export function markMyNotificationsRead(notificationIds: string[] | null) {
+  return athleteRpc('notices', 'mark_my_championship_notifications_read', { p_notification_ids: notificationIds })
 }
 
 export function cancelMyRegistration(registrationId: string, reason: string | null) {

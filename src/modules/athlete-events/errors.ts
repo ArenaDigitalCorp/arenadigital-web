@@ -4,7 +4,7 @@ export interface AthleteRpcError {
   details?: string | null
 }
 
-export type AthleteOperation = 'read' | 'list' | 'profile' | 'partner' | 'register' | 'cancel' | 'payment' | 'pay'
+export type AthleteOperation = 'read' | 'list' | 'profile' | 'partner' | 'register' | 'cancel' | 'payment' | 'pay' | 'notices'
 
 export const BACKOFFICE_ACCOUNT_MESSAGE =
   'Este e-mail pertence a uma conta de gestão de arena. Entre pelo painel da arena ou cadastre outro e-mail como atleta.'
@@ -64,6 +64,7 @@ const CODE_MESSAGE: Record<AthleteOperation, Partial<Record<string, string>>> = 
     '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
     P0002: 'Inscrição não encontrada.',
   },
+  notices: { '42501': ATHLETE_SESSION_REQUIRED_MESSAGE },
 }
 
 const FALLBACK_MESSAGE: Record<AthleteOperation, string> = {
@@ -75,6 +76,7 @@ const FALLBACK_MESSAGE: Record<AthleteOperation, string> = {
   cancel: 'Não foi possível cancelar a inscrição. Tente novamente.',
   payment: 'Não foi possível carregar o pagamento da inscrição. Tente novamente.',
   pay: 'Não foi possível gerar o Pix agora. Tente novamente em instantes.',
+  notices: 'Não foi possível carregar seus avisos. Tente novamente.',
 }
 
 const PIX_CODE_MESSAGE: Record<string, string> = {

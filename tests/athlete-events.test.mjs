@@ -31,6 +31,8 @@ const errors = loadTypescriptModule('src/modules/athlete-events/errors.ts')
 const format = loadTypescriptModule('src/modules/athlete-events/format.ts')
 const validation = loadTypescriptModule('src/modules/athlete-events/validation.ts')
 const pixPhase = loadTypescriptModule('src/modules/athlete-events/pix-phase.ts')
+const showcase = loadTypescriptModule('src/modules/athlete-events/showcase.ts')
+const championshipLabels = loadTypescriptModule('src/modules/championships/labels.ts')
 
 const CHAMPIONSHIP_ID = '11111111-1111-4111-8111-111111111111'
 const CATEGORY_ID = '22222222-2222-4222-8222-222222222222'
@@ -151,12 +153,114 @@ test('fee and spot labels', () => {
   assert.equal(format.formatFee(null), 'Gratuita')
   assert.equal(format.formatFee('abc'), 'Gratuita')
   assert.match(format.formatFee('80.00'), /R\$\s?80,00/)
-  assert.match(format.formatMinFee(45.5), /^A partir de R\$\s?45,50$/)
+  assert.match(format.startingFeeLabel(45.5), /^a partir de R\$\s?45,50$/)
+  assert.equal(format.startingFeeLabel(null), 'Gratuito')
+  assert.equal(format.startingFeeLabel('0'), 'Gratuito')
+  assert.equal(format.categoriesCountLabel(1), '1 categoria')
+  assert.equal(format.categoriesCountLabel(3), '3 categorias')
   assert.equal(format.spotsLabel({ capacity: null, occupied: 3 }), '3 inscritos')
   assert.equal(format.spotsLabel({ capacity: 16, occupied: 15 }), '1 vaga restante')
   assert.equal(format.spotsLabel({ capacity: 16, occupied: 20 }), '0 vagas restantes')
   assert.equal(format.ageRangeLabel(18, 40), '18 a 40 anos')
   assert.equal(format.ageRangeLabel(null, null), null)
+})
+
+function listItem(overrides = {}) {
+  return {
+    id: overrides.id ?? CHAMPIONSHIP_ID,
+    name: 'Copa de Verão',
+    status: 'published',
+    banner_url: null,
+    starts_at: '2026-12-12T12:00:00Z',
+    ends_at: '2026-12-13T21:00:00Z',
+    registration_state: 'open',
+    sports: ['Beach Tennis'],
+    min_fee: '0',
+    min_paid_fee: null,
+    categories_count: 2,
+    arena: { id: 'arena', name: 'Arena Sol', neighborhood: 'Centro', city: 'Florianópolis', uf: 'SC' },
+    ...overrides,
+  }
+}
+
+test('mixed free and paid categories show the cheapest paid fee, never "Gratuito"', () => {
+  const mixed = listItem({ min_fee: '0', min_paid_fee: '60.00' })
+  assert.match(format.startingFeeLabel(mixed.min_paid_fee), /^a partir de R\$\s?60,00$/)
+  assert.equal(format.startingFeeLabel(listItem().min_paid_fee), 'Gratuito')
+})
+
+test('card place and period follow the prototype', () => {
+  assert.equal(format.arenaPlaceLabel(listItem().arena), 'Arena Sol · Florianópolis/SC')
+  assert.equal(format.arenaPlaceLabel({ name: 'Arena Sol', neighborhood: 'Centro', city: null, uf: null }), 'Arena Sol · Centro')
+  assert.equal(format.arenaPlaceLabel({ name: 'Arena Sol', city: null, uf: null, neighborhood: null }), 'Arena Sol')
+  assert.equal(format.formatShortPeriod('2026-12-12T12:00:00Z', '2026-12-13T21:00:00Z'), '12 dez – 13 dez')
+  assert.equal(format.formatShortPeriod('2026-12-12T12:00:00Z', null), '12 dez')
+  assert.equal(format.formatShortPeriod('2026-12-31T12:00:00Z', '2027-01-02T12:00:00Z'), '31 dez 2026 – 2 jan 2027')
+  assert.equal(format.formatShortPeriod(null, null), 'Data a definir')
+  assert.equal(format.localDay('2026-12-13T02:30:00Z'), '2026-12-12')
+})
+
+test('championship situation mirrors the prototype badge', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z')
+  const situation = item => championshipLabels.championshipSituation(item, now)
+  assert.equal(situation(listItem()), 'open')
+  assert.equal(situation(listItem({ registration_state: 'sold_out' })), 'sold_out')
+  assert.equal(situation(listItem({ registration_state: 'closed' })), 'closed')
+  assert.equal(situation(listItem({ registration_state: 'soon' })), 'published')
+  assert.equal(situation(listItem({ starts_at: '2026-12-06T11:00:00Z' })), 'in_progress')
+  assert.equal(situation(listItem({ status: 'in_progress' })), 'in_progress')
+  assert.equal(situation(listItem({ status: 'finished' })), 'finished')
+  assert.equal(situation(listItem({ status: 'draft' })), 'draft')
+  assert.equal(championshipLabels.SITUATION_LABEL.finished, 'Concluído')
+  assert.equal(championshipLabels.SITUATION_LABEL.closed, 'Inscrições encerradas')
+})
+
+test('showcase filters by text, sport, city and São Paulo calendar windows', () => {
+  const today = '2026-12-09'
+  const filters = overrides => ({ ...plain(showcase.EMPTY_SHOWCASE_FILTERS), ...overrides })
+  const item = listItem()
+  assert.equal(showcase.matchesShowcase(item, filters({ query: 'florianopolis' }), today), true)
+  assert.equal(showcase.matchesShowcase(item, filters({ query: 'COPA de verao' }), today), true)
+  assert.equal(showcase.matchesShowcase(item, filters({ query: 'squash' }), today), false)
+  assert.equal(showcase.matchesShowcase(item, filters({ sport: 'Beach Tennis' }), today), true)
+  assert.equal(showcase.matchesShowcase(item, filters({ sport: 'Vôlei' }), today), false)
+  assert.equal(showcase.matchesShowcase(item, filters({ city: 'Florianópolis/SC' }), today), true)
+  assert.equal(showcase.matchesShowcase(item, filters({ city: 'Joinville/SC' }), today), false)
+  assert.equal(showcase.matchesShowcase(item, filters({ period: 'fim_de_semana' }), today), true)
+  assert.equal(showcase.matchesShowcase(item, filters({ period: 'semana' }), today), true)
+  assert.equal(showcase.matchesShowcase(listItem({ starts_at: '2026-12-20T12:00:00Z', ends_at: null }), filters({ period: 'semana' }), today), false)
+  assert.equal(showcase.matchesShowcase(listItem({ starts_at: '2026-12-20T12:00:00Z', ends_at: null }), filters({ period: 'mes' }), today), true)
+  assert.equal(showcase.matchesShowcase(listItem({ starts_at: null, ends_at: null }), filters({ period: 'mes' }), today), false)
+  assert.equal(showcase.matchesShowcase(listItem({ starts_at: '2026-12-01T12:00:00Z', ends_at: '2026-12-10T12:00:00Z' }), filters({ period: 'semana' }), today), true)
+  assert.equal(showcase.matchesShowcase(listItem({ starts_at: '2026-12-14T02:30:00Z', ends_at: null }), filters({ period: 'fim_de_semana' }), today), true)
+  assert.equal(showcase.hasShowcaseFilters(filters({})), false)
+  assert.equal(showcase.hasShowcaseFilters(filters({ query: '   ' })), false)
+  assert.equal(showcase.hasShowcaseFilters(filters({ period: 'mes' })), true)
+})
+
+test('weekend window covers the current weekend on Saturday and Sunday', () => {
+  assert.equal(showcase.weekendStart('2026-12-09'), '2026-12-12')
+  assert.equal(showcase.weekendStart('2026-12-12'), '2026-12-12')
+  assert.equal(showcase.weekendStart('2026-12-13'), '2026-12-12')
+  assert.equal(showcase.weekendStart('2026-12-14'), '2026-12-19')
+  assert.equal(showcase.addDays('2026-12-31', 1), '2027-01-01')
+})
+
+test('showcase splits happening, upcoming and recent results', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z')
+  const items = [
+    listItem({ id: 'later', starts_at: '2026-12-20T12:00:00Z' }),
+    listItem({ id: 'live', starts_at: '2026-12-06T10:00:00Z' }),
+    listItem({ id: 'soon', starts_at: '2026-12-10T12:00:00Z' }),
+    listItem({ id: 'old', status: 'finished', starts_at: '2026-11-01T12:00:00Z', ends_at: '2026-11-02T12:00:00Z' }),
+    listItem({ id: 'recent', status: 'finished', starts_at: '2026-11-20T12:00:00Z', ends_at: '2026-11-21T12:00:00Z' }),
+    listItem({ id: 'running', status: 'in_progress', starts_at: '2026-12-05T12:00:00Z' }),
+  ]
+  const split = showcase.splitShowcase(items, now)
+  assert.deepEqual(plain(split.happening.map(item => item.id)), ['running', 'live'])
+  assert.deepEqual(plain(split.upcoming.map(item => item.id)), ['soon', 'later'])
+  assert.deepEqual(plain(split.finished.map(item => item.id)), ['recent', 'old'])
+  assert.deepEqual(plain(showcase.showcaseCities([listItem(), listItem({ arena: { name: 'B', city: 'Blumenau', uf: 'SC' } }), listItem({ arena: { name: 'C', city: null } })])), ['Blumenau/SC', 'Florianópolis/SC'])
 })
 
 test('a pending registration stays active only while its hold lasts', () => {
@@ -414,4 +518,87 @@ test('Pix payment goes through the Edge function with the athlete session and ke
   assert.match(pix, /phase === 'retry' \? \([\s\S]*?onClick=\{generate\} disabled=\{creating\}[\s\S]*?Tentar de novo[\s\S]*?\) : phase === 'generating'/)
   const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
   assert.match(form, /result\.data\.status === 'pending_payment' && result\.data\.pix_available\) \{\s*router\.push\(paymentPath\(result\.data\.id\)\)/)
+})
+
+test('a notification links only to targets the database still resolves', () => {
+  const championship = '11111111-1111-4111-8111-111111111111'
+  const category = '22222222-2222-4222-8222-222222222222'
+  const notice = (type, championship_id, category_id) => ({ type, championship_id, category_id })
+  assert.equal(paths.notificationPath(notice('championship_draw_published', championship, category)), paths.bracketPath(championship, category))
+  assert.equal(paths.notificationPath(notice('championship_draw_published', championship, null)), paths.championshipPath(championship))
+  assert.equal(paths.notificationPath(notice('championship_registration_confirmed', championship, category)), paths.championshipPath(championship))
+  assert.equal(paths.notificationPath(notice('championship_cancelled', null, null)), null)
+  assert.equal(paths.notificationPath(notice('championship_draw_published', null, category)), null)
+})
+
+test('registration and payment chips follow the prototype wording and every status has a tone', () => {
+  assert.equal(championshipLabels.REGISTRATION_STATUS_LABEL.pending_payment, 'Pendente')
+  assert.equal(championshipLabels.PAYMENT_STATUS_LABEL.pending, 'Aguardando pagamento')
+  assert.equal(championshipLabels.PAYMENT_STATUS_LABEL.not_required, 'Gratuita')
+  assert.equal(championshipLabels.PAYMENT_STATUS_LABEL.refunded, 'Reembolsado')
+  assert.deepEqual(
+    Object.keys(championshipLabels.PAYMENT_STATUS_TONE).sort(),
+    Object.keys(championshipLabels.PAYMENT_STATUS_LABEL).sort(),
+  )
+  assert.deepEqual(
+    Object.keys(championshipLabels.REGISTRATION_STATUS_TONE).sort(),
+    Object.keys(championshipLabels.REGISTRATION_STATUS_LABEL).sort(),
+  )
+})
+
+test('my registrations page loads notices beside registrations and keeps working when notices fail', () => {
+  const page = read('src/app/eventos/minhas-inscricoes/page.tsx')
+  assert.match(page, /Promise\.all\(\[\s*loadOrError<MyRegistration\[\]>\(listMyRegistrations, \[\]\),\s*loadOrError<ChampionshipNotificationList \| null>\(\(\) => listMyNotifications\(NOTIFICATIONS_SHOWN\), null\),/)
+  assert.match(page, /if \(!athlete\) redirect\(signInPath\(EVENTS_MY_REGISTRATIONS\)\)/)
+  const panel = read('src/modules/athlete-events/components/NotificationsPanel.tsx')
+  assert.match(panel, /markNotificationsReadAction\(null\)/)
+  assert.match(panel, /const href = notificationPath\(notification\)/)
+  const actions = read('src/modules/athlete-events/actions.ts')
+  assert.match(actions, /notificationIds\.length === 0 \|\| notificationIds\.length > 50 \|\| !notificationIds\.every\(isUuid\)/)
+})
+
+test('public detail sidebar summarizes fee, state and registration window across categories', () => {
+  const category = (overrides = {}) => ({
+    id: 'c1',
+    fee: '0',
+    sport_name: 'Beach Tennis',
+    registration_state: 'open',
+    registration_opens_at: '2026-12-01T12:00:00Z',
+    registration_closes_at: '2027-01-10T23:59:00Z',
+    ...overrides,
+  })
+  assert.equal(format.championshipFeeLabel([category()]), 'Gratuita')
+  assert.match(format.championshipFeeLabel([category({ fee: '80.00' })]), /^R\$\s?80,00$/)
+  assert.match(format.championshipFeeLabel([category({ fee: '0' }), category({ id: 'c2', fee: '120.00' }), category({ id: 'c3', fee: '80' })]), /^a partir de R\$\s?80,00$/)
+
+  assert.equal(format.championshipRegistrationState([category({ registration_state: 'closed' }), category({ registration_state: 'soon' })]), 'soon')
+  assert.equal(format.championshipRegistrationState([category({ registration_state: 'sold_out' }), category({ registration_state: 'open' })]), 'open')
+  assert.equal(format.championshipRegistrationState([category({ registration_state: 'archived' })]), 'closed')
+  assert.equal(format.championshipRegistrationState([]), 'closed')
+
+  assert.equal(
+    format.registrationWindowLabel([
+      category({ registration_opens_at: '2026-12-05T12:00:00Z', registration_closes_at: '2027-01-20T02:00:00Z' }),
+      category({ id: 'c2', registration_opens_at: '2026-12-01T12:00:00Z', registration_closes_at: '2027-01-10T12:00:00Z' }),
+      category({ id: 'c3', registration_state: 'closed', registration_opens_at: '2026-11-01T12:00:00Z', registration_closes_at: '2027-02-01T12:00:00Z' }),
+    ]),
+    '01/12/2026 a 19/01/2027',
+  )
+  assert.equal(format.registrationWindowLabel([category({ registration_opens_at: null })]), 'até 10/01/2027')
+  assert.equal(format.registrationWindowLabel([category({ registration_state: 'closed' })]), null)
+
+  assert.deepEqual(plain(format.championshipSports([category(), category({ id: 'c2' }), category({ id: 'c3', sport_name: 'Vôlei' }), category({ id: 'c4', sport_name: null })])), ['Beach Tennis', 'Vôlei'])
+  assert.deepEqual(
+    plain(format.openCategoryIds([category(), category({ id: 'c2' }), category({ id: 'c3', registration_state: 'sold_out' })], new Set(['c1']))),
+    ['c2'],
+  )
+})
+
+test('public detail dates and map link stay in São Paulo time and encode the address', () => {
+  assert.equal(format.formatWeekdayDate('2026-09-26T13:00:00Z'), 'Sábado, 26 de setembro')
+  assert.equal(format.formatWeekdayDate('2026-09-27T02:30:00Z'), 'Sábado, 26 de setembro')
+  assert.equal(format.formatWeekdayDate(null), null)
+  assert.equal(format.formatWeekdayDate('not-a-date'), null)
+  assert.equal(format.mapsSearchUrl(['Arena Sol', ' ', null, 'Rua A, 10 & B']), 'https://www.google.com/maps/search/?api=1&query=Arena%20Sol%2C%20Rua%20A%2C%2010%20%26%20B')
+  assert.equal(format.mapsSearchUrl([null, '']), null)
 })

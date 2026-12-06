@@ -1,44 +1,51 @@
 import Link from 'next/link'
 import { CalendarDays, MapPin, Trophy } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { formatChampionshipPeriod } from '@/modules/championships/datetime'
-import { REGISTRATION_STATE_LABEL, REGISTRATION_STATE_TONE } from '@/modules/championships/labels'
-import { bannerStyle, formatMinFee } from '../format'
+import { ChampionshipStatusBadge } from '@/modules/championships/components/ChampionshipStatusBadge'
+import { arenaPlaceLabel, categoriesCountLabel, formatShortPeriod, startingFeeLabel } from '../format'
 import { championshipPath } from '../paths'
 import type { PublicChampionshipListItem } from '../types'
-import { cardClass, pillClass } from './styles'
+import { ChampionshipCover } from './ChampionshipCover'
 
-export function ChampionshipCard({ championship }: { championship: PublicChampionshipListItem }) {
-  const banner = bannerStyle(championship.banner_url)
-  const status = championship.status === 'in_progress' ? 'Em andamento' : REGISTRATION_STATE_LABEL[championship.registration_state]
-  const tone = championship.status === 'in_progress' ? 'bg-sky-50 text-sky-700' : REGISTRATION_STATE_TONE[championship.registration_state]
+export function ChampionshipCard({ championship, compact = false }: { championship: PublicChampionshipListItem; compact?: boolean }) {
   return (
-    <Link href={championshipPath(championship.id)} className={cn(cardClass, 'group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md')}>
-      <div
-        className="relative flex aspect-[16/7] items-center justify-center bg-arena-navy-800 bg-cover bg-center"
-        style={banner}
-        role={banner ? 'img' : undefined}
-        aria-label={banner ? `Capa de ${championship.name}` : undefined}
+    <Link
+      href={championshipPath(championship.id)}
+      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-arena-button"
+    >
+      <ChampionshipCover
+        name={championship.name}
+        bannerUrl={championship.banner_url}
+        className={compact ? 'h-28' : 'h-36'}
+        iconClassName="h-14 w-14"
       >
-        {!banner && <Trophy className="h-10 w-10 text-white/40" />}
-        <span className={cn(pillClass, 'absolute left-3 top-3 bg-white/95', tone)}>{status}</span>
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="space-y-1">
-          <h2 className="font-heading text-lg font-bold leading-tight text-arena-navy-800 group-hover:underline">{championship.name}</h2>
-          {championship.sports.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-arena-navy-800/50">{championship.sports.join(' · ')}</p>}
+        <div className="flex h-full items-start justify-between p-3">
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-arena-navy-800">
+            <Trophy className="h-3.5 w-3.5" aria-hidden />
+            Campeonato
+          </span>
         </div>
-        <div className="space-y-1.5 text-sm text-arena-navy-800/70">
-          <p className="flex items-center gap-2">
-            <CalendarDays className="h-4 w-4 shrink-0" />
-            {formatChampionshipPeriod(championship.starts_at, championship.ends_at)}
-          </p>
-          <p className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 shrink-0" />
-            <span className="truncate">{[championship.arena.name, championship.arena.neighborhood].filter(Boolean).join(' · ')}</span>
-          </p>
+      </ChampionshipCover>
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <ChampionshipStatusBadge
+          status={championship.status}
+          startsAt={championship.starts_at}
+          registrationState={championship.registration_state}
+        />
+        <h3 className="line-clamp-2 font-heading text-lg font-bold leading-tight text-arena-navy-800 group-hover:text-arena-button">
+          {championship.name}
+        </h3>
+        <p className="flex items-center gap-1.5 text-sm text-arena-navy-800/60">
+          <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
+          {formatShortPeriod(championship.starts_at, championship.ends_at)}
+        </p>
+        <p className="flex items-center gap-1.5 text-sm text-arena-navy-800/60">
+          <MapPin className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">{arenaPlaceLabel(championship.arena)}</span>
+        </p>
+        <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+          <span className="text-xs text-arena-navy-800/50">{categoriesCountLabel(championship.categories_count)}</span>
+          <span className="whitespace-nowrap text-sm font-bold text-arena-navy-800">{startingFeeLabel(championship.min_paid_fee)}</span>
         </div>
-        <p className="mt-auto pt-2 text-sm font-bold text-arena-navy-800">{formatMinFee(championship.min_fee)}</p>
       </div>
     </Link>
   )

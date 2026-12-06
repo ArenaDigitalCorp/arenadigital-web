@@ -4,6 +4,12 @@ import { listChampionshipsAction } from '@/modules/championships/actions'
 import { ChampionshipsPageClient } from '@/modules/championships/components/ChampionshipsPageClient'
 import { ChampionshipLoadError } from '@/modules/championships/components/ChampionshipLoadError'
 
+async function loadChampionships(arenaId: string) {
+  const loadedAt = Date.now()
+  const result = await listChampionshipsAction(arenaId)
+  return { result, loadedAt }
+}
+
 export default async function CampeonatosPage({ params }: { params: Promise<{ arenaId: string }> }) {
   const { arenaId } = await params
 
@@ -13,11 +19,11 @@ export default async function CampeonatosPage({ params }: { params: Promise<{ ar
     redirect('/dashboard/settings/arenas')
   }
 
-  const res = await listChampionshipsAction(arenaId)
+  const { result: res, loadedAt } = await loadChampionships(arenaId)
 
   if (!res.success) {
     return <ChampionshipLoadError title="Não foi possível carregar os campeonatos." message={res.error} retryHref={`/dashboard/campeonatos/${arenaId}`} />
   }
 
-  return <ChampionshipsPageClient key={arenaId} arenaId={arenaId} championships={res.data} />
+  return <ChampionshipsPageClient key={arenaId} arenaId={arenaId} championships={res.data} now={loadedAt} />
 }

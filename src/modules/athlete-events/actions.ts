@@ -16,6 +16,7 @@ import {
   ensureAthleteProfile,
   findChampionshipPartner,
   getMyRegistrationPayment,
+  markMyNotificationsRead,
   registerChampionshipEntry,
 } from './server'
 import type { AthleteActionResult, ChampionshipPartner, MyRegistration, RegistrationPaymentView, RegistrationWriteResult } from './types'
@@ -213,6 +214,20 @@ export async function readRegistrationPaymentAction(registrationId: string): Pro
     return finish(observer, { success: true, data: view })
   } catch (error) {
     return fail(observer, 'read_registration_payment', error, 'Não foi possível carregar o pagamento da inscrição. Tente novamente.')
+  }
+}
+
+export async function markNotificationsReadAction(notificationIds: string[] | null): Promise<AthleteActionResult<{ marked: number }>> {
+  const observer = await observeServerAction({ component: 'athlete_events', operation: 'mark_notifications_read' })
+  try {
+    if (notificationIds !== null && (notificationIds.length === 0 || notificationIds.length > 50 || !notificationIds.every(isUuid))) {
+      return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    }
+    const marked = await markMyNotificationsRead(notificationIds)
+    revalidatePath(EVENTS_MY_REGISTRATIONS)
+    return finish(observer, { success: true, data: { marked } })
+  } catch (error) {
+    return fail(observer, 'mark_notifications_read', error, 'Não foi possível marcar os avisos como lidos. Tente novamente.')
   }
 }
 

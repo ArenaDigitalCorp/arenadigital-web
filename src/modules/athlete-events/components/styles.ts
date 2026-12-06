@@ -1,4 +1,5 @@
 export const pageContainer = 'mx-auto w-full max-w-5xl px-4 sm:px-6'
+export const wideContainer = 'mx-auto w-full max-w-[1240px] px-4 md:px-8'
 export const cardClass = 'rounded-2xl border border-arena-navy-800/10 bg-white shadow-sm'
 export const pillClass = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold'
 export const primaryButton =
