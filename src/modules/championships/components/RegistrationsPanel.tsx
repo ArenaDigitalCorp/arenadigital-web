@@ -1,39 +1,57 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
+import { Ban, ChevronLeft, ChevronRight, CircleDollarSign, ClipboardList, Ellipsis, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { arenaDataTable } from '@/lib/arena-data-table'
 import { formatCurrency } from '@/lib/format'
-import { cn, normalizeString } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import { paginationPages } from '@/modules/athletes/lib/pagination-pages'
 import { categoryLocked } from '../competition'
 import { formatChampionshipDateTime } from '../datetime'
-import { PAYMENT_STATUS_LABEL, PIX_STATUS_LABEL, PIX_STATUS_TONE, REGISTRATION_STATUS_LABEL, REGISTRATION_STATUS_TONE } from '../labels'
-import type { Championship, ChampionshipRegistration, PaymentMethodOption, RegistrationStatus } from '../types'
+import {
+  PAYMENT_STATUS_LABEL,
+  PAYMENT_STATUS_TONE,
+  PIX_STATUS_LABEL,
+  PIX_STATUS_TONE,
+  REGISTRATION_STATUS_LABEL,
+  REGISTRATION_STATUS_TONE,
+} from '../labels'
+import {
+  clampPage,
+  effectiveStatus,
+  filterRegistrations,
+  pageCount,
+  pageItems,
+  REGISTRATION_PAGE_SIZES,
+  REGISTRATION_PAYMENT_FILTERS,
+  REGISTRATION_STATUS_FILTERS,
+  registrationRowActions,
+  registrationStatusCounts,
+  type RegistrationFilters,
+  type RegistrationPageSize,
+} from '../registrations'
+import { SOURCE_LABEL } from '../reports'
+import type { Championship, ChampionshipRegistration, PaymentMethodOption, PaymentStatus } from '../types'
+import { activeCategories } from './CategoryManager'
+import { PanelEmpty, SectionCard } from './panel-ui'
 import { PendingRefundsPanel } from './PendingRefundsPanel'
-import { CancelRegistrationDialog, ConfirmCashDialog } from './RegistrationDialogs'
-import { inputClass, selectClass } from './form'
+import { CancelRegistrationDialog, ConfirmCashDialog, NewRegistrationDialog } from './RegistrationDialogs'
 
-type StatusFilter = 'active' | 'all' | RegistrationStatus
-
-const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: 'active', label: 'Ativas' },
-  { value: 'confirmed', label: 'Confirmadas' },
-  { value: 'pending_payment', label: 'Aguardando pagamento' },
-  { value: 'expired', label: 'Prazo vencido' },
-  { value: 'cancelled', label: 'Canceladas' },
-  { value: 'all', label: 'Todas' },
-]
-
-const ACTIVE: RegistrationStatus[] = ['confirmed', 'pending_payment']
-
-function matchesStatus(registration: ChampionshipRegistration, filter: StatusFilter): boolean {
-  if (filter === 'all') return true
-  if (filter === 'active') return ACTIVE.includes(registration.status)
-  return registration.status === filter
-}
+const primaryButton = 'h-10 bg-arena-button font-semibold text-white shadow-sm hover:bg-arena-button-hover'
+const filterSelect = 'h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-arena-navy-800 sm:w-52'
+const badge = 'inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold'
+const NO_FILTERS: RegistrationFilters = { term: '', status: null, categoryId: null, payment: null }
 
 export function RegistrationsPanel({
   arenaId,
@@ -46,144 +64,162 @@ export function RegistrationsPanel({
   paymentMethods: PaymentMethodOption[]
   onChanged: () => void
 }) {
-  const [categoryFilter, setCategoryFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active')
-  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState<RegistrationFilters>(NO_FILTERS)
+  const [requestedPage, setRequestedPage] = useState(1)
+  const [pageSize, setPageSize] = useState<RegistrationPageSize>(25)
+  const [creating, setCreating] = useState(false)
   const [confirming, setConfirming] = useState<ChampionshipRegistration | null>(null)
   const [cancelling, setCancelling] = useState<ChampionshipRegistration | null>(null)
-  const categoryName = useMemo(() => new Map(championship.categories.map(category => [category.id, category.name])), [championship.categories])
-  const operable = championship.status === 'published' || championship.status === 'in_progress'
-  const lockedCategories = useMemo(() => new Set(championship.categories.filter(categoryLocked).map(category => category.id)), [championship.categories])
 
-  const rows = useMemo(() => {
-    const term = normalizeString(query.trim())
-    return championship.registrations
-      .filter(registration => !categoryFilter || registration.category_id === categoryFilter)
-      .filter(registration => matchesStatus(registration, statusFilter))
-      .filter(registration => !term || normalizeString(registration.label).includes(term) || registration.members.some(member => normalizeString(member.name ?? '').includes(term)))
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-  }, [championship.registrations, categoryFilter, statusFilter, query])
+  const operable = championship.status === 'published' || championship.status === 'in_progress'
+  const openCategories = useMemo(() => activeCategories(championship).filter(category => !categoryLocked(category)), [championship])
+  const canRegister = championship.status === 'published' && openCategories.length > 0
+  const categoryName = useMemo(() => new Map(championship.categories.map(category => [category.id, category.name])), [championship.categories])
+  const lockedCategories = useMemo(() => new Set(championship.categories.filter(categoryLocked).map(category => category.id)), [championship.categories])
+  const counts = useMemo(() => registrationStatusCounts(championship.registrations), [championship.registrations])
+  const filtered = useMemo(() => filterRegistrations(championship.registrations, filters), [championship.registrations, filters])
+  const page = clampPage(requestedPage, filtered.length, pageSize)
+  const rows = pageItems(filtered, page, pageSize)
+  const hasCategoryColumn = championship.categories.length > 0
+
+  function updateFilters(patch: Partial<RegistrationFilters>) {
+    setFilters(current => ({ ...current, ...patch }))
+    setRequestedPage(1)
+  }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PendingRefundsPanel arenaId={arenaId} championship={championship} onChanged={onChanged} />
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-arena-navy-800/40" />
-          <Input aria-label="Buscar inscrição" className={cn(inputClass, 'w-64 pl-9')} placeholder="Buscar atleta" value={query} onChange={event => setQuery(event.target.value)} />
+      <SectionCard
+        title="Inscrições"
+        description="Uma dupla ou equipe é uma única inscrição, com seus integrantes."
+        actions={
+          canRegister && (
+            <Button type="button" className={primaryButton} onClick={() => setCreating(true)}>
+              <Plus className="mr-1 h-4 w-4" /> Nova inscrição
+            </Button>
+          )
+        }
+      >
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por status">
+          {REGISTRATION_STATUS_FILTERS.map(value => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filters.status === value}
+              onClick={() => updateFilters({ status: filters.status === value ? null : value })}
+              className={cn(
+                'rounded-full border px-3 py-1 text-xs font-semibold',
+                filters.status === value ? 'border-arena-navy-800 bg-arena-navy-800 text-white' : 'border-slate-200 text-arena-navy-800/60 hover:bg-slate-50',
+              )}
+            >
+              {REGISTRATION_STATUS_LABEL[value]} <span className="opacity-60">{counts[value]}</span>
+            </button>
+          ))}
         </div>
-        <NativeSelect aria-label="Filtrar por categoria" className={cn(selectClass, 'w-56')} value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}>
-          <option value="">Todas as categorias</option>
-          {championship.categories.map(category => (
-            <option key={category.id} value={category.id}>
-              {category.archived_at ? `${category.name} (removida)` : category.name}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Filtrar por situação" className={cn(selectClass, 'w-52')} value={statusFilter} onChange={event => setStatusFilter(event.target.value as StatusFilter)}>
-          {STATUS_FILTERS.map(filter => (
-            <option key={filter.value} value={filter.value}>
-              {filter.label}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="relative w-full max-w-xs">
+            <Input
+              placeholder="Buscar atleta, e-mail ou código"
+              aria-label="Buscar inscrição"
+              value={filters.term}
+              onChange={event => updateFilters({ term: event.target.value })}
+              className="h-10 border-slate-300 pr-10"
+            />
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          </div>
+          {hasCategoryColumn && (
+            <NativeSelect
+              aria-label="Filtrar por categoria"
+              className={cn(filterSelect, 'sm:w-48')}
+              value={filters.categoryId ?? ''}
+              onChange={event => updateFilters({ categoryId: event.target.value || null })}
+            >
+              <option value="">Todas as categorias</option>
+              {championship.categories.map(category => (
+                <option key={category.id} value={category.id}>
+                  {category.archived_at ? `${category.name} (removida)` : category.name}
+                </option>
+              ))}
+            </NativeSelect>
+          )}
+          <NativeSelect
+            aria-label="Filtrar por pagamento"
+            className={filterSelect}
+            value={filters.payment ?? ''}
+            onChange={event => updateFilters({ payment: (event.target.value || null) as PaymentStatus | null })}
+          >
+            <option value="">Qualquer pagamento</option>
+            {REGISTRATION_PAYMENT_FILTERS.map(value => (
+              <option key={value} value={value}>
+                {PAYMENT_STATUS_LABEL[value]}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
 
-      <div className="overflow-x-auto">
-        <table className={arenaDataTable.table}>
-          <thead>
-            <tr className={arenaDataTable.theadRow}>
-              <th className={arenaDataTable.th}>Inscrição</th>
-              <th className={arenaDataTable.th}>Categoria</th>
-              <th className={arenaDataTable.th}>Situação</th>
-              <th className={arenaDataTable.th}>Pagamento</th>
-              <th className={arenaDataTable.th}>Origem</th>
-              <th className={arenaDataTable.th}>Data</th>
-              {operable && <th className={arenaDataTable.thRight}>Ações</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={7} className={arenaDataTable.emptyCell}>
-                  {championship.registrations.length === 0 ? 'Nenhuma inscrição ainda.' : 'Nenhuma inscrição com esses filtros.'}
-                </td>
-              </tr>
-            ) : (
-              rows.map(registration => {
-                const locked = lockedCategories.has(registration.category_id)
-                const awaitingCash = !locked && registration.payment_status === 'pending' && (registration.status === 'pending_payment' || registration.status === 'expired')
-                const cancellable = !locked && ACTIVE.includes(registration.status)
-                return (
-                  <tr key={registration.id} className={arenaDataTable.tbodyRow}>
-                    <td className={arenaDataTable.td}>
-                      <div className="space-y-0.5">
-                        {registration.members.map(member => (
-                          <div key={member.athlete_id} className="flex flex-wrap items-baseline gap-x-2">
-                            <span className="font-semibold text-arena-navy-800">{member.name}</span>
-                            {member.phone && <span className="text-xs text-arena-navy-800/60">{member.phone}</span>}
-                          </div>
-                        ))}
-                      </div>
-                    </td>
-                    <td className={arenaDataTable.td}>{categoryName.get(registration.category_id) ?? '—'}</td>
-                    <td className={arenaDataTable.td}>
-                      <span className={cn('inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold', REGISTRATION_STATUS_TONE[registration.status])}>
-                        {REGISTRATION_STATUS_LABEL[registration.status]}
-                      </span>
-                      {registration.status === 'pending_payment' && registration.hold_expires_at && (
-                        <div className="mt-1 text-xs text-arena-navy-800/60">até {formatChampionshipDateTime(registration.hold_expires_at)}</div>
-                      )}
-                      {registration.status === 'cancelled' && registration.cancel_reason && (
-                        <div className="mt-1 max-w-[220px] truncate text-xs text-arena-navy-800/60" title={registration.cancel_reason}>
-                          {registration.cancel_reason}
-                        </div>
-                      )}
-                    </td>
-                    <td className={arenaDataTable.td}>
-                      {registration.payment_status === 'not_required' ? (
-                        PAYMENT_STATUS_LABEL.not_required
-                      ) : (
-                        <div>
-                          <div>{formatCurrency(Number(registration.fee))}</div>
-                          <div className="text-xs text-arena-navy-800/60">{PAYMENT_STATUS_LABEL[registration.payment_status]}</div>
-                          {registration.pix && (
-                            <span
-                              className={cn('mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold', PIX_STATUS_TONE[registration.pix.status])}
-                              title={registration.pix.reconciliation_required ? 'Pagamento Pix em conciliação' : undefined}
-                            >
-                              {PIX_STATUS_LABEL[registration.pix.status]}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className={arenaDataTable.td}>{registration.source === 'app' ? 'App' : 'Arena'}</td>
-                    <td className={arenaDataTable.td}>{formatChampionshipDateTime(registration.created_at)}</td>
-                    {operable && (
-                      <td className={arenaDataTable.tdRight}>
-                        <div className="flex justify-end gap-2">
-                          {awaitingCash && (
-                            <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(registration)}>
-                              Confirmar pagamento
-                            </Button>
-                          )}
-                          {cancellable && (
-                            <Button type="button" variant="ghost" size="sm" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setCancelling(registration)}>
-                              Cancelar
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    )}
+        {championship.registrations.length === 0 ? (
+          <PanelEmpty icon={ClipboardList} title="Nenhuma inscrição ainda" text="As inscrições feitas pela página pública e pelo app aparecem aqui na hora." />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className={arenaDataTable.table}>
+                <thead>
+                  <tr className={arenaDataTable.theadRow}>
+                    <th className={arenaDataTable.th}>Código</th>
+                    <th className={arenaDataTable.th}>Atletas / dupla</th>
+                    {hasCategoryColumn && <th className={arenaDataTable.th}>Categoria</th>}
+                    <th className={arenaDataTable.th}>Data</th>
+                    <th className={arenaDataTable.th}>Status</th>
+                    <th className={arenaDataTable.th}>Pagamento</th>
+                    {operable && <th className={arenaDataTable.thRight}>Ações</th>}
                   </tr>
-                )
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                </thead>
+                <tbody>
+                  {rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className={arenaDataTable.emptyCell}>
+                        Nenhuma inscrição com esses filtros.
+                      </td>
+                    </tr>
+                  ) : (
+                    rows.map(registration => (
+                      <RegistrationRow
+                        key={registration.id}
+                        registration={registration}
+                        categoryName={hasCategoryColumn ? (categoryName.get(registration.category_id) ?? '—') : null}
+                        operable={operable}
+                        locked={lockedCategories.has(registration.category_id)}
+                        onConfirmCash={() => setConfirming(registration)}
+                        onCancel={() => setCancelling(registration)}
+                      />
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={filtered.length}
+              onPage={setRequestedPage}
+              onPageSize={size => {
+                setPageSize(size)
+                setRequestedPage(1)
+              }}
+            />
+          </>
+        )}
+      </SectionCard>
 
+      <NewRegistrationDialog
+        open={creating}
+        onOpenChange={setCreating}
+        arenaId={arenaId}
+        categories={openCategories}
+        paymentMethods={paymentMethods}
+        onDone={onChanged}
+      />
       <ConfirmCashDialog
         registration={confirming}
         onOpenChange={open => {
@@ -201,6 +237,178 @@ export function RegistrationsPanel({
         arenaId={arenaId}
         onDone={onChanged}
       />
+    </div>
+  )
+}
+
+function RegistrationRow({
+  registration,
+  categoryName,
+  operable,
+  locked,
+  onConfirmCash,
+  onCancel,
+}: {
+  registration: ChampionshipRegistration
+  categoryName: string | null
+  operable: boolean
+  locked: boolean
+  onConfirmCash: () => void
+  onCancel: () => void
+}) {
+  const status = effectiveStatus(registration)
+  const actions = registrationRowActions(registration, locked)
+  const paid = registration.payment_status === 'paid'
+
+  return (
+    <tr className={cn(arenaDataTable.tbodyRow, registration.status === 'cancelled' && 'opacity-60')}>
+      <td className={arenaDataTable.td}>
+        <span className="font-mono text-[12px]">{registration.code}</span>
+        <p className="text-[11px] text-arena-navy-800/40">{SOURCE_LABEL[registration.source]}</p>
+      </td>
+      <td className={arenaDataTable.td}>
+        {registration.members.map(member => (
+          <p key={member.athlete_id} className="font-semibold leading-tight">
+            {member.name}{' '}
+            {(member.email || member.phone) && <span className="text-xs font-normal text-arena-navy-800/45">{member.email ?? member.phone}</span>}
+          </p>
+        ))}
+      </td>
+      {categoryName !== null && <td className={cn(arenaDataTable.td, 'whitespace-nowrap')}>{categoryName}</td>}
+      <td className={cn(arenaDataTable.td, 'whitespace-nowrap text-xs text-arena-navy-800/60')}>{formatChampionshipDateTime(registration.created_at)}</td>
+      <td className={arenaDataTable.td}>
+        <span className={cn(badge, REGISTRATION_STATUS_TONE[status])}>{REGISTRATION_STATUS_LABEL[status]}</span>
+        {status === 'pending_payment' && registration.hold_expires_at && (
+          <p className="mt-0.5 whitespace-nowrap text-xs text-arena-navy-800/50">até {formatChampionshipDateTime(registration.hold_expires_at)}</p>
+        )}
+        {registration.status === 'cancelled' && registration.cancel_reason && (
+          <p className="mt-0.5 max-w-[220px] truncate text-xs text-arena-navy-800/50" title={registration.cancel_reason}>
+            {registration.cancel_reason}
+          </p>
+        )}
+      </td>
+      <td className={arenaDataTable.td}>
+        <span className={cn(badge, PAYMENT_STATUS_TONE[registration.payment_status])}>{PAYMENT_STATUS_LABEL[registration.payment_status]}</span>
+        {Number(registration.fee) > 0 && <p className="mt-0.5 text-xs text-arena-navy-800/50">{formatCurrency(Number(registration.fee))}</p>}
+        {registration.pix && (
+          <span
+            className={cn(badge, 'mt-1', PIX_STATUS_TONE[registration.pix.status])}
+            title={registration.pix.reconciliation_required ? 'Pagamento Pix em conciliação' : undefined}
+          >
+            {PIX_STATUS_LABEL[registration.pix.status]}
+          </span>
+        )}
+      </td>
+      {operable && (
+        <td className={arenaDataTable.tdRight}>
+          {(actions.confirmCash || actions.cancel) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Ações da inscrição ${registration.code}`}>
+                  <Ellipsis className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="truncate text-xs font-normal text-arena-navy-800/50">{registration.code}</DropdownMenuLabel>
+                {actions.confirmCash && (
+                  <DropdownMenuItem className="cursor-pointer" onSelect={onConfirmCash}>
+                    <CircleDollarSign className="mr-2 h-4 w-4" /> Registrar pagamento
+                  </DropdownMenuItem>
+                )}
+                {actions.cancel && (
+                  <>
+                    {actions.confirmCash && <DropdownMenuSeparator />}
+                    <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-700" onSelect={onCancel}>
+                      <Ban className="mr-2 h-4 w-4" /> Cancelar{paid ? ' e reembolsar' : ''}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </td>
+      )}
+    </tr>
+  )
+}
+
+function Pagination({
+  page,
+  pageSize,
+  total,
+  onPage,
+  onPageSize,
+}: {
+  page: number
+  pageSize: RegistrationPageSize
+  total: number
+  onPage: (page: number) => void
+  onPageSize: (size: RegistrationPageSize) => void
+}) {
+  const totalPages = pageCount(total, pageSize)
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p aria-live="polite" className="text-xs text-arena-navy-800/60">
+          {`Exibindo ${total === 0 ? 0 : (page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} de ${total} ${total === 1 ? 'inscrição' : 'inscrições'}`}
+        </p>
+        <label className="flex items-center gap-2 text-xs text-arena-navy-800/60">
+          Por página
+          <NativeSelect
+            aria-label="Inscrições por página"
+            value={pageSize}
+            onChange={event => onPageSize(Number(event.target.value) as RegistrationPageSize)}
+            className="h-8 rounded-md border border-slate-200 bg-white px-2 text-arena-navy-800"
+          >
+            {REGISTRATION_PAGE_SIZES.map(size => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      </div>
+      {totalPages > 1 && (
+        <nav aria-label="Paginação das inscrições" className="flex flex-wrap items-center gap-1">
+          <Button type="button" variant="outline" size="icon" aria-label="Página anterior" className="h-8 w-8 bg-white" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          {paginationPages(page, totalPages).map((value, index) =>
+            value === 'ellipsis' ? (
+              <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-slate-400">
+                …
+              </span>
+            ) : (
+              <Button
+                key={value}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`Página ${value}`}
+                aria-current={value === page ? 'page' : undefined}
+                onClick={() => onPage(value)}
+                className={cn(
+                  'h-8 min-w-8 px-2 text-xs',
+                  value === page ? 'border-transparent bg-arena-navy-800 text-white hover:bg-arena-navy-800/90 hover:text-white' : 'bg-white',
+                )}
+              >
+                {value}
+              </Button>
+            ),
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Próxima página"
+            className="h-8 w-8 bg-white"
+            disabled={page >= totalPages}
+            onClick={() => onPage(page + 1)}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </nav>
+      )}
     </div>
   )
 }

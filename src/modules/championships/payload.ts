@@ -370,6 +370,14 @@ export const deleteDraftInputSchema = z.object({
 
 export const duplicateInputSchema = z.object({ championshipId: z.guid() })
 
+export const MAX_SEED = 8
+
+export const registrationSeedInputSchema = z.object({
+  registrationId: z.guid(),
+  expectedRevision: z.number().int().min(1),
+  seed: z.number().int().min(1).max(MAX_SEED).nullable(),
+})
+
 const reasonText = z.string().trim().max(500, 'O motivo deve ter no máximo 500 caracteres.')
 
 export const drawInputSchema = z.object({
