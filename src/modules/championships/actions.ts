@@ -17,6 +17,7 @@ import {
   entryInputSchema,
   lifecycleInputSchema,
   matchResultInputSchema,
+  registrationSeedInputSchema,
   releaseCourtWindowInputSchema,
   reopenResultInputSchema,
   scheduleMatchesInputSchema,
@@ -282,6 +283,21 @@ export async function cancelChampionshipRegistrationAction(
     return { success: true, data }
   } catch (error) {
     return championshipFailure(error, 'Não foi possível cancelar a inscrição.')
+  }
+}
+
+export async function setRegistrationSeedAction(arenaId: string, input: unknown): Promise<ActionResult<Championship>> {
+  try {
+    await assertArenaResourceAccess(arenaId, 'championships')
+    const parsed = registrationSeedInputSchema.parse(input)
+    const data = await championshipRpc('set_championship_registration_seed', {
+      p_registration_id: parsed.registrationId,
+      p_expected_revision: parsed.expectedRevision,
+      p_seed: parsed.seed,
+    })
+    return { success: true, data: sameArena(arenaId, data) }
+  } catch (error) {
+    return championshipFailure(error, 'Não foi possível definir o cabeça de chave.')
   }
 }
 

@@ -253,11 +253,13 @@ test('detail tabs fall back to the overview', () => {
     'visao-geral',
     'categorias',
     'inscricoes',
+    'participantes',
     'chaves',
     'resultados',
-    'resultado-geral',
     'programacao',
+    'resultado-geral',
     'regulamento',
+    'relatorios',
     'configuracoes',
   ])
   assert.equal(tabs.championshipTabFrom('inscricoes'), 'inscricoes')

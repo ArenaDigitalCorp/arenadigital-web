@@ -31,6 +31,7 @@ export const platformNoteSchema = z.object({
 
 const listItemSchema = z.object({
   id: z.string(),
+  code: z.string(),
   name: z.string(),
   arena_id: z.string(),
   arena_name: z.string(),
