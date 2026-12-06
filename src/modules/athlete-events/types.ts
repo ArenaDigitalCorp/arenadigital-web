@@ -11,6 +11,7 @@ import type {
   PaymentStatus,
   PixPaymentStatus,
   RegistrationPixSummary,
+  RegistrationSource,
   RegistrationStatus,
 } from '@/modules/championships/types'
 
@@ -26,9 +27,11 @@ export interface PublicChampionshipListItem {
   location_kind: LocationKind
   organizer_display_name: string | null
   participation_mode: ParticipationMode
-  arena: { id: string; name: string; neighborhood: string | null; address: string | null }
+  arena: { id: string; name: string; neighborhood: string | null; address: string | null; city: string | null; uf: string | null }
   sports: string[]
   min_fee: string | number | null
+  min_paid_fee: string | number | null
+  categories_count: number
   registration_state: CategoryRegistrationState
 }
 
@@ -83,6 +86,8 @@ export interface PublicChampionshipDetail {
     zip_code: string | null
     phone: string | null
     banner_url: string | null
+    city: string | null
+    uf: string | null
   }
   categories: PublicCategory[]
 }
@@ -96,6 +101,8 @@ export interface MyRegistrationMember {
 
 export interface MyRegistration {
   id: string
+  code: string
+  source: RegistrationSource
   status: RegistrationStatus
   payment_status: PaymentStatus
   fee: string | number | null
@@ -107,7 +114,14 @@ export interface MyRegistration {
   can_cancel: boolean
   pix_available: boolean
   pix: RegistrationPixSummary | null
-  category: { id: string; name: string; composition: Composition; division: Division | null; sport_name: string | null }
+  category: {
+    id: string
+    name: string
+    composition: Composition
+    division: Division | null
+    sport_name: string | null
+    registration_state: CategoryRegistrationState
+  }
   championship: {
     id: string
     name: string
@@ -154,6 +168,30 @@ export type PublicCompetition = Omit<CategoryCompetition, 'entries' | 'events' |
   can_manage: false
   entries: PublicCompetitionEntry[]
   events: null
+}
+
+export type ChampionshipNotificationType =
+  | 'championship_registration_confirmed'
+  | 'championship_registration_refunded'
+  | 'championship_draw_published'
+  | 'championship_cancelled'
+  | 'championship_registration_cancelled'
+
+export interface ChampionshipNotification {
+  id: string
+  type: ChampionshipNotificationType
+  title: string
+  body: string | null
+  championship_id: string | null
+  registration_id: string | null
+  category_id: string | null
+  read_at: string | null
+  created_at: string
+}
+
+export interface ChampionshipNotificationList {
+  unread: number
+  items: ChampionshipNotification[]
 }
 
 export interface CurrentAthlete {

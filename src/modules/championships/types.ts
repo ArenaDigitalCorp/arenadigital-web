@@ -53,8 +53,11 @@ export interface ProcessRefundsResult {
   failed: number
 }
 
+export type RegistrationSource = 'app' | 'backoffice' | 'web'
+
 export interface ChampionshipListItem {
   id: string
+  code: string
   name: string
   status: ChampionshipStatus
   banner_url: string | null
@@ -62,15 +65,21 @@ export interface ChampionshipListItem {
   blocked_reason: string | null
   starts_at: string | null
   ends_at: string | null
+  location_kind: LocationKind
   published_at: string | null
   revision: number
+  created_at: string
   updated_at: string
   registration_opens_at: string | null
   registration_closes_at: string | null
+  registration_state: CategoryRegistrationState
   sports: string[]
   categories_count: number
   capacity: number | null
   occupied: number
+  confirmed: number
+  pending: number
+  cancelled: number
   collected_amount: number
 }
 
@@ -101,7 +110,12 @@ export interface ChampionshipCategory {
   revision: number
   occupied: number
   confirmed: number
+  pending: number
   registration_state: CategoryRegistrationState
+  matches_total: number
+  matches_completed: number
+  matches_scheduled: number
+  champion: CompetitionEntryRef | null
 }
 
 export interface RegistrationMember {
@@ -110,17 +124,19 @@ export interface RegistrationMember {
   photo_url: string | null
   position: number
   phone?: string | null
+  email?: string | null
 }
 
 export interface ChampionshipRegistration {
   id: string
+  code: string
   category_id: string
   championship_id: string
   status: RegistrationStatus
   payment_status: PaymentStatus
   fee: number
   hold_expires_at: string | null
-  source: 'app' | 'backoffice'
+  source: RegistrationSource
   seed: number | null
   created_at: string
   confirmed_at: string | null
