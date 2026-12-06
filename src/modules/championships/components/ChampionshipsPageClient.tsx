@@ -39,6 +39,7 @@ import type { ChampionshipListItem, LocationKind } from '../types'
 import { ChampionshipActionsMenu } from './ChampionshipActionsMenu'
 import { ChampionshipStatusBadge, badgeClass } from './ChampionshipStatusBadge'
 
+const stickyActions = 'sticky right-0 z-10 pl-4 shadow-[-12px_0_12px_-12px_rgba(15,23,42,0.18)]'
 const primaryButton = 'bg-arena-button hover:bg-arena-button-hover text-white font-semibold shadow-sm'
 const selectTrigger = 'h-10 w-full border-slate-300'
 
@@ -110,8 +111,11 @@ export function ChampionshipsPageClient({
       title: 'Nome',
       render: item => (
         <div className="min-w-[240px] leading-tight">
-          <Link href={`${base}/${item.id}`} className="line-clamp-2 font-bold text-arena-navy-800 hover:text-arena-button hover:underline">
-            {item.name}
+          <Link
+            href={item.status === 'draft' ? `${base}/novo?campeonato=${item.id}` : `${base}/${item.id}`}
+            className="line-clamp-2 font-bold text-arena-navy-800 hover:text-arena-button hover:underline"
+          >
+            {item.name || 'Sem nome'}
           </Link>
           <p className="mt-0.5 text-xs text-arena-navy-800/50">{PLACE_LABEL[item.location_kind]}</p>
         </div>
@@ -263,7 +267,7 @@ export function ChampionshipsPageClient({
                           />
                         </th>
                       ))}
-                      <th className={arenaDataTable.thRight}>Ações</th>
+                      <th className={cn(arenaDataTable.thRight, stickyActions, 'bg-white')}>Ações</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -280,14 +284,20 @@ export function ChampionshipsPageClient({
                       page.rows.map(item => (
                         <tr
                           key={item.id}
-                          className={cn(arenaDataTable.tbodyRow, item.status === 'cancelled' && 'bg-slate-50/70 text-arena-navy-800/60')}
+                          className={cn('group', arenaDataTable.tbodyRow, item.status === 'cancelled' && 'bg-slate-50/70 text-arena-navy-800/60')}
                         >
                           {columns.map(column => (
                             <td key={column.id} className={arenaDataTable.td}>
                               {column.render(item)}
                             </td>
                           ))}
-                          <td className={arenaDataTable.tdRight}>
+                          <td
+                            className={cn(
+                              arenaDataTable.tdRight,
+                              stickyActions,
+                              item.status === 'cancelled' ? 'bg-slate-50' : 'bg-white group-hover:bg-slate-50',
+                            )}
+                          >
                             <div className="flex items-center justify-end gap-1">
                               <IconLink label="Visualizar campeonato" href={`${base}/${item.id}`}>
                                 <Eye className="h-4 w-4" />

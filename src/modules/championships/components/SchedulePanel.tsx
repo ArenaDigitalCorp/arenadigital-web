@@ -252,7 +252,7 @@ function ScheduleBoard({
       {view === 'calendario' && day ? (
         <Section
           title="Grade por quadra"
-          description={`Partidas de ${championship.match_minutes} min + ${championship.interval_minutes} min de intervalo. Clique para lançar o resultado.`}
+          description={`Partidas de ${championship.match_minutes} min + ${championship.interval_minutes} min de intervalo.${RESULT_STATUSES.has(championship.status) ? ' Clique para lançar o resultado.' : ''}`}
         >
           <div className="flex flex-wrap gap-2">
             {days.map(item => (
