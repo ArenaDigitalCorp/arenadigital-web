@@ -8,11 +8,15 @@ import { arenaDataTable } from '@/lib/arena-data-table'
 import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { listPendingRefundsAction, processChampionshipRefundsAction } from '../actions'
+import { pendingRefundRows } from '../payments'
+import { listPendingTicketRefundsAction } from '../ticketing-actions'
 import { formatChampionshipDateTime } from '../datetime'
-import { REFUND_REASON_LABEL, REFUND_STATE_LABEL } from '../labels'
-import type { Championship, PendingRefund, ProcessRefundsResult } from '../types'
+import { REFUND_STATE_LABEL } from '../labels'
+import type { Championship, PendingRefund, PendingTicketRefund, ProcessRefundsResult } from '../types'
 
-type Loaded = { key: string; refunds: PendingRefund[]; error: string | null }
+type Loaded = { key: string; refunds: PendingRefund[]; ticketRefunds: PendingTicketRefund[]; error: string | null }
+
+const LOAD_ERROR = 'Não foi possível carregar os estornos pendentes.'
 
 const STATE_TONE: Record<PendingRefund['state'], string> = {
   requested: 'bg-sky-50 text-sky-700',
@@ -43,13 +47,18 @@ export function PendingRefundsPanel({ arenaId, championship, onChanged }: { aren
 
   useEffect(() => {
     const request = ++requestRef.current
-    void listPendingRefundsAction(arenaId, championship.id)
-      .catch(() => null)
-      .then(result => {
-        if (request !== requestRef.current) return
-        if (result?.success) setLoaded({ key: loadKey, refunds: result.data, error: null })
-        else setLoaded({ key: loadKey, refunds: [], error: result ? result.error : 'Não foi possível carregar os estornos pendentes.' })
-      })
+    void Promise.all([
+      listPendingRefundsAction(arenaId, championship.id).catch(() => null),
+      listPendingTicketRefundsAction(arenaId, championship.id).catch(() => null),
+    ]).then(([registrations, tickets]) => {
+      if (request !== requestRef.current) return
+      if (registrations?.success && tickets?.success) {
+        setLoaded({ key: loadKey, refunds: registrations.data, ticketRefunds: tickets.data, error: null })
+        return
+      }
+      const failure = [registrations, tickets].find(result => result && !result.success)
+      setLoaded({ key: loadKey, refunds: [], ticketRefunds: [], error: failure && !failure.success ? failure.error : LOAD_ERROR })
+    })
   }, [arenaId, championship.id, loadKey])
 
   async function processRefunds() {
@@ -65,16 +74,16 @@ export function PendingRefundsPanel({ arenaId, championship, onChanged }: { aren
       return
     }
     requestRef.current++
-    setLoaded({ key: loadKey, refunds: result.data.refunds, error: null })
+    setLoaded({ key: loadKey, refunds: result.data.refunds, ticketRefunds: result.data.ticketRefunds, error: null })
     if (result.data.failed > 0 || result.data.manualReviewRequired > 0) toast.warning(processRefundsSummary(result.data))
     else toast.success(processRefundsSummary(result.data))
     onChanged()
   }
 
-  const refunds = loaded?.refunds ?? []
+  const rows = loaded ? pendingRefundRows(loaded.refunds, loaded.ticketRefunds, labels) : []
   if (loaded?.error) return <p className="text-xs text-red-600">{loaded.error}</p>
-  if (refunds.length === 0) return null
-  const total = refunds.reduce((sum, item) => sum + item.amount_cents, 0)
+  if (rows.length === 0) return null
+  const total = rows.reduce((sum, row) => sum + row.amountCents, 0)
 
   return (
     <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
@@ -82,7 +91,7 @@ export function PendingRefundsPanel({ arenaId, championship, onChanged }: { aren
         <div className="space-y-1">
           <h3 className="text-sm font-bold text-arena-navy-800">Estornos online pendentes</h3>
           <p className="text-xs text-arena-navy-800/70">
-            {plural(refunds.length, 'estorno', 'estornos')} · {formatCurrency(total / 100)}. A fila também é processada automaticamente a cada poucos minutos.
+            {plural(rows.length, 'estorno', 'estornos')} · {formatCurrency(total / 100)}. A fila também é processada automaticamente a cada poucos minutos.
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={processRefunds} disabled={processing}>
@@ -94,7 +103,7 @@ export function PendingRefundsPanel({ arenaId, championship, onChanged }: { aren
         <table className={arenaDataTable.table}>
           <thead>
             <tr className={arenaDataTable.theadRow}>
-              <th className={arenaDataTable.th}>Inscrição</th>
+              <th className={arenaDataTable.th}>Inscrição ou pedido</th>
               <th className={arenaDataTable.th}>Motivo</th>
               <th className={arenaDataTable.th}>Valor</th>
               <th className={arenaDataTable.th}>Situação</th>
@@ -102,17 +111,17 @@ export function PendingRefundsPanel({ arenaId, championship, onChanged }: { aren
             </tr>
           </thead>
           <tbody>
-            {refunds.map(refund => (
-              <tr key={refund.payment_id} className={arenaDataTable.tbodyRow}>
-                <td className={arenaDataTable.td}>{labels.get(refund.registration_id) ?? '—'}</td>
-                <td className={arenaDataTable.td}>{REFUND_REASON_LABEL[refund.reason]}</td>
-                <td className={arenaDataTable.td}>{formatCurrency(refund.amount_cents / 100)}</td>
+            {rows.map(row => (
+              <tr key={row.key} className={arenaDataTable.tbodyRow}>
+                <td className={arenaDataTable.td}>{row.subject}</td>
+                <td className={arenaDataTable.td}>{row.reason}</td>
+                <td className={arenaDataTable.td}>{formatCurrency(row.amountCents / 100)}</td>
                 <td className={arenaDataTable.td}>
-                  <span className={cn('inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold', STATE_TONE[refund.state])}>{REFUND_STATE_LABEL[refund.state]}</span>
-                  {refund.attempt_count > 1 && <div className="mt-1 text-xs text-arena-navy-800/60">{refund.attempt_count} tentativas</div>}
-                  {refund.state === 'external_unknown' && <div className="mt-1 max-w-[240px] text-xs text-arena-navy-800/60">Resposta incerta do Asaas: confira o estorno no painel do Asaas.</div>}
+                  <span className={cn('inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold', STATE_TONE[row.state])}>{REFUND_STATE_LABEL[row.state]}</span>
+                  {row.attemptCount > 1 && <div className="mt-1 text-xs text-arena-navy-800/60">{row.attemptCount} tentativas</div>}
+                  {row.state === 'external_unknown' && <div className="mt-1 max-w-[240px] text-xs text-arena-navy-800/60">Resposta incerta do Asaas: confira o estorno no painel do Asaas.</div>}
                 </td>
-                <td className={arenaDataTable.td}>{formatChampionshipDateTime(refund.requested_at)}</td>
+                <td className={arenaDataTable.td}>{formatChampionshipDateTime(row.requestedAt)}</td>
               </tr>
             ))}
           </tbody>

@@ -306,3 +306,39 @@ test('last event day is the São Paulo date of the end, or of the start without 
   assert.equal(ticketingDraft.draftLastDay({ startsAt: '2026-12-10T09:00', endsAt: '' }), '2026-12-10')
   assert.equal(ticketingDraft.draftLastDay({ startsAt: '', endsAt: '' }), null)
 })
+
+test('pending refunds list registrations and ticket orders together, oldest request first', () => {
+  const payments = loadTypescriptModule('src/modules/championships/payments.ts')
+  const labels = loadTypescriptModule('src/modules/championships/labels.ts')
+  const registrationRefund = {
+    payment_id: 'p1',
+    registration_id: 'r1',
+    amount_cents: 6000,
+    reason: 'arena_cancelled_registration',
+    state: 'requested',
+    attempt_count: 1,
+    requested_at: '2027-01-04T12:00:00Z',
+    last_error_code: null,
+  }
+  const ticketRefund = {
+    payment_id: 'p2',
+    order_id: 'o1',
+    order_code: 'PED-ABC123',
+    amount_cents: 5500,
+    reason: 'late_payment_buyer_limit',
+    state: 'retryable',
+    attempt_count: 2,
+    requested_at: '2027-01-04T11:59:00Z',
+    last_error_code: 'timeout',
+  }
+  const rows = payments.pendingRefundRows([registrationRefund, { ...registrationRefund, payment_id: 'p3', registration_id: 'gone', requested_at: '2027-01-04T12:01:00Z' }], [ticketRefund], new Map([['r1', 'Ana / Bia']]))
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
+    { key: 'ticket:p2', subject: 'Pedido PED-ABC123', reason: 'Pago depois do prazo, limite por comprador atingido', amountCents: 5500, state: 'retryable', attemptCount: 2, requestedAt: '2027-01-04T11:59:00Z' },
+    { key: 'registration:p1', subject: 'Ana / Bia', reason: 'Inscrição cancelada pela arena', amountCents: 6000, state: 'requested', attemptCount: 1, requestedAt: '2027-01-04T12:00:00Z' },
+    { key: 'registration:p3', subject: '—', reason: 'Inscrição cancelada pela arena', amountCents: 6000, state: 'requested', attemptCount: 1, requestedAt: '2027-01-04T12:01:00Z' },
+  ])
+  assert.deepEqual(JSON.parse(JSON.stringify(payments.pendingRefundRows([], [], new Map()))), [])
+  for (const reason of ['arena_cancelled_order', 'championship_cancelled', 'order_cancelled', 'duplicate_paid_order', 'late_payment_closed', 'late_payment_capacity_conflict', 'late_payment_buyer_limit']) {
+    assert.ok(labels.TICKET_REFUND_REASON_LABEL[reason], reason)
+  }
+})
