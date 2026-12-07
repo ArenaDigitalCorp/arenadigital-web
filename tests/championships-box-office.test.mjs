@@ -74,13 +74,13 @@ function lookup(overrides = {}) {
   }
 }
 
-test('box office KPIs fall back to the current summary until the new database fields arrive', () => {
+test('box office KPIs count paid and live pending orders and fall back to the current summary until the new database fields arrive', () => {
   const types = [ticketType({ available: 5 }), ticketType({ id: 't2', active: false, available: 9 }), ticketType({ id: 't3', available: -1 })]
   assert.deepEqual(plain(view.ticketingKpis({ types, summary: summary() })), {
     sold: 7,
     available: 5,
-    orders: 4,
-    buyers: 4,
+    orders: 5,
+    buyers: 5,
     people: 9,
     cancelled: 0,
     arenaRevenueCents: 15000,
@@ -92,6 +92,7 @@ test('box office KPIs fall back to the current summary until the new database fi
     types,
     summary: summary({ buyers: 3, tickets_cancelled: 2, buyer_paid_total: '170.10', pending_arena_amount: '40.00' }),
   })
+  assert.equal(full.orders, 5)
   assert.equal(full.buyers, 3)
   assert.equal(full.cancelled, 2)
   assert.equal(full.buyerPaidCents, 17010)

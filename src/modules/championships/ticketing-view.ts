@@ -33,11 +33,12 @@ export function ticketingKpis(ticketing: Pick<ChampionshipTicketing, 'types' | '
   const summary = ticketing.summary
   const arenaRevenueCents = toCents(Number(summary.ticket_revenue) || 0)
   const platformFeeCents = toCents(Number(summary.platform_fee_retained) || 0)
+  const liveOrders = summary.orders_paid + summary.orders_pending
   return {
     sold: summary.tickets_sold,
     available: ticketing.types.filter(type => type.active).reduce((total, type) => total + Math.max(0, type.available), 0),
-    orders: summary.orders_paid,
-    buyers: summary.buyers ?? summary.orders_paid,
+    orders: liveOrders,
+    buyers: summary.buyers ?? liveOrders,
     people: summary.tickets_sold + summary.tickets_reserved,
     cancelled: summary.tickets_cancelled ?? 0,
     arenaRevenueCents,

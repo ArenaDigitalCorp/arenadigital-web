@@ -186,7 +186,9 @@ test('short list dates use São Paulo days and collapse single-day periods', () 
   assert.equal(list.formatListDay('invalid'), '—')
 })
 
-test('only paid championships show the registration charge', () => {
-  assert.deepEqual(plain(list.listCharges('free')), { registration: false })
-  assert.deepEqual(plain(list.listCharges('paid')), { registration: true })
+test('paid championships show the registration charge and ticketing adds the ticket charge', () => {
+  assert.deepEqual(plain(list.listCharges({ participation_mode: 'free' })), { registration: false, tickets: false })
+  assert.deepEqual(plain(list.listCharges({ participation_mode: 'paid' })), { registration: true, tickets: false })
+  assert.deepEqual(plain(list.listCharges({ participation_mode: 'paid', ticketing_enabled: false })), { registration: true, tickets: false })
+  assert.deepEqual(plain(list.listCharges({ participation_mode: 'paid', ticketing_enabled: true })), { registration: true, tickets: true })
 })
