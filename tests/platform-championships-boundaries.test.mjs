@@ -65,7 +65,14 @@ test('every exported platform action asserts super admin access first', () => {
   )
   assert.deepEqual(
     declarations.map(declaration => declaration.name?.getText()).sort(),
-    ['addChampionshipNote', 'getPlatformChampionship', 'listPlatformChampionships', 'setChampionshipBlock'],
+    [
+      'addChampionshipNote',
+      'getPlatformChampionship',
+      'getPlatformTicketFee',
+      'listPlatformChampionships',
+      'setChampionshipBlock',
+      'setPlatformTicketFee',
+    ],
   )
   for (const declaration of declarations) {
     const name = declaration.name?.getText()

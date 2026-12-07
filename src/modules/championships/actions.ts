@@ -25,6 +25,7 @@ import {
 } from './payload'
 import { ChampionshipPixError, invokeChampionshipPix } from './pix-edge'
 import { localInputToInstant } from './datetime'
+import { CHAMPIONSHIP_NOT_FOUND, ownedChampionship } from './ownership'
 import { championshipRpc } from './server'
 import type {
   ActionResult,
@@ -36,16 +37,11 @@ import type {
   CompetitionWriteResult,
   DeletedChampionship,
   PendingRefund,
+  PendingTicketRefund,
   ProcessRefundsResult,
 } from './types'
 
-const NOT_FOUND = 'Campeonato não encontrado.'
-
-async function ownedChampionship(arenaId: string, championshipId: string): Promise<Championship> {
-  const championship = await championshipRpc('get_arena_championship', { p_championship_id: championshipId })
-  if (championship.arena_id !== arenaId) throw new ChampionshipActionError(NOT_FOUND, 'P0002')
-  return championship
-}
+const NOT_FOUND = CHAMPIONSHIP_NOT_FOUND
 
 function sameArena(arenaId: string, championship: Championship): Championship {
   if (championship.arena_id !== arenaId) throw new ChampionshipActionError(NOT_FOUND, 'P0002')
@@ -401,6 +397,8 @@ export async function reopenResultAction(arenaId: string, input: unknown): Promi
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+type ProcessedRefunds = ProcessRefundsResult & { refunds: PendingRefund[]; ticketRefunds: PendingTicketRefund[] }
+
 const REFUND_EDGE_MESSAGE: Record<string, string> = {
   championship_forbidden: 'Seu perfil não tem acesso aos campeonatos desta arena.',
   championship_not_found: NOT_FOUND,
@@ -421,11 +419,11 @@ export async function listPendingRefundsAction(arenaId: string, championshipId: 
 export async function processChampionshipRefundsAction(
   arenaId: string,
   championshipId: string,
-): Promise<ActionResult<ProcessRefundsResult & { refunds: PendingRefund[] }>> {
+): Promise<ActionResult<ProcessedRefunds>> {
   try {
     await assertArenaResourceAccess(arenaId, 'championships')
     await ownedChampionship(arenaId, championshipId)
-    const result = await invokeChampionshipPix<ProcessRefundsResult & { refunds: PendingRefund[] }>({ action: 'process-refunds', championshipId })
+    const result = await invokeChampionshipPix<ProcessedRefunds>({ action: 'process-refunds', championshipId })
     return {
       success: true,
       data: {
@@ -435,6 +433,7 @@ export async function processChampionshipRefundsAction(
         manualReviewRequired: result.manualReviewRequired,
         failed: result.failed,
         refunds: result.refunds,
+        ticketRefunds: result.ticketRefunds ?? [],
       },
     }
   } catch (error) {

@@ -12,6 +12,7 @@ import type {
   RefundReason,
   RefundState,
   RegistrationStatus,
+  TicketRefundReason,
 } from './types'
 
 export const STATUS_LABEL: Record<ChampionshipStatus, string> = {
@@ -75,6 +76,17 @@ export const LOCATION_LABEL: Record<LocationKind, string> = {
 export const PARTICIPATION_LABEL: Record<ParticipationMode, string> = {
   free: 'Inscrição gratuita',
   paid: 'Inscrição paga',
+}
+
+export type ParticipationChoice = ParticipationMode | 'paid_and_tickets'
+
+export const PARTICIPATION_CHOICE_LABEL: Record<ParticipationChoice, string> = {
+  ...PARTICIPATION_LABEL,
+  paid_and_tickets: 'Inscrição e bilheteria',
+}
+
+export function participationChoiceOf(mode: ParticipationMode, ticketingEnabled: boolean): ParticipationChoice {
+  return ticketingEnabled ? 'paid_and_tickets' : mode
 }
 
 export const DIVISION_LABEL: Record<Division, string> = {
@@ -194,6 +206,16 @@ export const REFUND_REASON_LABEL: Record<RefundReason, string> = {
   late_payment_closed: 'Pago depois do fim das inscrições',
   late_payment_capacity_conflict: 'Pago depois do prazo, sem vaga',
   late_payment_member_conflict: 'Pago depois do prazo, atleta já inscrito em outra dupla',
+}
+
+export const TICKET_REFUND_REASON_LABEL: Record<TicketRefundReason, string> = {
+  arena_cancelled_order: 'Pedido cancelado pela arena',
+  championship_cancelled: 'Campeonato cancelado',
+  order_cancelled: 'Pago depois do cancelamento',
+  duplicate_paid_order: 'Pagamento em duplicidade',
+  late_payment_closed: 'Pago depois do fim das vendas',
+  late_payment_capacity_conflict: 'Pago depois do prazo, ingressos esgotados',
+  late_payment_buyer_limit: 'Pago depois do prazo, limite por comprador atingido',
 }
 
 export function occupancyLabel(occupied: number, capacity: number | null): string {

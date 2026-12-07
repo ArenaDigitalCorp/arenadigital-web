@@ -12,11 +12,17 @@ import {
   platformFiltersSchema,
   platformListSchema,
   platformNoteSchema,
+  platformTicketFeeSchema,
+  ticketFeeInputSchema,
   type PlatformActionResult,
   type PlatformChampionshipDetail,
   type PlatformChampionshipList,
   type PlatformFilters,
+  type PlatformTicketFee,
+  type PlatformTicketFeeResult,
 } from "./model"
+
+const ERROR_FEE_INPUT = "Informe uma taxa entre 0% e 100% ou um valor fixo de até R$ 1.000,00 por ingresso."
 
 function revalidateChampionship(championshipId: string, arenaId: string | null) {
   revalidatePath("/admin/campeonatos")
@@ -94,4 +100,29 @@ export async function addChampionshipNote(championshipId: string, body: string):
   if (error) return { ok: false, message: platformErrorMessage(error) }
   revalidatePath(`/admin/campeonatos/${parsed.data.championshipId}`)
   return { ok: true, message: "Ocorrência registrada." }
+}
+
+export async function getPlatformTicketFee(): Promise<PlatformTicketFee | null> {
+  await assertPlatformSuperAdminAccess()
+  const client = await createSupabaseServerClient()
+  const { data, error } = await client.rpc("platform_get_championship_ticket_fee")
+  if (error) throw new Error("Não foi possível carregar a taxa sobre ingressos.")
+  const fee = platformTicketFeeSchema.safeParse(data)
+  return fee.success ? fee.data : null
+}
+
+export async function setPlatformTicketFee(feeMode: string, feeValue: number): Promise<PlatformTicketFeeResult> {
+  await assertPlatformSuperAdminAccess()
+  const parsed = ticketFeeInputSchema.safeParse({ feeMode, feeValue })
+  if (!parsed.success) return { ok: false, message: ERROR_FEE_INPUT }
+  const client = await createSupabaseServerClient()
+  const { data, error } = await client.rpc("platform_set_championship_ticket_fee", {
+    p_fee_mode: parsed.data.feeMode,
+    p_fee_value: parsed.data.feeValue,
+  })
+  if (error) return { ok: false, message: platformErrorMessage(error) }
+  revalidatePath("/admin/campeonatos")
+  revalidatePath("/eventos", "layout")
+  const fee = platformTicketFeeSchema.safeParse(data)
+  return { ok: true, message: "Taxa sobre ingressos atualizada.", fee: fee.success ? fee.data : undefined }
 }

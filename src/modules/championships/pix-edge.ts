@@ -5,6 +5,8 @@ export type ChampionshipPixRequest =
   | { action: 'create'; registrationId: string; method?: 'card' }
   | { action: 'status'; registrationId: string }
   | { action: 'process-refunds'; championshipId: string }
+  | { action: 'create-order'; orderId: string; method: 'pix' | 'card' }
+  | { action: 'order-status'; orderId: string }
 
 type EdgeBody = Record<string, unknown> & { ok?: unknown; code?: unknown }
 

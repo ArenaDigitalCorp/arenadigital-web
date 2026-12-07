@@ -100,13 +100,15 @@ export function hasMatches(championship: Pick<Championship, 'categories'>): bool
   return liveCategories(championship).some(category => Number(category.matches_total) > 0)
 }
 
-export function nextSteps(championship: Pick<Championship, 'status'>): NextStep[] {
+export function nextSteps(championship: Pick<Championship, 'status'> & Partial<Pick<Championship, 'ticketing_enabled' | 'ticketing'>>): NextStep[] {
+  const sellsTickets = Boolean(championship.ticketing?.enabled ?? championship.ticketing_enabled)
   return [
     { text: 'Publicar a página pública', target: championship.status === 'draft' ? 'review' : 'configuracoes' },
     { text: 'Receber e aprovar inscrições', target: 'inscricoes' },
     { text: 'Montar as chaves e confrontos', target: 'chaves' },
     { text: 'Programar partidas por quadra e horário', target: 'programacao' },
     { text: 'Lançar resultados até a final', target: 'resultados' },
+    ...(sellsTickets ? [{ text: 'Acompanhar a venda de ingressos', target: 'bilheteria' as const }] : []),
     { text: 'Encerrar e publicar os resultados finais', target: 'configuracoes' },
   ]
 }

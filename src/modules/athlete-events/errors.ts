@@ -4,7 +4,7 @@ export interface AthleteRpcError {
   details?: string | null
 }
 
-export type AthleteOperation = 'read' | 'list' | 'profile' | 'partner' | 'register' | 'cancel' | 'payment' | 'pay' | 'notices'
+export type AthleteOperation = 'read' | 'list' | 'profile' | 'partner' | 'register' | 'cancel' | 'payment' | 'pay' | 'notices' | 'buy' | 'tickets' | 'order'
 
 export const BACKOFFICE_ACCOUNT_MESSAGE =
   'Este e-mail pertence a uma conta de gestão de arena. Entre pelo painel da arena ou cadastre outro e-mail como atleta.'
@@ -33,6 +33,20 @@ const DETAIL_MESSAGE: Record<string, string> = {
   sold_out: 'As vagas desta categoria se esgotaram.',
   stale_revision: 'A categoria mudou. Recarregue a página e tente novamente.',
 }
+
+const BUYER_DETAILS = new Set([
+  'buyer_limit',
+  'championship_not_published',
+  'holder_name_required',
+  'invalid_buyer',
+  'invalid_buyer_email',
+  'invalid_ticket_items',
+  'operation_conflict',
+  'platform_blocked',
+  'sold_out',
+  'ticket_not_on_sale',
+  'ticketing_closed',
+])
 
 const CODE_MESSAGE: Record<AthleteOperation, Partial<Record<string, string>>> = {
   read: { P0002: 'Campeonato não encontrado.' },
@@ -65,6 +79,16 @@ const CODE_MESSAGE: Record<AthleteOperation, Partial<Record<string, string>>> = 
     P0002: 'Inscrição não encontrada.',
   },
   notices: { '42501': ATHLETE_SESSION_REQUIRED_MESSAGE },
+  buy: {
+    '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
+    P0002: 'Ingresso não encontrado. Recarregue a página.',
+    '22023': 'Não foi possível validar a compra. Recarregue a página e tente novamente.',
+  },
+  tickets: { '42501': ATHLETE_SESSION_REQUIRED_MESSAGE },
+  order: {
+    '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
+    P0002: 'Pedido não encontrado.',
+  },
 }
 
 const FALLBACK_MESSAGE: Record<AthleteOperation, string> = {
@@ -77,6 +101,9 @@ const FALLBACK_MESSAGE: Record<AthleteOperation, string> = {
   payment: 'Não foi possível carregar o pagamento da inscrição. Tente novamente.',
   pay: 'Não foi possível gerar a cobrança agora. Tente novamente em instantes.',
   notices: 'Não foi possível carregar seus avisos. Tente novamente.',
+  buy: 'Não foi possível concluir a compra. Tente novamente.',
+  tickets: 'Não foi possível carregar seus ingressos. Tente novamente.',
+  order: 'Não foi possível carregar o pagamento do pedido. Tente novamente.',
 }
 
 const PAYMENT_CODE_MESSAGE: Record<string, string> = {
@@ -108,10 +135,31 @@ const PAYMENT_CODE_MESSAGE: Record<string, string> = {
   invalid_fixed_commission: 'Não foi possível gerar a cobrança desta inscrição. Pague na arena.',
 }
 
+const ORDER_PAYMENT_CODE_MESSAGE: Record<string, string> = {
+  order_not_found: 'Pedido não encontrado.',
+  already_paid: 'Este pedido já está pago.',
+  hold_expired: 'O prazo de pagamento deste pedido terminou e os ingressos foram liberados.',
+  order_not_payable: 'Este pedido não aguarda pagamento.',
+  ticketing_closed: 'A venda de ingressos deste campeonato está fechada.',
+  amount_changed: 'O valor do pedido mudou. Recarregue a página.',
+  pix_unavailable: 'O pagamento online não está disponível para este pedido.',
+  card_unavailable: 'O pagamento com cartão não está disponível para este pedido. Pague com Pix.',
+  arena_payment_account_not_ready: 'A arena ainda não está pronta para receber pagamentos online.',
+  invalid_payment_request: 'Não foi possível preparar o pagamento deste pedido. Recarregue a página.',
+  platform_wallet_missing: 'Pagamento online indisponível no momento. Tente mais tarde.',
+  commission_checkout_blocked: 'Não foi possível gerar a cobrança deste pedido.',
+  invalid_fixed_commission: 'Não foi possível gerar a cobrança deste pedido.',
+}
+
 const PAYMENT_RETRY_CODES = new Set(['billing_customer_pending', 'billing_customer_retryable', 'pix_reconciliation_pending', 'payment_method_switch_pending'])
 
 export function paymentErrorMessage(code: string | null | undefined): string {
   return (code && Object.hasOwn(PAYMENT_CODE_MESSAGE, code) ? PAYMENT_CODE_MESSAGE[code] : undefined) ?? FALLBACK_MESSAGE.pay
+}
+
+export function orderPaymentErrorMessage(code: string | null | undefined): string {
+  if (code && Object.hasOwn(ORDER_PAYMENT_CODE_MESSAGE, code)) return ORDER_PAYMENT_CODE_MESSAGE[code]
+  return paymentErrorMessage(code)
 }
 
 export function isPaymentRetryCode(code: string | null | undefined): boolean {
@@ -120,6 +168,8 @@ export function isPaymentRetryCode(code: string | null | undefined): boolean {
 
 export function athleteEventsErrorMessage(operation: AthleteOperation, error: AthleteRpcError | null | undefined): string {
   const detail = error?.details?.trim()
+  const message = error?.message?.trim()
+  if (operation === 'buy' && detail && message && BUYER_DETAILS.has(detail)) return message
   if (detail && Object.hasOwn(DETAIL_MESSAGE, detail)) return DETAIL_MESSAGE[detail]
   const code = error?.code?.trim()
   const messages = CODE_MESSAGE[operation]

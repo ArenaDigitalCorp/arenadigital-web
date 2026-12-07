@@ -11,6 +11,8 @@ export const CHAMPIONSHIP_TABS = [
   'programacao',
   'resultado-geral',
   'regulamento',
+  'bilheteria',
+  'entrada',
   'relatorios',
   'configuracoes',
 ] as const
@@ -26,18 +28,33 @@ export const CHAMPIONSHIP_TAB_LABEL: Record<ChampionshipTab, string> = {
   programacao: 'Programação',
   'resultado-geral': 'Resultado Geral',
   regulamento: 'Regulamento',
+  bilheteria: 'Bilheteria',
+  entrada: 'Entrada',
   relatorios: 'Relatórios',
   configuracoes: 'Configurações',
 }
 
-type TabSource = Pick<Championship, 'status' | 'categories' | 'registrations'>
+type TabSource = Pick<Championship, 'status' | 'categories' | 'registrations'> &
+  Partial<Pick<Championship, 'ticketing_enabled' | 'tickets_for_registrants' | 'ticketing'>>
 
 export function championshipTabFrom(value: unknown): ChampionshipTab {
   return typeof value === 'string' && (CHAMPIONSHIP_TABS as readonly string[]).includes(value) ? (value as ChampionshipTab) : 'visao-geral'
 }
 
+export function ticketingEnabled(championship: Partial<Pick<Championship, 'ticketing_enabled' | 'ticketing'>>): boolean {
+  return Boolean(championship.ticketing?.enabled ?? championship.ticketing_enabled)
+}
+
+export function entryTabVisible(championship: TabSource): boolean {
+  if (!ticketingEnabled(championship) || championship.status === 'draft') return false
+  const forRegistrants = championship.ticketing?.tickets_for_registrants ?? championship.tickets_for_registrants
+  return Boolean(forRegistrants) || (championship.ticketing?.types.length ?? 0) > 0
+}
+
 export function tabVisible(tab: ChampionshipTab, championship: TabSource): boolean {
   if (tab === 'chaves') return championship.status !== 'draft'
+  if (tab === 'bilheteria') return ticketingEnabled(championship)
+  if (tab === 'entrada') return entryTabVisible(championship)
   if (tab === 'resultados' || tab === 'resultado-geral') return hasMatches(championship)
   return true
 }

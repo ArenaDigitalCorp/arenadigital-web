@@ -26,6 +26,8 @@ import { PlatformBlockNotice } from './PlatformBlockNotice'
 import { RegistrationsPanel } from './RegistrationsPanel'
 import { ReportsPanel } from './ReportsPanel'
 import { SchedulePanel } from './SchedulePanel'
+import { EntryPanel } from './EntryPanel'
+import { TicketingPanel } from './TicketingPanel'
 import { Section } from './form'
 
 const primaryButton = 'h-10 bg-arena-button font-semibold text-white shadow-sm hover:bg-arena-button-hover'
@@ -151,8 +153,19 @@ export function ChampionshipDetail({
       {tab === 'participantes' && (
         <ParticipantsPanel arenaId={arenaId} championship={championship} onChange={setChampionship} onReload={() => void reload()} />
       )}
+      {tab === 'bilheteria' && (
+        <TicketingPanel
+          arenaId={arenaId}
+          championship={championship}
+          paymentMethods={catalog.paymentMethods}
+          wizardHref={wizardHref}
+          onChange={setChampionship}
+          onChanged={() => void reload()}
+        />
+      )}
+      {tab === 'entrada' && <EntryPanel arenaId={arenaId} championship={championship} />}
       {tab === 'relatorios' && <ReportsPanel championship={championship} />}
-      {!['visao-geral', 'inscricoes', 'participantes', 'relatorios'].includes(tab) && (
+      {!['visao-geral', 'inscricoes', 'participantes', 'bilheteria', 'entrada', 'relatorios'].includes(tab) && (
         <Card className="rounded-lg border border-slate-100 bg-white px-6 py-7 shadow-sm">
           {tab === 'categorias' && (
             <Section title="Categorias" description="Vagas ocupadas contam inscrições confirmadas e as que aguardam pagamento dentro do prazo.">

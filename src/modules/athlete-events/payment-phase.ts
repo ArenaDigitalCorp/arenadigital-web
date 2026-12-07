@@ -1,9 +1,23 @@
-import type { OnlineBillingType } from '@/modules/championships/types'
-import type { MyRegistration, RegistrationPaymentView, RegistrationPixCharge } from './types'
+import type { OnlineBillingType, TicketOrderStatus } from '@/modules/championships/types'
+import type { MyRegistration, RegistrationPaymentView, RegistrationPixCharge, TicketOrderPaymentView } from './types'
 
 export type PaymentMethod = 'pix' | 'card'
 
 export type PaymentPhase = 'confirmed' | 'cancelled' | 'expired' | 'unavailable' | 'qr' | 'invoice' | 'retry' | 'generating' | 'choose'
+
+export type PayableStatus = 'pending_payment' | 'confirmed' | 'cancelled' | 'expired'
+
+export interface PaymentSubject {
+  status: PayableStatus
+  pix_available: boolean
+  card_available?: boolean
+  hold_expires_at: string | null
+}
+
+export interface ChargeView {
+  subject: PaymentSubject
+  payment: RegistrationPixCharge | null
+}
 
 export const OPEN_CHARGE_PHASES: ReadonlySet<PaymentPhase> = new Set(['qr', 'invoice', 'generating'])
 
@@ -51,19 +65,44 @@ export function safeInvoiceUrl(value: string | null | undefined): string | null 
 
 export const LOCKED_METHOD_PHASES: ReadonlySet<PaymentPhase> = new Set(['retry', 'generating'])
 
-export function defaultPaymentMethod(view: RegistrationPaymentView, phase: PaymentPhase): PaymentMethod {
+const ORDER_PAYABLE_STATUS: Record<TicketOrderStatus, PayableStatus> = {
+  pending_payment: 'pending_payment',
+  paid: 'confirmed',
+  cancelled: 'cancelled',
+  expired: 'expired',
+}
+
+export function registrationChargeView(view: RegistrationPaymentView): ChargeView {
   const { registration, payment } = view
+  const status: PayableStatus =
+    registration.status === 'confirmed' || registration.status === 'cancelled' || registration.status === 'pending_payment' ? registration.status : 'expired'
+  return {
+    subject: { status, pix_available: registration.pix_available, card_available: registration.card_available, hold_expires_at: registration.hold_expires_at },
+    payment,
+  }
+}
+
+export function ticketOrderChargeView(view: TicketOrderPaymentView): ChargeView {
+  const { order, payment } = view
+  return {
+    subject: { status: ORDER_PAYABLE_STATUS[order.status] ?? 'expired', pix_available: order.pix_available, card_available: order.card_available, hold_expires_at: order.hold_expires_at },
+    payment,
+  }
+}
+
+export function defaultChargeMethod(view: ChargeView, phase: PaymentPhase): PaymentMethod {
+  const { subject, payment } = view
   if (payment && (OPEN_CHARGE_PHASES.has(phase) || LOCKED_METHOD_PHASES.has(phase))) return methodOfCharge(payment)
-  const available = availableMethods(registration)
+  const available = availableMethods(subject)
   if (payment && available.includes(methodOfCharge(payment))) return methodOfCharge(payment)
   return available[0] ?? 'pix'
 }
 
-export function paymentPhaseOf(view: RegistrationPaymentView, now: number): PaymentPhase {
-  const { registration, payment } = view
-  if (registration.status === 'confirmed') return 'confirmed'
-  if (registration.status === 'cancelled') return 'cancelled'
-  if (registration.status !== 'pending_payment') return 'expired'
+export function chargePhaseOf(view: ChargeView, now: number): PaymentPhase {
+  const { subject, payment } = view
+  if (subject.status === 'confirmed') return 'confirmed'
+  if (subject.status === 'cancelled') return 'cancelled'
+  if (subject.status !== 'pending_payment') return 'expired'
   const chargeOpen = payment !== null && timeMs(chargeExpiresAt(payment)) > now
   if (chargeOpen && payment.status === 'pending') {
     if (billingTypeOf(payment) === 'PIX' && payment.pix_payload) return 'qr'
@@ -71,7 +110,19 @@ export function paymentPhaseOf(view: RegistrationPaymentView, now: number): Paym
   }
   if (chargeOpen && payment.status === 'retryable') return 'retry'
   if (chargeOpen && (payment.status === 'creating' || payment.status === 'pending')) return 'generating'
-  return onlinePaymentAvailable(registration) ? 'choose' : 'unavailable'
+  return onlinePaymentAvailable(subject) ? 'choose' : 'unavailable'
+}
+
+export function defaultPaymentMethod(view: RegistrationPaymentView, phase: PaymentPhase): PaymentMethod {
+  return defaultChargeMethod(registrationChargeView(view), phase)
+}
+
+export function paymentPhaseOf(view: RegistrationPaymentView, now: number): PaymentPhase {
+  return chargePhaseOf(registrationChargeView(view), now)
+}
+
+export function ticketOrderPhaseOf(view: TicketOrderPaymentView, now: number): PaymentPhase {
+  return chargePhaseOf(ticketOrderChargeView(view), now)
 }
 
 export function paymentOptionsLabel(registration: Pick<MyRegistration, 'pix_available' | 'card_available'>): string {

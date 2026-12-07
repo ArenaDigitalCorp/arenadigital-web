@@ -21,6 +21,15 @@ export type RefundReason =
   | 'late_payment_capacity_conflict'
   | 'late_payment_member_conflict'
 
+export type TicketRefundReason =
+  | 'arena_cancelled_order'
+  | 'championship_cancelled'
+  | 'order_cancelled'
+  | 'duplicate_paid_order'
+  | 'late_payment_closed'
+  | 'late_payment_capacity_conflict'
+  | 'late_payment_buyer_limit'
+
 export interface RegistrationPixSummary {
   payment_id: string
   billing_type?: OnlineBillingType
@@ -57,6 +66,224 @@ export interface ProcessRefundsResult {
 
 export type RegistrationSource = 'app' | 'backoffice' | 'web'
 
+export type TicketFeeMode = 'percent' | 'fixed'
+export type TicketTypeState = 'inactive' | 'sold_out' | 'closed' | 'soon' | 'on_sale'
+export type TicketOrderStatus = 'pending_payment' | 'paid' | 'cancelled' | 'expired'
+export type TicketOrderSource = 'online' | 'counter'
+
+export interface TicketFee {
+  fee_mode: TicketFeeMode
+  fee_value: number
+}
+
+export interface PublicTicketType {
+  id: string
+  name: string
+  category_label: string | null
+  lot_label: string | null
+  description: string | null
+  usage_rules: string | null
+  price: number
+  fee: number
+  per_buyer_limit: number
+  sales_starts_on: string
+  sales_ends_on: string
+  requires_holder_name: boolean
+  active: boolean
+  position: number
+  available: number
+  state: TicketTypeState
+}
+
+export interface TicketType extends PublicTicketType {
+  quantity: number
+  paid: number
+  reserved: number
+  has_sales: boolean
+  checked_in: number
+  created_at: string
+  updated_at: string
+}
+
+export interface TicketKpis {
+  tickets_sold: number
+  tickets_reserved: number
+  orders_paid: number
+  orders_pending: number
+  ticket_revenue: number
+  platform_fee_retained: number
+  checked_in: number
+  buyers?: number
+  tickets_cancelled?: number
+  buyer_paid_total?: number
+  pending_arena_amount?: number
+  type_revenue?: Record<string, number>
+}
+
+export interface ChampionshipTicketing {
+  enabled: boolean
+  tickets_for_registrants: boolean
+  online_payment: boolean
+  fee: TicketFee
+  types: TicketType[]
+  summary: TicketKpis
+}
+
+export interface TicketOrderTicket {
+  id: string
+  code: string
+  qr: string
+  position: number
+  ticket_type_id: string
+  type_name: string
+  category_label: string | null
+  lot_label: string | null
+  holder_name: string | null
+  unit_price: number
+  unit_fee: number
+  checked_in_at: string | null
+}
+
+export interface TicketOrderPayment {
+  payment_id: string
+  billing_type?: OnlineBillingType
+  status: PixPaymentStatus
+  amount_cents: number
+  fee_cents?: number
+  pix_expires_at: string | null
+  paid_at: string | null
+  refund_state: RefundState | null
+  refund_reason: TicketRefundReason | null
+  refund_completed_at: string | null
+  reconciliation_required?: boolean
+  last_error_code?: string | null
+  attempts?: number
+}
+
+export interface TicketOrder {
+  id: string
+  code: string
+  source: TicketOrderSource
+  status: TicketOrderStatus
+  payment_status: PaymentStatus
+  buyer_name: string
+  buyer_email: string | null
+  subtotal: number
+  fee_total: number
+  total: number
+  hold_expires_at: string | null
+  paid_at: string | null
+  cancelled_at: string | null
+  cancel_reason: string | null
+  created_at: string
+  revision: number
+  tickets: TicketOrderTicket[]
+  payment: TicketOrderPayment | null
+}
+
+export interface ArenaTicketOrder extends TicketOrder {
+  buyer_athlete_id: string | null
+  fee_mode: TicketFeeMode | 'none'
+  fee_value: number
+  created_by_name: string | null
+  cancelled_by_name: string | null
+  has_cash_entry: boolean
+}
+
+export interface TicketOrdersPage {
+  items: ArenaTicketOrder[]
+  total: number
+  counts: Record<'all' | TicketOrderStatus, number>
+}
+
+export interface PendingTicketRefund {
+  payment_id: string
+  order_id: string
+  order_code: string
+  amount_cents: number
+  reason: TicketRefundReason
+  state: Exclude<RefundState, 'completed'>
+  attempt_count: number
+  requested_at: string
+  last_error_code: string | null
+}
+
+export type CredentialKind = 'ticket' | 'registrant'
+export type CredentialOutcome = 'released' | 'already_used' | 'payment_pending' | 'registration_pending' | 'cancelled' | 'other_event' | 'not_found'
+export type CredentialState = 'valid' | 'payment_pending' | 'registration_pending' | 'cancelled'
+
+export interface CredentialLookup {
+  outcome: CredentialOutcome
+  credential_code: string | null
+  kind: CredentialKind | null
+  ticket_id: string | null
+  registration_id: string | null
+  name: string | null
+  label: string | null
+  category_label: string | null
+  reference: string | null
+  buyer_name: string | null
+  checked_in_at: string | null
+  checked_in_by_name: string | null
+  checked_in: boolean
+}
+
+export interface CredentialListItem {
+  credential_code: string
+  qr: string
+  kind: CredentialKind
+  name: string
+  label: string
+  category_label: string | null
+  reference: string
+  buyer_name: string | null
+  state: CredentialState
+  checked_in_at: string | null
+  checked_in_by_name: string | null
+}
+
+export interface CredentialList {
+  entry_open: boolean
+  tickets_for_registrants: boolean
+  championship_code: string
+  summary: { valid: number; checked_in: number; payment_pending: number; tickets: number; registrants: number }
+  total: number
+  items: CredentialListItem[]
+}
+
+export interface PlatformTicketFee extends TicketFee {
+  updated_at: string | null
+  updated_by_name: string | null
+}
+
+export interface TicketTypePayload {
+  id: string | null
+  name: string
+  category_label: string | null
+  lot_label: string | null
+  description: string | null
+  usage_rules: string | null
+  price: number
+  quantity: number
+  per_buyer_limit: number
+  sales_starts_on: string
+  sales_ends_on: string
+  requires_holder_name: boolean
+  active: boolean
+}
+
+export interface TicketingPayload {
+  enabled: boolean
+  for_registrants: boolean
+  types: TicketTypePayload[]
+}
+
+export interface TicketSaleItem {
+  ticket_type_id: string
+  quantity: number
+  holder_names?: string[]
+}
+
 export interface ChampionshipListItem {
   id: string
   code: string
@@ -88,6 +315,8 @@ export interface ChampionshipListItem {
   registrations_total: number
   pending_matches: number
   collected_amount: number
+  ticketing_enabled?: boolean
+  tickets_sold?: number
 }
 
 export interface ChampionshipCategory {
@@ -191,6 +420,9 @@ export interface Championship {
   updated_at: string
   collected_amount: number
   pending_matches: number
+  ticketing_enabled?: boolean
+  tickets_for_registrants?: boolean
+  ticketing?: ChampionshipTicketing
   categories: ChampionshipCategory[]
   registrations: ChampionshipRegistration[]
 }
