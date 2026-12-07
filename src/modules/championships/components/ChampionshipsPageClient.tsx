@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Lock, Plus, Search, Trophy, Wallet } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Lock, Plus, Search, Ticket, Trophy, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -180,17 +180,27 @@ export function ChampionshipsPageClient({
     {
       id: 'cobranca',
       title: 'Valor arrecadado',
-      render: item =>
-        listCharges(item.participation_mode).registration ? (
+      render: item => {
+        const charges = listCharges(item)
+        if (!charges.registration && !charges.tickets) return <span className="text-xs text-arena-navy-800/40">Gratuito</span>
+        return (
           <div className="leading-tight">
-            <span title="Inscrição paga" className={cn(badgeClass, 'gap-1 bg-teal-50 text-teal-700')}>
-              <Wallet className="h-3 w-3" /> Inscrição
-            </span>
+            <div className="flex flex-col items-start gap-1">
+              {charges.registration && (
+                <span title="Inscrição paga" className={cn(badgeClass, 'gap-1 bg-teal-50 text-teal-700')}>
+                  <Wallet className="h-3 w-3" /> Inscrição
+                </span>
+              )}
+              {charges.tickets && (
+                <span title="Bilheteria" className={cn(badgeClass, 'gap-1 bg-orange-50 text-orange-700')}>
+                  <Ticket className="h-3 w-3" /> Ingressos
+                </span>
+              )}
+            </div>
             <p className="mt-1 whitespace-nowrap text-xs font-semibold text-arena-navy-800/60">{formatCurrency(item.collected_amount)}</p>
           </div>
-        ) : (
-          <span className="text-xs text-arena-navy-800/40">Gratuito</span>
-        ),
+        )
+      },
     },
   ]
 
