@@ -107,6 +107,27 @@ test('labels qualify the match with its category and phase', () => {
   assert.equal(schedule.sideLabel(match('m5'), 'b'), 'A definir')
 })
 
+test('second-chance matches show their bracket in the schedule', () => {
+  const all = [
+    match('m1', { round: 1, bracket: 'main' }),
+    match('m2', { round: 1, position: 2, bracket: 'main' }),
+    match('m3', { round: 2, bracket: 'main' }),
+    match('m4', { round: 2, bracket: 'lower' }),
+    match('m5', { round: 3, bracket: 'lower' }),
+    match('m6', { round: 4, bracket: 'final' }),
+    match('m9', { category_id: 'cat-b', category_name: 'Feminino', round: 1, bracket: 'main' }),
+  ]
+  assert.deepEqual(all.map(item => schedule.schedulePhaseLabel(item, all)), [
+    'Chave principal · Semifinal',
+    'Chave principal · Semifinal',
+    'Chave principal · Final',
+    'Repescagem · 1ª rodada',
+    'Repescagem · Final',
+    'Grande final',
+    'Final',
+  ])
+})
+
 test('knockout rounds come after the group rounds of the same category only', () => {
   const sequence = schedule.matchSequence([
     match('g1', { stage: 'group', round: 1 }),

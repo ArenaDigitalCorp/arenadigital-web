@@ -308,7 +308,7 @@ function RulesSummary({ competition }: { competition: CategoryCompetition }) {
           <dd className="mt-0.5 text-arena-navy-800">{describeScoring(rules)}</dd>
         </div>
       )}
-      {rules && competition.category.format !== 'single_elimination' && (
+      {rules && (competition.category.format === 'round_robin' || competition.category.format === 'groups_knockout') && (
         <div>
           <dt className="text-xs font-semibold uppercase tracking-wide text-arena-navy-800/50">Desempate</dt>
           <dd className="mt-0.5 text-arena-navy-800">{rules.tiebreakers.map(item => TIEBREAKER_LABEL[item]).join(', ')}</dd>

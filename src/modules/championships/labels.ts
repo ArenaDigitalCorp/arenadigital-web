@@ -105,6 +105,8 @@ export const FORMAT_LABEL: Record<ChampionshipFormat, string> = {
   groups_knockout: 'Fase de grupos + mata-mata',
   single_elimination: 'Mata-mata',
   round_robin: 'Pontos corridos',
+  repechage: 'Mata-mata com repescagem',
+  double_elimination: 'Dupla eliminação',
 }
 
 export const REGISTRATION_STATE_LABEL: Record<CategoryRegistrationState, string> = {

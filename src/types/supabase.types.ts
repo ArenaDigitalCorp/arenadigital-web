@@ -3068,6 +3068,7 @@ export type Database = {
       championship_matches: {
         Row: {
           arena_id: string
+          bracket: string | null
           category_id: string
           championship_id: string
           court_id: string | null
@@ -3100,6 +3101,7 @@ export type Database = {
         }
         Insert: {
           arena_id: string
+          bracket?: string | null
           category_id: string
           championship_id: string
           court_id?: string | null
@@ -3132,6 +3134,7 @@ export type Database = {
         }
         Update: {
           arena_id?: string
+          bracket?: string | null
           category_id?: string
           championship_id?: string
           court_id?: string | null
