@@ -10,14 +10,26 @@ import { Card } from '@/components/ui/card'
 import { publishChampionshipAction, saveChampionshipAction } from '../actions'
 import { uploadChampionshipBanner } from '../banner-upload'
 import type { ChampionshipCatalog } from '../catalog'
+import { participationChoiceOf, type ParticipationChoice } from '../labels'
 import {
   championshipDraftFrom,
   championshipPayload,
   emptyChampionshipDraft,
   validateChampionshipDraft,
   type ChampionshipDraft,
+  type ChampionshipPayload,
 } from '../payload'
 import { canPublish, publishChecklist } from '../readiness'
+import {
+  draftLastDay,
+  eventLastDay,
+  sameTicketing,
+  ticketingDraftFrom,
+  ticketingIssues,
+  ticketingPayloadFrom,
+  type TicketingDraft,
+} from '../ticketing-draft'
+import { saveChampionshipTicketingAction } from '../ticketing-actions'
 import type { Championship } from '../types'
 import { pendingSteps, stepIssues, stepStates, WIZARD_STEPS, type WizardStepId } from '../wizard-steps'
 import { CategoryManager } from './CategoryManager'
@@ -26,38 +38,55 @@ import { PlatformBlockNotice } from './PlatformBlockNotice'
 import { ChampionshipStepper } from './ChampionshipStepper'
 import { ChampionshipSummary, ReadinessList } from './ChampionshipSummary'
 import { Section } from './form'
+import { TicketingEditor } from './TicketingEditor'
 
 const CATEGORIES_STEP = 1
+const PARTICIPATION_STEP = 3
 const REVIEW_STEP = 5
 
 type Busy = 'save' | 'publish' | null
 
+type PersistOutcome = { ok: true; championship: Championship } | { ok: false; championship: Championship | null }
+
 function samePayload(draft: ChampionshipDraft, championship: Championship): boolean {
   return JSON.stringify(championshipPayload(draft)) === JSON.stringify(championshipPayload(championshipDraftFrom(championship)))
+}
+
+function ticketingEnabledOf(championship: Championship): boolean {
+  return Boolean(championship.ticketing_enabled ?? championship.ticketing?.enabled)
+}
+
+function ticketsFitEvent(tickets: TicketingDraft, lastDay: string | null): boolean {
+  return lastDay === null || tickets.types.every(type => type.salesEndsOn <= lastDay)
 }
 
 export function ChampionshipWizard({
   arenaId,
   catalog,
   initial,
-  startAtReview = false,
+  startStep = null,
 }: {
   arenaId: string
   catalog: ChampionshipCatalog
   initial: Championship | null
-  startAtReview?: boolean
+  startStep?: WizardStepId | null
 }) {
   const router = useRouter()
   const base = `/dashboard/campeonatos/${arenaId}`
   const [championship, setChampionship] = useState<Championship | null>(initial)
   const [draft, setDraft] = useState<ChampionshipDraft>(() => (initial ? championshipDraftFrom(initial) : emptyChampionshipDraft(catalog.arenaName)))
+  const [ticketDraft, setTicketDraft] = useState<TicketingDraft>(() => ticketingDraftFrom(initial))
   const [bannerFile, setBannerFile] = useState<File | null>(null)
-  const [step, setStep] = useState(initial && startAtReview ? REVIEW_STEP : 0)
+  const [step, setStep] = useState(() => {
+    const index = WIZARD_STEPS.findIndex(item => item.id === startStep)
+    return initial && index > 0 ? index : 0
+  })
   const [busy, setBusy] = useState<Busy>(null)
   const [attempted, setAttempted] = useState<Set<WizardStepId>>(() => new Set())
   const disabled = busy !== null
   const currentStep = WIZARD_STEPS[step]
-  const dirty = championship !== null && (bannerFile !== null || !samePayload(draft, championship))
+  const ticketsDirty = championship !== null && !sameTicketing(ticketDraft, ticketingDraftFrom(championship))
+  const dirty = championship !== null && (bannerFile !== null || !samePayload(draft, championship) || ticketsDirty)
 
   useEffect(() => {
     if (!dirty) return
@@ -71,33 +100,107 @@ export function ChampionshipWizard({
   function adopt(next: Championship) {
     setChampionship(next)
     setDraft(championshipDraftFrom(next))
+    setTicketDraft(ticketingDraftFrom(next))
   }
 
-  async function persist(source: ChampionshipDraft = draft): Promise<Championship | null> {
-    const validation = validateChampionshipDraft(source)
-    if (!validation.ok) {
-      toast.error(validation.error)
+  function adoptCategories(next: Championship) {
+    setChampionship(next)
+    setDraft(championshipDraftFrom(next))
+  }
+
+  function markAttempted(id: WizardStepId) {
+    setAttempted(current => new Set(current).add(id))
+  }
+
+  async function saveTicketing(target: Championship, tickets: TicketingDraft): Promise<Championship | null> {
+    const result = await saveChampionshipTicketingAction(arenaId, {
+      championshipId: target.id,
+      expectedRevision: target.revision,
+      enabled: tickets.enabled,
+      forRegistrants: tickets.forRegistrants,
+      types: ticketingPayloadFrom(tickets).types,
+    })
+    if (!result.success) {
+      toast.error(result.error)
       return null
     }
-    if (championship && !bannerFile && samePayload(source, championship)) return championship
-    let payload = validation.payload
+    return result.data
+  }
+
+  async function saveChampionship(target: Championship | null, payload: ChampionshipPayload): Promise<Championship | null> {
+    let body = payload
     if (bannerFile) {
       const uploaded = await uploadChampionshipBanner(arenaId, bannerFile)
       if (!uploaded.ok) {
         toast.error(uploaded.error)
         return null
       }
-      payload = { ...payload, banner_url: uploaded.url }
+      body = { ...body, banner_url: uploaded.url }
     }
-    const result = await saveChampionshipAction(arenaId, championship?.id ?? null, championship?.revision ?? null, payload)
+    const result = await saveChampionshipAction(arenaId, target?.id ?? null, target?.revision ?? null, body)
     if (!result.success) {
       toast.error(result.error)
       return null
     }
-    if (!championship) window.history.replaceState(null, '', `${base}/novo?campeonato=${result.data.id}`)
+    if (!target) window.history.replaceState(null, '', `${base}/novo?campeonato=${result.data.id}`)
     setBannerFile(null)
-    adopt(result.data)
     return result.data
+  }
+
+  async function persist(source: ChampionshipDraft = draft, tickets: TicketingDraft = ticketDraft): Promise<PersistOutcome> {
+    const validation = validateChampionshipDraft(source)
+    if (!validation.ok) {
+      toast.error(validation.error)
+      return { ok: false, championship: null }
+    }
+    const championshipChanged = !championship || bannerFile !== null || !samePayload(source, championship)
+    const ticketsChanged = championship !== null && !sameTicketing(tickets, ticketingDraftFrom(championship))
+    if (ticketsChanged && tickets.enabled) {
+      const issue = ticketingIssues(tickets, draftLastDay(source))[0]
+      if (issue) {
+        markAttempted('participation')
+        toast.error(issue.message)
+        return { ok: false, championship: null }
+      }
+    }
+    if (championship && !championshipChanged && !ticketsChanged) return { ok: true, championship }
+
+    const ticketsFirst =
+      ticketsChanged &&
+      championship !== null &&
+      (!tickets.enabled ||
+        (championship.participation_mode === 'paid' && ticketsFitEvent(tickets, eventLastDay(championship.starts_at, championship.ends_at))))
+
+    let current = championship
+    if (ticketsFirst && current) {
+      const saved = await saveTicketing(current, tickets)
+      if (!saved) return { ok: false, championship: null }
+      current = saved
+    }
+    if (championshipChanged) {
+      const saved = await saveChampionship(current, validation.payload)
+      if (!saved) {
+        if (current && current !== championship) {
+          setChampionship(current)
+          setTicketDraft(ticketingDraftFrom(current))
+          return { ok: false, championship: current }
+        }
+        return { ok: false, championship: null }
+      }
+      current = saved
+    }
+    if (ticketsChanged && !ticketsFirst && current) {
+      const saved = await saveTicketing(current, tickets)
+      if (!saved) {
+        setChampionship(current)
+        setDraft(championshipDraftFrom(current))
+        return { ok: false, championship: current }
+      }
+      current = saved
+    }
+    if (!current) return { ok: false, championship: null }
+    adopt(current)
+    return { ok: true, championship: current }
   }
 
   async function run<T>(kind: Busy, task: () => Promise<T>): Promise<T> {
@@ -112,15 +215,15 @@ export function ChampionshipWizard({
   async function goTo(target: number) {
     if (target === step) return
     const saved = await run('save', () => persist())
-    if (!saved) return
+    if (!saved.ok) return
     setStep(target)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   async function advance() {
-    const issues = stepIssues(currentStep.id, draft, championship)
+    const issues = stepIssues(currentStep.id, draft, championship, ticketDraft)
     if (issues.length > 0) {
-      setAttempted(current => new Set(current).add(currentStep.id))
+      markAttempted(currentStep.id)
       toast.error(issues[0])
       return
     }
@@ -129,20 +232,29 @@ export function ChampionshipWizard({
 
   async function saveDraft() {
     const saved = await run('save', () => persist())
-    if (saved) toast.success('Rascunho salvo.')
+    if (saved.ok) toast.success('Rascunho salvo.')
   }
 
-  async function changeParticipation(patch: Partial<ChampionshipDraft>) {
-    const next = { ...draft, ...patch }
-    setDraft(next)
+  async function changeParticipation(choice: ParticipationChoice) {
     if (!championship) return
-    const saved = await run('save', () => persist(next))
-    if (!saved) setDraft(current => ({ ...current, participationMode: championship.participation_mode }))
+    const previousDraft = draft
+    const previousTickets = ticketDraft
+    const nextDraft: ChampionshipDraft = { ...draft, participationMode: choice === 'free' ? 'free' : 'paid' }
+    const keepsEdits = ticketingIssues(ticketDraft, draftLastDay(draft)).length === 0
+    const baseTickets = keepsEdits ? ticketDraft : ticketingDraftFrom(championship)
+    const nextTickets: TicketingDraft = { ...baseTickets, enabled: choice === 'paid_and_tickets' }
+    setDraft(nextDraft)
+    setTicketDraft(nextTickets)
+    const outcome = await run('save', () => persist(nextDraft, nextTickets))
+    if (outcome.ok) return
+    const latest = outcome.championship
+    setDraft({ ...previousDraft, participationMode: latest ? latest.participation_mode : previousDraft.participationMode })
+    setTicketDraft(latest ? { ...previousTickets, enabled: ticketingEnabledOf(latest) } : previousTickets)
   }
 
   async function publish() {
     if (!championship) return
-    const pending = pendingSteps(draft, championship)
+    const pending = pendingSteps(draft, championship, ticketDraft)
     if (pending.length > 0) {
       setAttempted(new Set(pending))
       toast.error('Ainda há pendências.', {
@@ -152,8 +264,8 @@ export function ChampionshipWizard({
     }
     await run('publish', async () => {
       const saved = await persist()
-      if (!saved) return
-      const result = await publishChampionshipAction(arenaId, saved.id, saved.revision)
+      if (!saved.ok) return
+      const result = await publishChampionshipAction(arenaId, saved.championship.id, saved.championship.revision)
       if (!result.success) {
         toast.error(result.error)
         return
@@ -166,8 +278,9 @@ export function ChampionshipWizard({
 
   const checklist = championship ? publishChecklist(championship) : []
   const publishable = championship ? canPublish(championship) : false
-  const states = stepStates(step, attempted, draft, championship)
-  const currentIssues = attempted.has(currentStep.id) ? stepIssues(currentStep.id, draft, championship) : []
+  const states = stepStates(step, attempted, draft, championship, ticketDraft)
+  const currentIssues = attempted.has(currentStep.id) ? stepIssues(currentStep.id, draft, championship, ticketDraft) : []
+  const participationChoice = participationChoiceOf(draft.participationMode, ticketDraft.enabled)
 
   return (
     <div className="space-y-6">
@@ -209,7 +322,7 @@ export function ChampionshipWizard({
         {championship?.blocked_at && <PlatformBlockNotice blockedAt={championship.blocked_at} reason={championship.blocked_reason} />}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <ChampionshipStepper steps={WIZARD_STEPS} states={states} reachable={Boolean(championship) && !disabled} onSelect={index => void goTo(index)} />
 
         <div className="min-w-0 space-y-4">
@@ -233,20 +346,37 @@ export function ChampionshipWizard({
             {step === 0 && <BasicFields draft={draft} onChange={change} disabled={disabled} bannerFile={bannerFile} onBannerFile={setBannerFile} />}
             {step === CATEGORIES_STEP && championship && (
               <Section title="Categorias" description="Cada categoria define esporte, divisão, composição, vagas e formato de disputa.">
-                <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adopt} />
+                <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adoptCategories} />
               </Section>
             )}
             {step === 2 && <ScheduleFields draft={draft} onChange={change} disabled={disabled} />}
-            {step === 3 && championship && (
+            {step === PARTICIPATION_STEP && championship && (
               <div className="space-y-8">
-                <ParticipationFields draft={draft} onChange={patch => void changeParticipation(patch)} disabled={disabled} />
+                <ParticipationFields
+                  draft={draft}
+                  onChange={change}
+                  mode={participationChoice}
+                  onModeChange={choice => void changeParticipation(choice)}
+                  disabled={disabled}
+                />
                 {championship.participation_mode === 'paid' && (
                   <Section
                     title="Valor por categoria"
                     description="A inscrição feita pelo atleta fica pendente até o pagamento online, com Pix ou cartão, ou no caixa da arena."
                   >
-                    <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adopt} />
+                    <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adoptCategories} />
                   </Section>
+                )}
+                {ticketDraft.enabled && ticketingEnabledOf(championship) && (
+                  <TicketingEditor
+                    value={ticketDraft}
+                    onChange={setTicketDraft}
+                    fee={championship.ticketing?.fee ?? null}
+                    lastEventDay={draftLastDay(draft) ?? eventLastDay(championship.starts_at, championship.ends_at)}
+                    onlinePayment={Boolean(championship.ticketing?.online_payment)}
+                    showIssues={attempted.has('participation')}
+                    disabled={disabled}
+                  />
                 )}
               </div>
             )}
@@ -258,7 +388,7 @@ export function ChampionshipWizard({
                     <ChampionshipSummary championship={championship} />
                   </Section>
                   <Section title="Categorias">
-                    <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adopt} />
+                    <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adoptCategories} />
                   </Section>
                 </div>
                 <aside className="space-y-4 self-start rounded-lg border border-slate-200 bg-slate-50/60 p-5">

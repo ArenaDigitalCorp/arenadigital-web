@@ -6,7 +6,8 @@ import { ImageUpload } from '@/components/ui/image-upload'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { ChampionshipDraft } from '../payload'
-import type { LocationKind, ParticipationMode } from '../types'
+import { PARTICIPATION_CHOICE_LABEL, type ParticipationChoice } from '../labels'
+import type { LocationKind } from '../types'
 import { ChoiceCards, Field, Section, inputClass, textareaClass } from './form'
 
 export type DraftChange = (patch: Partial<ChampionshipDraft>) => void
@@ -207,13 +208,20 @@ export function ScheduleFields({ draft, onChange, disabled }: FieldsProps) {
   )
 }
 
-const PARTICIPATION_OPTIONS: { value: ParticipationMode | 'paid_and_tickets'; label: string; description: string; disabled?: boolean; badge?: string }[] = [
-  { value: 'free', label: 'Inscrição gratuita', description: 'Nenhuma categoria cobra valor.' },
-  { value: 'paid', label: 'Inscrição paga', description: 'Cada categoria tem seu valor, pago por Pix, cartão ou no caixa da arena.' },
-  { value: 'paid_and_tickets', label: 'Inscrição paga + bilheteria', description: 'Venda de ingressos para o público.', disabled: true, badge: 'Em breve' },
+const PARTICIPATION_OPTIONS: { value: ParticipationChoice; label: string; description: string }[] = [
+  { value: 'free', label: PARTICIPATION_CHOICE_LABEL.free, description: 'Nenhuma categoria cobra valor.' },
+  { value: 'paid', label: PARTICIPATION_CHOICE_LABEL.paid, description: 'Cada categoria tem seu valor, pago por Pix, cartão ou no caixa da arena.' },
+  { value: 'paid_and_tickets', label: PARTICIPATION_CHOICE_LABEL.paid_and_tickets, description: 'Inscrição para competir e ingresso para acessar o local.' },
 ]
 
-export function ParticipationFields({ draft, onChange, disabled, modeLocked }: FieldsProps & { modeLocked?: boolean }) {
+export function ParticipationFields({
+  draft,
+  onChange,
+  disabled,
+  modeLocked,
+  mode,
+  onModeChange,
+}: FieldsProps & { modeLocked?: boolean; mode?: ParticipationChoice; onModeChange?: (mode: ParticipationChoice) => void }) {
   return (
     <div className="space-y-8">
       <Section
@@ -222,11 +230,12 @@ export function ParticipationFields({ draft, onChange, disabled, modeLocked }: F
       >
         <ChoiceCards
           name="Formato de participação"
-          value={draft.participationMode}
+          value={mode ?? draft.participationMode}
           options={PARTICIPATION_OPTIONS}
           disabled={disabled || modeLocked}
           onChange={value => {
-            if (value === 'free' || value === 'paid') onChange({ participationMode: value })
+            if (onModeChange) onModeChange(value)
+            else if (value !== 'paid_and_tickets') onChange({ participationMode: value })
           }}
         />
       </Section>

@@ -13,11 +13,20 @@ import type {
   DeletedChampionship,
   MatchOutcome,
   MatchSlot,
+  ArenaTicketOrder,
+  CredentialList,
+  CredentialLookup,
   PendingRefund,
+  PendingTicketRefund,
   ScheduleItem,
+  TicketingPayload,
+  TicketOrdersPage,
+  TicketSaleItem,
 } from './types'
 
 type RegistrationResult = ChampionshipRegistration & { replayed?: boolean }
+type TicketOrderResult = ArenaTicketOrder & { replayed?: boolean }
+type CredentialArgs = { p_championship_id: string; p_code: string }
 export type MatchResultPayload = {
   outcome: MatchOutcome
   winner: MatchSlot | null
@@ -94,6 +103,32 @@ type RpcDefinitions = {
   ]
   release_championship_court_window: [{ p_window_id: string }, ChampionshipSchedule]
   schedule_championship_matches: [{ p_championship_id: string; p_items: ScheduleItem[] }, ChampionshipSchedule]
+  save_championship_ticketing: [
+    { p_championship_id: string; p_expected_revision: number; p_payload: TicketingPayload },
+    Championship,
+  ]
+  list_championship_ticket_orders: [
+    { p_championship_id: string; p_search: string | null; p_status: string | null; p_limit: number; p_offset: number },
+    TicketOrdersPage,
+  ]
+  sell_championship_tickets_at_counter: [
+    {
+      p_championship_id: string
+      p_items: TicketSaleItem[]
+      p_buyer_name: string
+      p_buyer_email: string | null
+      p_payment_method_id: string | null
+      p_operation_id: string
+    },
+    TicketOrderResult,
+  ]
+  confirm_championship_ticket_order_cash: [{ p_order_id: string; p_payment_method_id: string }, TicketOrderResult]
+  cancel_championship_ticket_order: [{ p_order_id: string; p_reason: string }, ArenaTicketOrder]
+  list_championship_ticket_order_pending_refunds: [{ p_championship_id: string }, PendingTicketRefund[]]
+  validate_championship_credential: [CredentialArgs, CredentialLookup]
+  check_in_championship_credential: [CredentialArgs, CredentialLookup]
+  undo_championship_check_in: [CredentialArgs, CredentialLookup]
+  list_championship_credentials: [{ p_championship_id: string; p_search: string | null }, CredentialList]
 }
 
 export type ChampionshipRpcName = keyof RpcDefinitions

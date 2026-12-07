@@ -7477,6 +7477,10 @@ export type Database = {
         Args: { p_championship_id: string }
         Returns: Json
       }
+      platform_get_championship_ticket_fee: {
+        Args: never
+        Returns: Json
+      }
       platform_list_championships: {
         Args: {
           p_arena_id?: string
@@ -7490,6 +7494,10 @@ export type Database = {
       }
       platform_set_championship_block: {
         Args: { p_action: string; p_championship_id: string; p_reason?: string }
+        Returns: Json
+      }
+      platform_set_championship_ticket_fee: {
+        Args: { p_fee_mode: string; p_fee_value: number }
         Returns: Json
       }
       release_championship_court_window: {

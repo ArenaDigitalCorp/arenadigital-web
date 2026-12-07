@@ -58,3 +58,23 @@ export function formatChampionshipPeriod(start: string | null | undefined, end: 
   if (!start) return `Até ${to}`
   return `${from} a ${to}`
 }
+
+export function instantToLocalDate(value: string | null | undefined): string {
+  return instantToLocalInput(value).slice(0, 10)
+}
+
+export function todayInSaoPaulo(now: Date = new Date()): string {
+  return instantToLocalDate(now.toISOString())
+}
+
+export function shiftLocalDate(value: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return value
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days))
+  return date.toISOString().slice(0, 10)
+}
+
+export function formatLocalDate(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '')
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '—'
+}

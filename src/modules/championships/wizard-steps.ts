@@ -1,4 +1,5 @@
 import type { ChampionshipDraft } from './payload'
+import { draftLastDay, publishTicketingIssues, type TicketingDraft } from './ticketing-draft'
 import type { Championship } from './types'
 
 export const WIZARD_STEPS = [
@@ -26,7 +27,14 @@ function chargesSomeCategory(championship: Championship | null): boolean {
   return Boolean(championship?.categories.some(category => !category.archived_at && Number(category.fee) > 0))
 }
 
-export function stepIssues(id: WizardStepId, draft: ChampionshipDraft, championship: Championship | null): string[] {
+export const CANCELLATION_POLICY_REQUIRED = 'Informe a política de cancelamento. Ela é obrigatória para inscrição paga e bilheteria.'
+
+export function stepIssues(
+  id: WizardStepId,
+  draft: ChampionshipDraft,
+  championship: Championship | null,
+  ticketing: TicketingDraft | null = null,
+): string[] {
   const issues: string[] = []
   if (id === 'basic') {
     if (draft.name.trim().length < 3) issues.push('Informe um nome com pelo menos 3 caracteres.')
@@ -41,14 +49,24 @@ export function stepIssues(id: WizardStepId, draft: ChampionshipDraft, champions
     if (draft.startsAt && draft.endsAt && draft.endsAt < draft.startsAt) issues.push('A data de término deve ser posterior ao início.')
     if (draft.locationKind === 'other' && !draft.locationDetails.trim()) issues.push('Informe o endereço do local.')
   }
-  if (id === 'participation' && draft.participationMode === 'paid' && !chargesSomeCategory(championship)) {
-    issues.push('Defina o valor de inscrição em ao menos uma categoria.')
+  if (id === 'participation') {
+    if (draft.participationMode === 'paid' && !chargesSomeCategory(championship)) {
+      issues.push('Defina o valor de inscrição em ao menos uma categoria.')
+    }
+    if (ticketing) issues.push(...publishTicketingIssues(ticketing, draftLastDay(draft)).map(issue => issue.message))
+  }
+  if (id === 'regulation' && (draft.participationMode === 'paid' || ticketing?.enabled) && !draft.cancellationPolicy.trim()) {
+    issues.push(CANCELLATION_POLICY_REQUIRED)
   }
   return issues
 }
 
-export function pendingSteps(draft: ChampionshipDraft, championship: Championship | null): WizardStepId[] {
-  return WIZARD_STEPS.filter(step => stepIssues(step.id, draft, championship).length > 0).map(step => step.id)
+export function pendingSteps(
+  draft: ChampionshipDraft,
+  championship: Championship | null,
+  ticketing: TicketingDraft | null = null,
+): WizardStepId[] {
+  return WIZARD_STEPS.filter(step => stepIssues(step.id, draft, championship, ticketing).length > 0).map(step => step.id)
 }
 
 export function stepStates(
@@ -56,9 +74,10 @@ export function stepStates(
   attempted: ReadonlySet<WizardStepId>,
   draft: ChampionshipDraft,
   championship: Championship | null,
+  ticketing: TicketingDraft | null = null,
 ): WizardStepState[] {
   return WIZARD_STEPS.map((step, index) => {
-    const valid = stepIssues(step.id, draft, championship).length === 0
+    const valid = stepIssues(step.id, draft, championship, ticketing).length === 0
     return {
       current: index === current,
       done: index < current && valid,

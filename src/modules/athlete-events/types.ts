@@ -11,9 +11,11 @@ import type {
   ParticipationMode,
   PaymentStatus,
   PixPaymentStatus,
+  PublicTicketType,
   RegistrationPixSummary,
   RegistrationSource,
   RegistrationStatus,
+  TicketOrder,
 } from '@/modules/championships/types'
 
 export type AthleteActionResult<T> = { success: true; data: T } | { success: false; error: string; code?: string }
@@ -91,6 +93,21 @@ export interface PublicChampionshipDetail {
     uf: string | null
   }
   categories: PublicCategory[]
+  ticketing?: PublicTicketing
+}
+
+export interface PublicTicketing {
+  enabled: boolean
+  tickets_for_registrants: boolean
+  sales_open: boolean
+  online_payment: boolean
+  types: PublicTicketType[]
+}
+
+export interface RegistrantCredential {
+  code: string
+  qr: string
+  checked_in_at: string | null
 }
 
 export interface MyRegistrationMember {
@@ -116,6 +133,7 @@ export interface MyRegistration {
   pix_available: boolean
   card_available?: boolean
   pix: RegistrationPixSummary | null
+  credential?: RegistrantCredential | null
   category: {
     id: string
     name: string
@@ -157,6 +175,31 @@ export interface RegistrationPaymentView {
   payment: RegistrationPixCharge | null
 }
 
+export interface BuyerTicketOrder extends TicketOrder {
+  championship: {
+    id: string
+    code: string
+    name: string
+    status: ChampionshipStatus
+    starts_at: string | null
+    ends_at: string | null
+    banner_url: string | null
+    location_kind: LocationKind
+    location_details: string | null
+    arena_id: string
+    arena_name: string | null
+  }
+  pix_available: boolean
+  card_available: boolean
+}
+
+export type TicketPurchaseResult = BuyerTicketOrder & { replayed?: boolean }
+
+export interface TicketOrderPaymentView {
+  order: BuyerTicketOrder
+  payment: RegistrationPixCharge | null
+}
+
 export interface ChampionshipPartner {
   athlete_id: string
   name: string
@@ -181,6 +224,9 @@ export type ChampionshipNotificationType =
   | 'championship_draw_published'
   | 'championship_cancelled'
   | 'championship_registration_cancelled'
+  | 'championship_ticket_order_paid'
+  | 'championship_ticket_order_refunded'
+  | 'championship_ticket_order_cancelled'
 
 export interface ChampionshipNotification {
   id: string
@@ -190,6 +236,7 @@ export interface ChampionshipNotification {
   championship_id: string | null
   registration_id: string | null
   category_id: string | null
+  order_id?: string | null
   read_at: string | null
   created_at: string
 }
@@ -201,4 +248,6 @@ export interface ChampionshipNotificationList {
 
 export interface CurrentAthlete {
   athleteId: string
+  name: string
+  email: string
 }

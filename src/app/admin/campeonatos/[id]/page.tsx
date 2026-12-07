@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowLeft, Ban, ExternalLink, Layers, Trophy, Users, Wallet } from "lucide-react"
+import { ArrowLeft, Ban, ExternalLink, Layers, Ticket, Trophy, Users, Wallet } from "lucide-react"
 import { DashboardPage, DashboardPageHeader } from "@/components/dashboard/DashboardPageShell"
 import { Button } from "@/components/ui/button"
 import { EmptyState, MetricCard, Panel } from "@/modules/super-admin/components/admin-ui"
@@ -24,6 +24,22 @@ import { cn } from "@/lib/utils"
 function label(map: Record<string, string>, value: string | null) {
   if (!value) return "—"
   return map[value] ?? value
+}
+
+function plural(count: number, singular: string, pluralForm: string) {
+  return `${count} ${count === 1 ? singular : pluralForm}`
+}
+
+function ticketsDetail(kpis: { tickets_available?: number | null; buyers?: number; orders_paid: number; checked_in: number }) {
+  const parts = [
+    kpis.tickets_available !== undefined && kpis.tickets_available !== null
+      ? plural(kpis.tickets_available, "disponível", "disponíveis")
+      : null,
+    kpis.buyers !== undefined
+      ? plural(kpis.buyers, "comprador", "compradores")
+      : plural(kpis.orders_paid, "pedido pago", "pedidos pagos"),
+  ].filter(Boolean)
+  return `${parts.join(" · ")} · ${plural(kpis.checked_in, "entrada", "entradas")}`
 }
 
 function BackLink() {
@@ -115,16 +131,24 @@ export default async function PlatformChampionshipPage({ params }: { params: Pro
           icon={Users}
           tone="navy"
         />
-        <MetricCard
-          label="Categorias"
-          value={String(categories.length)}
-          detail={`${openCategories} com inscrições abertas`}
-          icon={Layers}
-        />
+        {kpis.ticketing_enabled ? (
+          <MetricCard label="Ingressos" value={String(kpis.tickets_sold)} detail={ticketsDetail(kpis)} icon={Ticket} />
+        ) : (
+          <MetricCard
+            label="Categorias"
+            value={String(categories.length)}
+            detail={`${openCategories} com inscrições abertas`}
+            icon={Layers}
+          />
+        )}
         <MetricCard
           label="Valor arrecadado"
           value={formatCurrency(kpis.collected_amount)}
-          detail="Caixa, Pix e cartão pagos, menos estornos"
+          detail={
+            kpis.ticketing_enabled
+              ? `Inscrições e ingressos, menos estornos · Taxa Arena Digital: ${formatCurrency(kpis.platform_fee_retained)}`
+              : "Caixa, Pix e cartão pagos, menos estornos"
+          }
           icon={Wallet}
           tone="orange"
         />

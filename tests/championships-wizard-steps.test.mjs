@@ -89,5 +89,53 @@ test('pending steps list every invalid step for the publish gate', () => {
     'basic',
     'schedule',
     'participation',
+    'regulation',
   ])
+})
+
+test('ticketing adds its own issues to participation and requires a cancellation policy', () => {
+  const ticket = (overrides = {}) => ({
+    key: 'k1',
+    id: null,
+    name: 'Arquibancada',
+    categoryLabel: 'Inteira',
+    lotLabel: '1º lote',
+    description: '',
+    usageRules: '',
+    price: '25,00',
+    quantity: '100',
+    perBuyerLimit: '4',
+    salesStartsOn: '2027-01-01',
+    salesEndsOn: '2027-01-11',
+    requiresHolderName: false,
+    active: true,
+    sold: 0,
+    hasSales: false,
+    ...overrides,
+  })
+  const ticketing = (types, enabled = true) => ({ enabled, forRegistrants: false, types })
+  const policy = 'Reembolso integral até 7 dias antes.'
+
+  assert.deepEqual(plain(steps.stepIssues('participation', draft(), championship(), ticketing([], false))), [])
+  assert.deepEqual(plain(steps.stepIssues('participation', draft(), championship(), ticketing([]))), ['Cadastre ao menos um ingresso ativo.'])
+  assert.deepEqual(plain(steps.stepIssues('participation', draft(), championship(), ticketing([ticket()]))), [])
+  assert.deepEqual(plain(steps.stepIssues('participation', draft(), championship(), ticketing([ticket({ salesEndsOn: '2027-01-12' })]))), [
+    'Arquibancada: as vendas precisam terminar até o último dia do evento.',
+  ])
+  assert.deepEqual(plain(steps.stepIssues('participation', draft({ endsAt: '' }), championship(), ticketing([ticket({ salesEndsOn: '2027-01-11' })]))), [
+    'Arquibancada: as vendas precisam terminar até o último dia do evento.',
+  ])
+  assert.deepEqual(plain(steps.stepIssues('participation', draft(), championship(), ticketing([ticket({ price: '' })]))), ['Arquibancada: Valor inválido.'])
+  assert.deepEqual(plain(steps.stepIssues('participation', draft(), championship(), ticketing([ticket({ name: ' ', quantity: '0' })]))), [
+    'Ingresso 1: Dê um nome ao ingresso.',
+  ])
+  assert.deepEqual(plain(steps.stepIssues('participation', draft(), championship(), ticketing([ticket({ quantity: '5', sold: 8 })]))), [
+    'Arquibancada: a quantidade não pode ser menor que os 8 já vendidos ou reservados.',
+  ])
+
+  assert.deepEqual(plain(steps.stepIssues('regulation', draft(), championship())), [])
+  assert.deepEqual(plain(steps.stepIssues('regulation', draft(), championship(), ticketing([ticket()]))), [steps.CANCELLATION_POLICY_REQUIRED])
+  assert.deepEqual(plain(steps.stepIssues('regulation', draft({ participationMode: 'paid' }), championship())), [steps.CANCELLATION_POLICY_REQUIRED])
+  assert.deepEqual(plain(steps.stepIssues('regulation', draft({ participationMode: 'paid', cancellationPolicy: policy }), championship())), [])
+  assert.deepEqual(plain(steps.pendingSteps(draft(), championship(), ticketing([])).slice()), ['participation', 'regulation'])
 })
