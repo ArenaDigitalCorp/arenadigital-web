@@ -285,6 +285,8 @@ test('detail tabs fall back to the overview', () => {
     'programacao',
     'resultado-geral',
     'regulamento',
+    'bilheteria',
+    'entrada',
     'relatorios',
     'configuracoes',
   ])

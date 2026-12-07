@@ -38,11 +38,21 @@ export function processRefundsSummary(result: ProcessRefundsResult): string {
   return `${parts.join(' · ')}.`
 }
 
-export function PendingRefundsPanel({ arenaId, championship, onChanged }: { arenaId: string; championship: Championship; onChanged: () => void }) {
+export function PendingRefundsPanel({
+  arenaId,
+  championship,
+  onChanged,
+  refreshKey = 0,
+}: {
+  arenaId: string
+  championship: Championship
+  onChanged: () => void
+  refreshKey?: number
+}) {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [processing, setProcessing] = useState(false)
   const requestRef = useRef(0)
-  const loadKey = `${championship.id}:${championship.revision}:${championship.registrations.length}:${championship.registrations.map(item => item.payment_status).join(',')}`
+  const loadKey = `${championship.id}:${championship.revision}:${refreshKey}:${championship.registrations.length}:${championship.registrations.map(item => item.payment_status).join(',')}`
   const labels = useMemo(() => new Map(championship.registrations.map(item => [item.id, item.label])), [championship.registrations])
 
   useEffect(() => {

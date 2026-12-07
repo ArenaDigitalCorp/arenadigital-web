@@ -96,7 +96,7 @@ function unavailableLabel(type: PublicTicketType) {
   return 'Indisponível'
 }
 
-function StepProgress({ current, total }: { current: number; total: number }) {
+export function StepProgress({ current, total }: { current: number; total: number }) {
   const steps: number[] = []
   for (let index = 0; index < total; index += 1) steps.push(index)
   return (
@@ -108,7 +108,7 @@ function StepProgress({ current, total }: { current: number; total: number }) {
   )
 }
 
-function Field({ label, htmlFor, required, error, children }: { label: string; htmlFor: string; required?: boolean; error?: string; children: ReactNode }) {
+export function PurchaseField({ label, htmlFor, required, error, children }: { label: string; htmlFor: string; required?: boolean; error?: string; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1.5">
       <label htmlFor={htmlFor} className={labelClass}>
@@ -382,7 +382,7 @@ export function TicketPurchaseProvider({ championshipId, types, isAthlete, held,
 
             {step === 'details' && (
               <div className="space-y-4">
-                <Field label="Nome do comprador" htmlFor={`${fieldId}-name`} required error={issues.name}>
+                <PurchaseField label="Nome do comprador" htmlFor={`${fieldId}-name`} required error={issues.name}>
                   <Input
                     id={`${fieldId}-name`}
                     autoComplete="name"
@@ -391,8 +391,8 @@ export function TicketPurchaseProvider({ championshipId, types, isAthlete, held,
                     onChange={event => changeBuyer('name', event.target.value)}
                     className={cn(FIELD_INPUT, issues.name && 'border-red-300')}
                   />
-                </Field>
-                <Field label="E-mail" htmlFor={`${fieldId}-email`} required error={issues.email}>
+                </PurchaseField>
+                <PurchaseField label="E-mail" htmlFor={`${fieldId}-email`} required error={issues.email}>
                   <Input
                     id={`${fieldId}-email`}
                     type="email"
@@ -402,7 +402,7 @@ export function TicketPurchaseProvider({ championshipId, types, isAthlete, held,
                     onChange={event => changeBuyer('email', event.target.value)}
                     className={cn(FIELD_INPUT, issues.email && 'border-red-300')}
                   />
-                </Field>
+                </PurchaseField>
                 {nominalLines.map(({ type, line }) => (
                   <fieldset key={type.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
                     <legend className="px-1 text-xs font-bold uppercase tracking-wider text-[#007793]">Portadores — {type.name}</legend>
