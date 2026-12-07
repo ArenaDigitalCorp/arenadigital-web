@@ -248,4 +248,6 @@ export interface ChampionshipNotificationList {
 
 export interface CurrentAthlete {
   athleteId: string
+  name: string
+  email: string
 }

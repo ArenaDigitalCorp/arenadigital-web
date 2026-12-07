@@ -599,15 +599,21 @@ test('online payment goes through the Edge function with the athlete session and
   assert.match(edge, /createSupabaseServerClient\(\)/)
   assert.match(edge, /functions\.invoke<unknown>\('championship-pix-payment'/)
   assert.doesNotMatch(edge, /getSupabaseAdmin|SERVICE_ROLE/)
-  const screen = read('src/modules/athlete-events/components/RegistrationPayment.tsx')
+  const screen = read('src/modules/athlete-events/components/ChargeCheckout.tsx')
+  const registrationScreen = read('src/modules/athlete-events/components/RegistrationPayment.tsx')
+  assert.match(registrationScreen, /<ChargeCheckout[\s\S]*?toCharge=\{registrationChargeView\}[\s\S]*?actions=\{REGISTRATION_ACTIONS\}/)
+  assert.doesNotMatch(registrationScreen, /useEffect|useState/)
+  const ticketScreen = read('src/modules/athlete-events/components/TicketOrderPayment.tsx')
+  assert.match(ticketScreen, /<ChargeCheckout[\s\S]*?toCharge=\{ticketOrderChargeView\}[\s\S]*?actions=\{TICKET_ORDER_ACTIONS\}/)
   assert.doesNotMatch(screen, /payment\.status === 'failed'/)
   assert.doesNotMatch(read('src/modules/athlete-events/payment-phase.ts'), /payment\.status === 'failed'/)
   assert.match(screen, /src=\{`data:image\/png;base64,/)
   assert.match(screen, /<a href=\{invoiceUrl\} target="_blank" rel="noopener noreferrer"/)
   assert.match(screen, /const invoiceUrl = !switching && phase === 'invoice' \? safeInvoiceUrl\(payment\?\.invoice_url\) : null/)
   assert.doesNotMatch(screen, /window\.open/)
+  assert.match(screen, /const shownPhase = chargePhaseOf\(toCharge\(shownView\), Date\.now\(\)\)/)
   assert.match(screen, /if \(OPEN_CHARGE_PHASES\.has\(shownPhase\) && shownView\.payment && methodOfCharge\(shownView\.payment\) === method\) \{\s*setChosen\(null\)\s*return\s*\}\s*setFailure\(\{ phase: shownPhase,/)
-  assert.match(screen, /const selected = methodLocked && chargeMethod \? chargeMethod : \(chosen \?\? defaultPaymentMethod\(view, phase\)\)/)
+  assert.match(screen, /const selected = methodLocked && chargeMethod \? chargeMethod : \(chosen \?\? defaultChargeMethod\(charge, phase\)\)/)
   assert.match(screen, /const error = failure\?\.phase === phase \? failure\.message : null/)
   assert.match(screen, /const polling = POLLING_PHASES\.has\(phase\)/)
   assert.match(screen, /document\.addEventListener\('visibilitychange', reloadWhenVisible\)/)
@@ -621,12 +627,18 @@ test('online payment goes through the Edge function with the athlete session and
 test('a notification links only to targets the database still resolves', () => {
   const championship = '11111111-1111-4111-8111-111111111111'
   const category = '22222222-2222-4222-8222-222222222222'
-  const notice = (type, championship_id, category_id) => ({ type, championship_id, category_id })
+  const order = '33333333-3333-4333-8333-333333333333'
+  const notice = (type, championship_id, category_id, order_id = null) => ({ type, championship_id, category_id, order_id })
   assert.equal(paths.notificationPath(notice('championship_draw_published', championship, category)), paths.bracketPath(championship, category))
   assert.equal(paths.notificationPath(notice('championship_draw_published', championship, null)), paths.championshipPath(championship))
   assert.equal(paths.notificationPath(notice('championship_registration_confirmed', championship, category)), paths.championshipPath(championship))
   assert.equal(paths.notificationPath(notice('championship_cancelled', null, null)), null)
   assert.equal(paths.notificationPath(notice('championship_draw_published', null, category)), null)
+  for (const type of ['championship_ticket_order_paid', 'championship_ticket_order_refunded', 'championship_ticket_order_cancelled']) {
+    assert.equal(paths.notificationPath(notice(type, championship, null, order)), `/eventos/minhas-inscricoes#pedido-${order}`)
+    assert.equal(paths.notificationPath(notice(type, championship, null, null)), paths.championshipPath(championship))
+  }
+  assert.equal(paths.notificationPath(notice('championship_registration_confirmed', championship, category, order)), paths.championshipPath(championship))
 })
 
 test('registration and payment chips follow the prototype wording and every status has a tone', () => {
@@ -644,9 +656,12 @@ test('registration and payment chips follow the prototype wording and every stat
   )
 })
 
-test('my registrations page loads notices beside registrations and keeps working when notices fail', () => {
+test('my area loads registrations, ticket orders and notices side by side and keeps working when one of them fails', () => {
   const page = read('src/app/eventos/minhas-inscricoes/page.tsx')
-  assert.match(page, /Promise\.all\(\[\s*loadOrError<MyRegistration\[\]>\(listMyRegistrations, \[\]\),\s*loadOrError<ChampionshipNotificationList \| null>\(\(\) => listMyNotifications\(NOTIFICATIONS_SHOWN\), null\),/)
+  assert.match(page, /Promise\.all\(\[\s*loadOrError<MyRegistration\[\]>\(listMyRegistrations, \[\]\),\s*loadOrError<BuyerTicketOrder\[\]>\(listMyTicketOrders, \[\]\),\s*loadOrError<ChampionshipNotificationList \| null>\(\(\) => listMyNotifications\(NOTIFICATIONS_SHOWN\), null\),/)
+  assert.match(page, /const listError = registrations\.error \?\? orders\.error/)
+  assert.match(page, /\(!listError \|\| registrations\.data\.length \+ orders\.data\.length > 0\) && <MyRegistrationsList registrations=\{registrations\.data\} orders=\{orders\.data\} now=\{now\} \/>/)
+  assert.match(page, />Minhas inscrições e ingressos<\/h1>/)
   assert.match(page, /if \(!athlete\) redirect\(signInPath\(EVENTS_MY_REGISTRATIONS\)\)/)
   const panel = read('src/modules/athlete-events/components/NotificationsPanel.tsx')
   assert.match(panel, /markNotificationsReadAction\(null\)/)

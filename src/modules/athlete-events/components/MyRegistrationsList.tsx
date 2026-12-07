@@ -17,13 +17,26 @@ import {
   REGISTRATION_STATUS_TONE,
   onlinePaymentStatusLabel,
 } from '@/modules/championships/labels'
+import { formatCents } from '@/modules/championships/ticket-fee'
 import { cancelRegistrationAction } from '../actions'
 import { formatShortPeriod, splitRegistrations } from '../format'
-import { EVENTS_HOME, bracketPath, championshipPath, paymentPath } from '../paths'
+import { EVENTS_HOME, bracketPath, championshipPath, paymentPath, ticketOrderPaymentPath } from '../paths'
 import { onlinePaymentAvailable } from '../payment-phase'
-import type { MyRegistration } from '../types'
+import {
+  TICKET_ORDER_STATUS_CLASS,
+  TICKET_ORDER_STATUS_LABEL,
+  boxOfficeDueCents,
+  myAreaEntries,
+  registrantCredentialHolder,
+  ticketOrderItemsLabel,
+  ticketOrderOnlinePayable,
+  ticketOrderStatusAt,
+} from '../ticket-orders'
+import type { BuyerTicketOrder, MyRegistration } from '../types'
 import { ChampionshipCover } from './ChampionshipCover'
 import { EmptyState } from './EmptyState'
+import { ticketOrderRefundNotice } from './TicketOrderPayment'
+import { RegistrantPass, TicketPassList } from './TicketPassList'
 import { errorBox, inputClass, labelClass, primaryButton, secondaryButton } from './styles'
 
 const CONNECTION_ERROR = 'Não foi possível falar com o servidor. Verifique sua conexão e tente novamente.'
@@ -153,6 +166,9 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
         {registration.cancel_reason && registration.status === 'cancelled' && (
           <p className="text-xs text-arena-navy-800/55">Motivo: {registration.cancel_reason}</p>
         )}
+        {registration.credential && (
+          <RegistrantPass credential={registration.credential} holder={registrantCredentialHolder(registration) ?? registration.code} category={category.name} />
+        )}
         {cancelling ? (
           <CancelPanel registration={registration} onClose={() => setCancelling(false)} />
         ) : (
@@ -177,14 +193,64 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
   )
 }
 
-export function MyRegistrationsList({ registrations, now }: { registrations: MyRegistration[]; now: number }) {
-  if (!registrations.length) {
+function orderNotice(order: BuyerTicketOrder, online: boolean): string | null {
+  if (!order.hold_expires_at) return null
+  const hold = formatChampionshipDateTime(order.hold_expires_at)
+  return online
+    ? `Pague pelo site, com Pix ou cartão, até ${hold} para garantir os ingressos.`
+    : `Pague ${formatCents(boxOfficeDueCents(order))} na bilheteria da arena até ${hold} informando o pedido ${order.code}.`
+}
+
+function TicketOrderCard({ order, now }: { order: BuyerTicketOrder; now: number }) {
+  const { championship } = order
+  const status = ticketOrderStatusAt(order, now)
+  const pending = status === 'pending_payment'
+  const online = pending && ticketOrderOnlinePayable(order)
+  const notice = pending ? orderNotice(order, online) : null
+  const refund = ticketOrderRefundNotice(order)
+  const place = [formatShortPeriod(championship.starts_at, championship.ends_at), championship.arena_name].filter(Boolean).join(' · ')
+
+  return (
+    <li id={`pedido-${order.id}`} className="flex scroll-mt-24 flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm sm:flex-row">
+      <ChampionshipCover name={championship.name} bannerUrl={championship.banner_url} className="h-24 shrink-0 sm:h-auto sm:w-40" iconClassName="h-10 w-10" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <Link href={championshipPath(championship.id)} className="font-heading text-lg font-bold text-arena-navy-800 hover:text-arena-button">
+              {championship.name}
+            </Link>
+            <p className="text-sm text-arena-navy-800/55">{place}</p>
+          </div>
+          <ChampionshipStatusBadge status={championship.status} startsAt={championship.starts_at} now={now} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Ticket className="h-4 w-4 text-arena-navy-800/40" aria-hidden />
+          <span className="font-mono font-bold">{order.code}</span>
+          <span className="text-arena-navy-800/60">{ticketOrderItemsLabel(order.tickets)}</span>
+          <span className={cn(chipClass, TICKET_ORDER_STATUS_CLASS[status])}>{TICKET_ORDER_STATUS_LABEL[status]}</span>
+          {online && (
+            <Link href={ticketOrderPaymentPath(order.id)} className={linkAction}>
+              Pagar agora
+            </Link>
+          )}
+        </div>
+        {notice && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{notice}</p>}
+        {refund && <p className="text-xs text-arena-navy-800/60">{refund}</p>}
+        {order.cancel_reason && status === 'cancelled' && <p className="text-xs text-arena-navy-800/55">Motivo: {order.cancel_reason}</p>}
+        <TicketPassList order={{ ...order, status }} compact />
+      </div>
+    </li>
+  )
+}
+
+export function MyRegistrationsList({ registrations, orders, now }: { registrations: MyRegistration[]; orders: BuyerTicketOrder[]; now: number }) {
+  if (!registrations.length && !orders.length) {
     return (
       <div className="rounded-2xl bg-white">
         <EmptyState
           icon={Ticket}
           title="Nada por aqui ainda"
-          text="Inscreva-se num campeonato para vê-lo aqui."
+          text="Inscreva-se num evento ou compre um ingresso para vê-lo aqui."
           action={
             <Link href={EVENTS_HOME} className="font-semibold text-arena-button hover:underline">
               Ver eventos
@@ -195,12 +261,15 @@ export function MyRegistrationsList({ registrations, now }: { registrations: MyR
     )
   }
   const activeIds = new Set(splitRegistrations(registrations, now).active.map(registration => registration.id))
-  const ordered = [...registrations].sort((a, b) => b.created_at.localeCompare(a.created_at))
   return (
     <ul className="space-y-4">
-      {ordered.map(registration => (
-        <RegistrationCard key={registration.id} registration={registration} active={activeIds.has(registration.id)} now={now} />
-      ))}
+      {myAreaEntries(registrations, orders).map(entry =>
+        entry.kind === 'registration' ? (
+          <RegistrationCard key={entry.registration.id} registration={entry.registration} active={activeIds.has(entry.registration.id)} now={now} />
+        ) : (
+          <TicketOrderCard key={entry.order.id} order={entry.order} now={now} />
+        ),
+      )}
     </ul>
   )
 }

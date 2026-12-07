@@ -88,7 +88,14 @@ export function ticketOrderPaymentPath(orderId: string) {
   return `${EVENTS_HOME}/pedidos/${orderId}/pagamento`
 }
 
-export function notificationPath(notification: Pick<ChampionshipNotification, 'type' | 'championship_id' | 'category_id'>): string | null {
+const TICKET_ORDER_NOTIFICATIONS: ReadonlySet<ChampionshipNotification['type']> = new Set([
+  'championship_ticket_order_paid',
+  'championship_ticket_order_refunded',
+  'championship_ticket_order_cancelled',
+])
+
+export function notificationPath(notification: Pick<ChampionshipNotification, 'type' | 'championship_id' | 'category_id' | 'order_id'>): string | null {
+  if (TICKET_ORDER_NOTIFICATIONS.has(notification.type) && notification.order_id) return `${EVENTS_MY_REGISTRATIONS}#pedido-${notification.order_id}`
   if (!notification.championship_id) return null
   if (notification.type === 'championship_draw_published' && notification.category_id) {
     return bracketPath(notification.championship_id, notification.category_id)
