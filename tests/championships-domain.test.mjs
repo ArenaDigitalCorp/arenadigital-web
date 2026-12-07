@@ -33,6 +33,7 @@ test('RPC errors only surface messages the backend owns', () => {
   assert.equal(errors.championshipErrorMessage({ code: 'P0002', message: 'Categoria esgotada.', details: 'sold_out' }), 'Categoria esgotada.')
   assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'O campeonato foi alterado por outra pessoa.', details: 'stale_revision' }), 'O campeonato foi alterado por outra pessoa.')
   assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'Publicação bloqueada pela plataforma.', details: 'platform_blocked' }), 'Publicação bloqueada pela plataforma.')
+  assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'O jogo 7 não será disputado: um dos lados ficou sem participante.', details: 'schedule_match_without_opponent' }), 'O jogo 7 não será disputado: um dos lados ficou sem participante.')
   assert.equal(errors.championshipErrorMessage({ code: '40001', message: 'could not serialize access due to concurrent update' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
   assert.equal(errors.championshipErrorMessage({ message: 'Something went wrong' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
   assert.equal(errors.championshipErrorMessage({ code: '42501', message: 'permission denied for function x' }), errors.CHAMPIONSHIP_ACCESS_ERROR)

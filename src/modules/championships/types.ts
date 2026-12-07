@@ -615,6 +615,13 @@ export interface ScheduleMatch {
   scheduled_at: string | null
 }
 
+export interface HiddenKnockoutMatch {
+  category_id: string
+  stage: 'knockout'
+  bracket?: MatchBracket | null
+  round: number
+}
+
 export interface ChampionshipSchedule {
   championship: {
     id: string
@@ -632,6 +639,7 @@ export interface ChampionshipSchedule {
   courts: ScheduleCourt[]
   windows: ScheduleWindow[]
   matches: ScheduleMatch[]
+  hidden_knockout_matches: HiddenKnockoutMatch[]
 }
 
 export interface ScheduleItem {

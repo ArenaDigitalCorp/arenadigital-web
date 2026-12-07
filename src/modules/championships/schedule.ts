@@ -92,10 +92,11 @@ export function sideLabel(match: ScheduleMatch, slot: 'a' | 'b'): string {
   return (slot === 'a' ? match.entry_a?.label : match.entry_b?.label) ?? 'A definir'
 }
 
-export function schedulePhaseLabel(match: ScheduleMatch, matches: ScheduleMatch[]): string {
+export function schedulePhaseLabel(match: ScheduleMatch, schedule: Pick<ChampionshipSchedule, 'matches' | 'hidden_knockout_matches'>): string {
   if (match.stage === 'group') return match.group_name ? `${match.group_name} · Rodada ${match.round}` : `Rodada ${match.round}`
   if (match.third_place) return 'Disputa de 3º lugar'
-  return knockoutPhaseLabel(match, matches.filter(other => other.category_id === match.category_id))
+  const bracket = [...schedule.matches, ...(schedule.hidden_knockout_matches ?? [])]
+  return knockoutPhaseLabel(match, bracket.filter(other => other.category_id === match.category_id))
 }
 
 export function matchSequence(matches: ScheduleMatch[]): Map<string, number> {
