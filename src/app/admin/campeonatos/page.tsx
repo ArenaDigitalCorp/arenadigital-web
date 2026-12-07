@@ -1,8 +1,9 @@
 import Link from "next/link"
-import { Ban, Building2, CalendarCheck, Megaphone, Trophy } from "lucide-react"
+import { Ban, CalendarCheck, Megaphone, Ticket, Trophy } from "lucide-react"
 import { DashboardPage, DashboardPageHeader } from "@/components/dashboard/DashboardPageShell"
 import { EmptyState, MetricCard, Panel } from "@/modules/super-admin/components/admin-ui"
-import { listPlatformChampionships } from "@/modules/platform-championships/actions"
+import { getPlatformTicketFee, listPlatformChampionships } from "@/modules/platform-championships/actions"
+import { TicketFeeSettings } from "@/modules/platform-championships/TicketFeeSettings"
 import {
   PLATFORM_CHAMPIONSHIPS_PAGE_SIZE,
   platformStatusSchema,
@@ -11,6 +12,7 @@ import {
 import { ChampionshipStatusBadge } from "@/modules/championships/components/ChampionshipStatusBadge"
 import { STATUS_LABEL, occupancyLabel } from "@/modules/championships/labels"
 import { formatChampionshipPeriod } from "@/modules/championships/datetime"
+import { formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 type SearchParams = { q?: string; arena?: string; status?: string; bloqueados?: string; pagina?: string }
@@ -27,6 +29,15 @@ function readFilters(query: SearchParams) {
   return { search, arenaId, status, onlyBlocked, page }
 }
 
+function plural(count: number, singular: string, pluralForm: string) {
+  return `${count} ${count === 1 ? singular : pluralForm}`
+}
+
+function ticketFeeDetail(summary: { tickets_sold: number; ticket_revenue?: number }) {
+  if (summary.ticket_revenue !== undefined) return `Receita das arenas: ${formatCurrency(summary.ticket_revenue)}`
+  return `${plural(summary.tickets_sold, "ingresso vendido", "ingressos vendidos")}`
+}
+
 function pageHref(filters: ReturnType<typeof readFilters>, page: number) {
   const params = new URLSearchParams()
   if (filters.search) params.set("q", filters.search)
@@ -40,7 +51,10 @@ function pageHref(filters: ReturnType<typeof readFilters>, page: number) {
 
 export default async function PlatformChampionshipsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const filters = readFilters(await searchParams)
-  const { items, total, summary, arenas } = await listPlatformChampionships(filters)
+  const [{ items, total, summary, arenas }, ticketFee] = await Promise.all([
+    listPlatformChampionships(filters),
+    getPlatformTicketFee(),
+  ])
   const pages = Math.max(1, Math.ceil(total / PLATFORM_CHAMPIONSHIPS_PAGE_SIZE))
   const filtered = Boolean(filters.search || filters.arenaId || filters.status || filters.onlyBlocked)
 
@@ -55,7 +69,7 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
         <MetricCard
           label="Publicados"
           value={String(summary.published)}
-          detail={`${summary.total} campeonatos no total`}
+          detail={`${summary.total} no total · ${plural(summary.arenas, "arena", "arenas")}`}
           icon={Megaphone}
           tone="navy"
         />
@@ -66,10 +80,10 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
           icon={CalendarCheck}
         />
         <MetricCard
-          label="Arenas"
-          value={String(summary.arenas)}
-          detail="Com campeonatos cadastrados"
-          icon={Building2}
+          label="Taxas sobre ingressos"
+          value={formatCurrency(summary.platform_fee_retained)}
+          detail={ticketFeeDetail(summary)}
+          icon={Ticket}
           tone="orange"
         />
         <MetricCard
@@ -80,6 +94,7 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
           tone={summary.blocked > 0 ? "warning" : "paper"}
         />
       </div>
+      <TicketFeeSettings fee={ticketFee} />
       <Panel
         eyebrow="Visão global"
         title="Todos os campeonatos"
@@ -164,7 +179,7 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[980px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs text-slate-500">
                   <th scope="col" className="px-5 py-3 font-semibold">Código</th>
@@ -173,6 +188,7 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
                   <th scope="col" className="px-5 py-3 font-semibold">Data</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Status</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Inscritos</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Bilheteria</th>
                 </tr>
               </thead>
               <tbody>
@@ -213,6 +229,21 @@ export default async function PlatformChampionshipsPage({ searchParams }: { sear
                       <p className="text-xs text-slate-500">
                         {item.registration_open ? "Inscrições abertas" : "Inscrições fechadas"}
                       </p>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-slate-700">
+                      {item.ticketing_enabled ? (
+                        <>
+                          <strong className="text-arena-navy-950">{item.tickets_sold}</strong>{" "}
+                          {item.tickets_sold === 1 ? "vendido" : "vendidos"}
+                          {item.tickets_available !== undefined && item.tickets_available !== null && (
+                            <p className="text-xs text-slate-500">
+                              {plural(item.tickets_available, "disponível", "disponíveis")}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <span aria-label="Sem bilheteria" className="text-slate-400">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}
