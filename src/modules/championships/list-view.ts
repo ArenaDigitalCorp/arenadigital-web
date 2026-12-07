@@ -239,6 +239,6 @@ export function formatListPeriod(start: string | null, end: string | null) {
   return startDay === endDay ? formatListDay(start) : `${formatListDay(start)} – ${formatListDay(end)}`
 }
 
-export function listCharges(mode: ParticipationMode) {
-  return { registration: mode === 'paid' }
+export function listCharges(item: { participation_mode: ParticipationMode; ticketing_enabled?: boolean }) {
+  return { registration: item.participation_mode === 'paid', tickets: Boolean(item.ticketing_enabled) }
 }
