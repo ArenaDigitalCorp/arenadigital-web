@@ -3,6 +3,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { toChampionshipActionError, type RpcErrorLike } from './errors'
 import type { DrawPayload } from './bracket/generate'
 import type { CategoryPayload, ChampionshipPayload } from './payload'
+import type { CircuitCategoryPayload, CircuitPayload } from './circuit-payload'
+import type { Circuit, CircuitListItem, CircuitRanking, CircuitScoring } from './circuit-types'
 import type {
   CategoryCompetition,
   Championship,
@@ -130,6 +132,31 @@ type RpcDefinitions = {
   check_in_championship_credential: [CredentialArgs, CredentialLookup]
   undo_championship_check_in: [CredentialArgs, CredentialLookup]
   list_championship_credentials: [{ p_championship_id: string; p_search: string | null }, CredentialList]
+  list_arena_championship_circuits: [{ p_arena_id: string }, CircuitListItem[]]
+  get_arena_championship_circuit: [{ p_circuit_id: string }, Circuit]
+  save_championship_circuit: [
+    { p_arena_id: string; p_circuit_id: string | null; p_expected_revision: number | null; p_payload: CircuitPayload },
+    Circuit,
+  ]
+  save_championship_circuit_category: [
+    { p_circuit_id: string; p_category_id: string | null; p_expected_revision: number | null; p_payload: CircuitCategoryPayload },
+    Circuit,
+  ]
+  delete_championship_circuit_category: [{ p_category_id: string; p_expected_revision: number }, Circuit]
+  save_championship_circuit_scoring: [{ p_circuit_id: string; p_expected_revision: number; p_scoring: CircuitScoring }, Circuit]
+  create_championship_circuit_stage: [
+    { p_circuit_id: string; p_payload: ChampionshipPayload & { weight_percent: number; is_final: boolean; categories: [] } },
+    Championship,
+  ]
+  save_championship_circuit_stage: [
+    { p_championship_id: string; p_expected_revision: number; p_payload: { weight_percent: number } },
+    Circuit,
+  ]
+  publish_championship_circuit: [{ p_circuit_id: string; p_expected_revision: number }, Circuit]
+  finish_championship_circuit: [{ p_circuit_id: string; p_expected_revision: number }, Circuit]
+  reopen_championship_circuit: [{ p_circuit_id: string; p_expected_revision: number }, Circuit]
+  archive_championship_circuit: [{ p_circuit_id: string; p_expected_revision: number }, Circuit]
+  get_championship_circuit_ranking: [{ p_circuit_id: string }, CircuitRanking]
 }
 
 export type ChampionshipRpcName = keyof RpcDefinitions

@@ -10,6 +10,9 @@ import { Card } from '@/components/ui/card'
 import { publishChampionshipAction, saveChampionshipAction } from '../actions'
 import { uploadChampionshipBanner } from '../banner-upload'
 import type { ChampionshipCatalog } from '../catalog'
+import { createCircuitStageAction } from '../circuit-actions'
+import type { Circuit } from '../circuit-types'
+import { DEFAULT_CIRCUIT_WEIGHT } from '../circuit-view'
 import { participationChoiceOf, type ParticipationChoice } from '../labels'
 import {
   championshipDraftFrom,
@@ -33,6 +36,7 @@ import { saveChampionshipTicketingAction } from '../ticketing-actions'
 import type { Championship } from '../types'
 import { pendingSteps, stepIssues, stepStates, WIZARD_STEPS, type WizardStepId } from '../wizard-steps'
 import { CategoryManager } from './CategoryManager'
+import { CircuitStageFields } from './CircuitStageFields'
 import { BasicFields, ParticipationFields, RegulationFields, ScheduleFields } from './ChampionshipFields'
 import { PlatformBlockNotice } from './PlatformBlockNotice'
 import { ChampionshipStepper } from './ChampionshipStepper'
@@ -65,11 +69,13 @@ export function ChampionshipWizard({
   catalog,
   initial,
   startStep = null,
+  stageOf = null,
 }: {
   arenaId: string
   catalog: ChampionshipCatalog
   initial: Championship | null
   startStep?: WizardStepId | null
+  stageOf?: Circuit | null
 }) {
   const router = useRouter()
   const base = `/dashboard/campeonatos/${arenaId}`
@@ -83,6 +89,11 @@ export function ChampionshipWizard({
   })
   const [busy, setBusy] = useState<Busy>(null)
   const [attempted, setAttempted] = useState<Set<WizardStepId>>(() => new Set())
+  const [stageWeight, setStageWeight] = useState(DEFAULT_CIRCUIT_WEIGHT)
+  const stageLink = championship?.circuit_stage ?? null
+  const season = stageLink ?? stageOf
+  const stageCircuitId = stageLink?.circuit_id ?? stageOf?.id ?? null
+  const circuitHref = stageCircuitId ? `${base}/circuitos/${stageCircuitId}` : null
   const disabled = busy !== null
   const currentStep = WIZARD_STEPS[step]
   const ticketsDirty = championship !== null && !sameTicketing(ticketDraft, ticketingDraftFrom(championship))
@@ -137,7 +148,10 @@ export function ChampionshipWizard({
       }
       body = { ...body, banner_url: uploaded.url }
     }
-    const result = await saveChampionshipAction(arenaId, target?.id ?? null, target?.revision ?? null, body)
+    const result =
+      !target && stageOf
+        ? await createCircuitStageAction(arenaId, { circuitId: stageOf.id, weightPercent: stageWeight, payload: body })
+        : await saveChampionshipAction(arenaId, target?.id ?? null, target?.revision ?? null, body)
     if (!result.success) {
       toast.error(result.error)
       return null
@@ -221,7 +235,7 @@ export function ChampionshipWizard({
   }
 
   async function advance() {
-    const issues = stepIssues(currentStep.id, draft, championship, ticketDraft)
+    const issues = stepIssues(currentStep.id, draft, championship, ticketDraft, season)
     if (issues.length > 0) {
       markAttempted(currentStep.id)
       toast.error(issues[0])
@@ -254,7 +268,7 @@ export function ChampionshipWizard({
 
   async function publish() {
     if (!championship) return
-    const pending = pendingSteps(draft, championship, ticketDraft)
+    const pending = pendingSteps(draft, championship, ticketDraft, season)
     if (pending.length > 0) {
       setAttempted(new Set(pending))
       toast.error('Ainda há pendências.', {
@@ -278,8 +292,9 @@ export function ChampionshipWizard({
 
   const checklist = championship ? publishChecklist(championship) : []
   const publishable = championship ? canPublish(championship) : false
-  const states = stepStates(step, attempted, draft, championship, ticketDraft)
-  const currentIssues = attempted.has(currentStep.id) ? stepIssues(currentStep.id, draft, championship, ticketDraft) : []
+  const states = stepStates(step, attempted, draft, championship, ticketDraft, season)
+  const currentIssues = attempted.has(currentStep.id) ? stepIssues(currentStep.id, draft, championship, ticketDraft, season) : []
+  const newLabel = season ? 'Nova etapa' : 'Novo campeonato'
   const participationChoice = participationChoiceOf(draft.participationMode, ticketDraft.enabled)
 
   return (
@@ -289,6 +304,14 @@ export function ChampionshipWizard({
           <Link href={base} className="hover:text-arena-button hover:underline">
             Campeonatos
           </Link>
+          {season && circuitHref && (
+            <>
+              <ChevronRight className="h-3 w-3" aria-hidden />
+              <Link href={circuitHref} className="hover:text-arena-button hover:underline">
+                {season.name}
+              </Link>
+            </>
+          )}
           {championship && (
             <>
               <ChevronRight className="h-3 w-3" aria-hidden />
@@ -297,14 +320,14 @@ export function ChampionshipWizard({
           )}
           <ChevronRight className="h-3 w-3" aria-hidden />
           <span aria-current="page" className="text-arena-navy-800/80">
-            {championship ? 'Continuar cadastro' : 'Novo campeonato'}
+            {championship ? 'Continuar cadastro' : newLabel}
           </span>
         </nav>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <h1 className="flex items-center gap-2 text-3xl font-bold text-arena-navy-800">
               <Trophy className="h-7 w-7 text-arena-button" aria-hidden />
-              {championship ? championship.name : 'Novo campeonato'}
+              {championship ? championship.name : newLabel}
             </h1>
             <p className="text-sm text-arena-navy-800/55">
               {championship ? <span className="font-mono">{championship.code}</span> : 'O código é gerado ao salvar'}
@@ -313,9 +336,9 @@ export function ChampionshipWizard({
             </p>
           </div>
           <Button asChild variant="ghost" className="text-arena-navy-800/60">
-            <Link href={base}>
+            <Link href={circuitHref ?? base}>
               <ArrowLeft className="mr-1 h-4 w-4" />
-              Voltar para a listagem
+              {circuitHref ? 'Voltar para o circuito' : 'Voltar para a listagem'}
             </Link>
           </Button>
         </div>
@@ -343,7 +366,23 @@ export function ChampionshipWizard({
                 </ul>
               </div>
             )}
-            {step === 0 && <BasicFields draft={draft} onChange={change} disabled={disabled} bannerFile={bannerFile} onBannerFile={setBannerFile} />}
+            {step === 0 && (
+              <div className="space-y-8">
+                {season && circuitHref && (
+                  <CircuitStageFields
+                    circuit={season}
+                    circuitHref={circuitHref}
+                    startsAt={draft.startsAt}
+                    onStartsAt={startsAt => change({ startsAt })}
+                    weightPercent={stageLink ? stageLink.weight_percent : stageWeight}
+                    weightEditable={!championship}
+                    onWeight={setStageWeight}
+                    disabled={disabled}
+                  />
+                )}
+                <BasicFields draft={draft} onChange={change} disabled={disabled} bannerFile={bannerFile} onBannerFile={setBannerFile} />
+              </div>
+            )}
             {step === CATEGORIES_STEP && championship && (
               <Section title="Categorias" description="Cada categoria define esporte, divisão, composição, vagas e formato de disputa.">
                 <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adoptCategories} />
@@ -422,7 +461,7 @@ export function ChampionshipWizard({
                   onClick={() => void advance()}
                 >
                   {busy === 'save' && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-                  {step === 0 && !championship ? 'Criar rascunho e continuar' : 'Continuar'}
+                  {step === 0 && !championship ? (season ? 'Criar etapa e continuar' : 'Criar rascunho e continuar') : 'Continuar'}
                   <ArrowRight className="ml-1 h-4 w-4" />
                 </Button>
               ) : (

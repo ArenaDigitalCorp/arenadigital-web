@@ -37,6 +37,9 @@ export function CategoryManager({ arenaId, championship, sports, onChange, showO
   const [archiving, setArchiving] = useState<ChampionshipCategory | null>(null)
   const [archivePending, setArchivePending] = useState(false)
   const categories = activeCategories(championship)
+  const circuitCategories = new Map((championship.circuit_stage?.categories ?? []).map(item => [item.id, item.name]))
+  const circuitCategoryName = (category: ChampionshipCategory) =>
+    category.circuit_category_id ? (circuitCategories.get(category.circuit_category_id) ?? null) : null
   const editable = championship.status === 'draft' || championship.status === 'published'
   const paid = championship.participation_mode === 'paid'
 
@@ -107,6 +110,9 @@ export function CategoryManager({ arenaId, championship, sports, onChange, showO
                         .filter(Boolean)
                         .join(' · ')}
                     </div>
+                    {circuitCategoryName(category) && (
+                      <div className="mt-0.5 text-xs font-semibold text-amber-800">Ranking: {circuitCategoryName(category)}</div>
+                    )}
                   </td>
                   <td className={arenaDataTable.td}>{category.sport_name ?? '—'}</td>
                   <td className={arenaDataTable.td}>{formatLabel(category.format, leagueLegs(category.format_config))}</td>

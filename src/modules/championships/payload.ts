@@ -56,6 +56,7 @@ export interface CategoryDraft {
   gamesPerSet: string
   baseConfig: Record<string, unknown>
   position: string
+  circuitCategoryId: string
 }
 
 const optionalText = (max: number, label: string) =>
@@ -129,6 +130,7 @@ export const categoryPayloadSchema = z
     format: z.enum(['single_elimination', 'round_robin', 'groups_knockout', 'repechage', 'double_elimination']),
     format_config: z.record(z.string(), z.unknown()).refine(value => JSON.stringify(value).length <= 10000, 'Configuração do formato inválida.'),
     position: z.number({ error: 'Ordem inválida.' }).int('Ordem inválida.').min(0, 'Ordem inválida.').max(1000, 'Ordem inválida.'),
+    circuit_category_id: z.guid('Escolha a categoria do circuito.').optional(),
   })
   .strict()
   .refine(value => value.composition !== 'team' || value.team_size !== null, {
@@ -263,6 +265,7 @@ export function emptyCategoryDraft(participationMode: ParticipationMode, positio
     gamesPerSet: '6',
     baseConfig: {},
     position: String(position),
+    circuitCategoryId: '',
   }
 }
 
@@ -297,6 +300,7 @@ export function categoryDraftFrom(category: ChampionshipCategory): CategoryDraft
     gamesPerSet: configNumber(config, 'games_per_set', '6'),
     baseConfig: { ...config },
     position: String(category.position ?? 0),
+    circuitCategoryId: category.circuit_category_id ?? '',
   }
 }
 
@@ -342,6 +346,7 @@ export function categoryPayload(draft: CategoryDraft): CategoryPayload {
     format: draft.format,
     format_config: categoryFormatConfig(draft),
     position: integer(draft.position) ?? 0,
+    ...(draft.circuitCategoryId ? { circuit_category_id: draft.circuitCategoryId } : {}),
   }
 }
 

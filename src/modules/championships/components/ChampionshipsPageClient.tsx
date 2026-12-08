@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Lock, Plus, Search, Ticket, Trophy, Wallet } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Lock, Medal, Plus, Search, Ticket, Trophy, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -38,6 +38,7 @@ import {
 import type { ChampionshipListItem, LocationKind } from '../types'
 import { ChampionshipActionsMenu } from './ChampionshipActionsMenu'
 import { ChampionshipStatusBadge, badgeClass } from './ChampionshipStatusBadge'
+import { CircuitStageBadge } from './CircuitStageBadge'
 
 const stickyActions = 'sticky right-0 z-10 pl-4 shadow-[-12px_0_12px_-12px_rgba(15,23,42,0.18)]'
 const primaryButton = 'bg-arena-button hover:bg-arena-button-hover text-white font-semibold shadow-sm'
@@ -118,6 +119,7 @@ export function ChampionshipsPageClient({
             {item.name || 'Sem nome'}
           </Link>
           <p className="mt-0.5 text-xs text-arena-navy-800/50">{PLACE_LABEL[item.location_kind]}</p>
+          {item.circuit_stage && <CircuitStageBadge arenaId={arenaId} stage={item.circuit_stage} className="mt-1" />}
         </div>
       ),
     },
@@ -230,11 +232,18 @@ export function ChampionshipsPageClient({
           <div className="mb-6 flex flex-col gap-3">
             <div className="flex w-full flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-heading text-xl font-bold text-arena-navy-800">Campeonatos cadastrados</h3>
-              <Button asChild size="sm" className={primaryButton}>
-                <Link href={`${base}/novo`}>
-                  <Plus className="mr-1 h-4 w-4" /> Novo campeonato
-                </Link>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`${base}/circuitos`}>
+                    <Medal className="mr-1 h-4 w-4" /> Circuitos
+                  </Link>
+                </Button>
+                <Button asChild size="sm" className={primaryButton}>
+                  <Link href={`${base}/novo`}>
+                    <Plus className="mr-1 h-4 w-4" /> Novo campeonato
+                  </Link>
+                </Button>
+              </div>
             </div>
             <ListFilters
               query={query}
