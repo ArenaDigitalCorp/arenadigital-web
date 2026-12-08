@@ -248,3 +248,45 @@ export function scoringPayload(draft: ScoringDraft): CircuitScoring {
 export function validateScoringDraft(draft: ScoringDraft): Validation<CircuitScoring> {
   return validate(circuitScoringSchema, scoringPayload(draft))
 }
+
+function adoptedCategory(row: CircuitCategoryRow, circuit: Circuit, knownIds: Set<string>): CircuitCategory | undefined {
+  const fresh = circuit.categories.filter(category => !knownIds.has(category.id))
+  return (
+    fresh.find(category => category.name === row.name.trim() && category.composition === row.composition) ?? fresh[0]
+  )
+}
+
+export function mergeCircuitCategoryRows(rows: CircuitCategoryRow[], circuit: Circuit, savedKey: string | null): CircuitCategoryRow[] {
+  const knownIds = new Set(rows.flatMap(row => (row.id ? [row.id] : [])))
+  const byId = new Map(circuit.categories.map(category => [category.id, category]))
+  const merged: CircuitCategoryRow[] = []
+  for (const row of rows) {
+    if (row.key === savedKey) {
+      const category = row.id ? byId.get(row.id) : adoptedCategory(row, circuit, knownIds)
+      if (category) {
+        knownIds.add(category.id)
+        merged.push({ ...circuitCategoryRowFrom(category), key: row.key })
+      }
+      continue
+    }
+    const category = row.id ? byId.get(row.id) : undefined
+    if (row.id && !category) {
+      if (circuitCategoryRowDirty(row)) merged.push(row)
+      continue
+    }
+    if (!category) {
+      merged.push(row)
+      continue
+    }
+    merged.push(circuitCategoryRowDirty(row) ? { ...row, inUse: category.in_use } : { ...circuitCategoryRowFrom(category), key: row.key })
+  }
+  const listed = new Set(merged.flatMap(row => (row.id ? [row.id] : [])))
+  for (const category of circuit.categories) {
+    if (!listed.has(category.id) && !knownIds.has(category.id)) merged.push(circuitCategoryRowFrom(category))
+  }
+  return merged
+}
+
+export function pendingCircuitCategoryRows(rows: CircuitCategoryRow[]): CircuitCategoryRow[] {
+  return rows.filter(row => circuitCategoryRowDirty(row) && !(row.id === null && row.name.trim() === ''))
+}

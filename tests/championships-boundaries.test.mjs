@@ -75,6 +75,8 @@ test('championship module covers every expected source file', () => {
     'src/app/dashboard/campeonatos/[arenaId]/page.tsx',
     'src/app/dashboard/campeonatos/[arenaId]/[id]/page.tsx',
     'src/app/dashboard/campeonatos/[arenaId]/novo/page.tsx',
+    'src/app/dashboard/campeonatos/[arenaId]/circuitos/page.tsx',
+    'src/app/dashboard/campeonatos/[arenaId]/circuitos/[circuitId]/page.tsx',
   ]) {
     assert.ok(paths.includes(expected), `${expected} is missing`)
   }
@@ -140,11 +142,31 @@ test('server actions never throw to the client', () => {
   }
 })
 
+test('circuit actions prove the circuit or stage belongs to the arena before any other RPC', () => {
+  const source = read('src/modules/championships/circuit-actions.ts')
+  const declarations = exportedFunctions(source)
+  for (const declaration of declarations) {
+    const name = declaration.name?.getText()
+    const body = declaration.body?.getText() ?? ''
+    const rpc = body.indexOf('championshipRpc(')
+    if (name === 'listCircuitsAction') {
+      assert.match(body, /championshipRpc\('list_arena_championship_circuits', \{ p_arena_id: arenaId \}\)/)
+      continue
+    }
+    const ownership = Math.min(...['ownedCircuit(', 'ownedChampionship('].map(call => body.indexOf(call)).filter(index => index >= 0))
+    assert.ok(Number.isFinite(ownership), `${name} must check ownership`)
+    assert.ok(rpc === -1 || ownership < rpc, `${name} must check ownership before calling an RPC`)
+  }
+  assert.match(source, /async function ownedCircuit[\s\S]*?sameArenaCircuit\(arenaId,/)
+})
+
 test('championship pages gate on the resource and fall back to the arena list', () => {
   for (const path of [
     'src/app/dashboard/campeonatos/[arenaId]/page.tsx',
     'src/app/dashboard/campeonatos/[arenaId]/[id]/page.tsx',
     'src/app/dashboard/campeonatos/[arenaId]/novo/page.tsx',
+    'src/app/dashboard/campeonatos/[arenaId]/circuitos/page.tsx',
+    'src/app/dashboard/campeonatos/[arenaId]/circuitos/[circuitId]/page.tsx',
   ]) {
     const source = read(path)
     assert.match(source, /assertArenaResourceAccess\(arenaId, 'championships'\)/, path)

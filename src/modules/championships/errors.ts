@@ -191,6 +191,7 @@ export function toChampionshipActionError(error: RpcErrorLike): ChampionshipActi
 function actionFailure(error: ChampionshipActionError): ChampionshipFailure {
   const failure: ChampionshipFailure = { success: false, error: error.message }
   if (error.detail === 'stale_revision') failure.code = 'stale'
+  if (error.detail === 'circuit_category_in_use') failure.code = error.detail
   if (error.detail === 'downstream_result_dependency') {
     failure.code = error.detail
     if (error.hint && UUID_PATTERN.test(error.hint)) failure.blockingMatchId = error.hint

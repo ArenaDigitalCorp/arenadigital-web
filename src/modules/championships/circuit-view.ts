@@ -1,4 +1,5 @@
 import { instantToLocalInput } from './datetime'
+import type { ConfirmCopy } from './lifecycle'
 import type { CircuitLifecycleAction } from './circuit-payload'
 import type {
   Circuit,
@@ -75,11 +76,13 @@ export function stageInsideSeason(circuit: Pick<Circuit, 'season_starts_on' | 's
   return day !== null && day >= circuit.season_starts_on && day <= circuit.season_ends_on
 }
 
-export function categoryScores(category: Pick<CircuitStageCategory, 'draw_status' | 'archived_at'>): boolean {
+type ScoringCategory = { draw_status: string; archived_at: string | null }
+
+export function categoryScores(category: ScoringCategory): boolean {
   return category.draw_status === 'completed' && !category.archived_at
 }
 
-export function nonScoringCategories<T extends Pick<CircuitStageCategory, 'name' | 'draw_status' | 'archived_at'>>(categories: T[]): T[] {
+export function nonScoringCategories<T extends ScoringCategory>(categories: T[]): T[] {
   return categories.filter(category => !category.archived_at && category.draw_status !== 'completed')
 }
 
@@ -159,4 +162,79 @@ export function tiebreakSummary(tiebreakers: CircuitTiebreaker[]): string {
 export function placementLabel(placement: number | null, played: boolean): string {
   if (placement !== null) return `${placement}º lugar`
   return played ? 'Participação' : 'Não disputou'
+}
+
+export function stageStartIssue(startsAtLocal: string, circuit: Pick<Circuit, 'season_starts_on' | 'season_ends_on'>): string | null {
+  if (!startsAtLocal) return 'Informe a data e o horário da etapa.'
+  const day = startsAtLocal.slice(0, 10)
+  if (day < circuit.season_starts_on || day > circuit.season_ends_on) {
+    return `A etapa precisa acontecer dentro da temporada (${seasonLabel(circuit)}).`
+  }
+  return null
+}
+
+export const CIRCUIT_LIFECYCLE_LABEL: Record<CircuitLifecycleAction, string> = {
+  publish: 'Publicar circuito',
+  finish: 'Encerrar temporada',
+  reopen: 'Reabrir temporada',
+  archive: 'Arquivar',
+}
+
+const CIRCUIT_CONFIRM_COPY: Record<CircuitLifecycleAction, ConfirmCopy> = {
+  publish: {
+    title: 'Publicar circuito?',
+    description: 'Cada etapa continua com a própria publicação. Depois de publicado, o circuito não volta a rascunho.',
+    confirmLabel: 'Publicar',
+    success: 'Circuito publicado.',
+  },
+  finish: {
+    title: 'Encerrar temporada?',
+    description: 'O ranking vira a classificação final e o circuito para de aceitar mudanças. Dá para reabrir a temporada depois.',
+    confirmLabel: 'Encerrar temporada',
+    success: 'Temporada encerrada.',
+  },
+  reopen: {
+    title: 'Reabrir temporada?',
+    description: 'O ranking volta a ser parcial e o circuito aceita mudanças de novo.',
+    confirmLabel: 'Reabrir',
+    success: 'Temporada reaberta.',
+  },
+  archive: {
+    title: 'Arquivar circuito?',
+    description: 'O circuito arquivado não aceita mais nenhuma mudança. Não dá para desfazer.',
+    confirmLabel: 'Arquivar',
+    success: 'Circuito arquivado.',
+  },
+}
+
+export function circuitConfirmCopy(action: CircuitLifecycleAction): ConfirmCopy {
+  return CIRCUIT_CONFIRM_COPY[action]
+}
+
+export function circuitLifecycleBlock(action: CircuitLifecycleAction, circuit: Pick<Circuit, 'stages'>): string | null {
+  if (action === 'publish' && circuit.stages.length === 0) return 'Crie ao menos uma etapa antes de publicar o circuito.'
+  if ((action === 'finish' || action === 'archive') && openStages(circuit).length > 0) {
+    return 'Encerre ou cancele todas as etapas antes.'
+  }
+  return null
+}
+
+export function circuitSportLocked(circuit: Pick<Circuit, 'stages'> | null): boolean {
+  return circuit !== null && circuit.stages.length > 0
+}
+
+export function circuitReadOnlyReason(circuit: Pick<Circuit, 'status' | 'archived_at'>): string | null {
+  if (circuit.archived_at) return 'Circuito arquivado não aceita mudanças.'
+  if (circuit.status === 'finished') return 'Temporada encerrada. Reabra a temporada para mudar o circuito.'
+  return null
+}
+
+export function bestResultsOptions(current: string, stagesTotal: number): number[] {
+  const limit = Math.max(10, stagesTotal, Number(current) || 0)
+  return Array.from({ length: Math.min(limit, 100) }, (_, index) => index + 1)
+}
+
+export function stageScoringNote(stage: Pick<CircuitStage, 'status'>, category: Pick<CircuitStageCategory, 'draw_status' | 'archived_at'>): string | null {
+  if (stage.status !== 'finished' || categoryScores(category)) return null
+  return category.archived_at ? 'Não pontuou: categoria arquivada.' : 'Não pontuou: a chave não foi concluída.'
 }

@@ -20,6 +20,7 @@ import { CategoryManager } from './CategoryManager'
 import { ChampionshipActionsMenu } from './ChampionshipActionsMenu'
 import { ChampionshipOverview } from './ChampionshipOverview'
 import { ChampionshipSettings } from './ChampionshipSettings'
+import { CircuitStageBadge } from './CircuitStageBadge'
 import { CompetitionPanel } from './CompetitionPanel'
 import { ParticipantsPanel } from './ParticipantsPanel'
 import { PlatformBlockNotice } from './PlatformBlockNotice'
@@ -91,6 +92,7 @@ export function ChampionshipDetail({
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-left text-[14px] font-normal text-slate-500">
             <span>Período: {formatChampionshipPeriod(championship.starts_at, championship.ends_at)}</span>
           </p>
+          {championship.circuit_stage && <CircuitStageBadge arenaId={arenaId} stage={championship.circuit_stage} />}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {headerActions.publicPage && (

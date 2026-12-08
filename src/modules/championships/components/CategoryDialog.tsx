@@ -26,6 +26,12 @@ const FORMAT_CHOICES: { value: string; format: ChampionshipFormat; legs: LeagueL
   { value: 'round_robin', format: 'round_robin', legs: 1 },
   { value: 'round_robin:2', format: 'round_robin', legs: 2 },
 ]
+const STAGE_FORMATS: ChampionshipFormat[] = ['single_elimination', 'groups_knockout', 'round_robin']
+const COMPOSITION_CHOICES = [
+  { value: 'single', label: 'Individual', description: 'Um atleta por inscrição.' },
+  { value: 'double', label: 'Dupla', description: 'Dois atletas por inscrição.' },
+  { value: 'team', label: 'Equipe', description: `De ${TEAM_SIZE_MIN} a ${TEAM_SIZE_MAX} atletas, com nome da equipe.` },
+] as const
 
 function formatChoiceValue(draft: Pick<CategoryDraft, 'format' | 'legs'>): string {
   return draft.format === 'round_robin' && draft.legs === 2 ? 'round_robin:2' : draft.format
@@ -44,6 +50,18 @@ interface CategoryDialogProps {
 function initialDraft(championship: Championship, category: ChampionshipCategory | null, sports: SportOption[]): CategoryDraft {
   if (category) return categoryDraftFrom(category)
   const draft = emptyCategoryDraft(championship.participation_mode, championship.categories.length)
+  const stage = championship.circuit_stage
+  if (stage) {
+    const only = stage.categories.length === 1 ? stage.categories[0] : null
+    return {
+      ...draft,
+      sportId: stage.sport_id,
+      circuitCategoryId: only?.id ?? '',
+      composition: only?.composition ?? draft.composition,
+      name: only?.name ?? draft.name,
+      format: STAGE_FORMATS.includes(draft.format) ? draft.format : 'single_elimination',
+    }
+  }
   const usedSports = championship.categories.filter(item => !item.archived_at).map(item => item.sport_id)
   const sportId = usedSports[usedSports.length - 1] ?? (sports.length === 1 ? sports[0].id : '')
   return { ...draft, sportId }
@@ -71,9 +89,30 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
   const returnLeg = formatChoiceValue(draft) === 'round_robin:2'
   const sport = sports.find(item => item.id === draft.sportId)
   const lockedByEntries = Boolean(category && category.occupied > 0)
+  const stage = championship.circuit_stage ?? null
+  const formatChoices = stage ? FORMAT_CHOICES.filter(item => STAGE_FORMATS.includes(item.format)) : FORMAT_CHOICES
+  const compositionChoices = stage ? COMPOSITION_CHOICES.filter(item => item.value !== 'team') : COMPOSITION_CHOICES
   const change = (patch: Partial<CategoryDraft>) => setDraft(current => ({ ...current, ...patch }))
 
+  function chooseCircuitCategory(id: string) {
+    const chosen = stage?.categories.find(item => item.id === id)
+    if (!chosen) {
+      change({ circuitCategoryId: '' })
+      return
+    }
+    setDraft(current => ({
+      ...current,
+      circuitCategoryId: chosen.id,
+      composition: chosen.composition,
+      name: current.name.trim() ? current.name : chosen.name,
+    }))
+  }
+
   async function save() {
+    if (stage && !draft.circuitCategoryId) {
+      toast.error('Escolha a categoria do circuito.')
+      return
+    }
     const validation = validateCategoryDraft(draft)
     if (!validation.ok) {
       toast.error(validation.error)
@@ -99,12 +138,39 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
         void save()
       }}
     >
+      {stage && (
+        <Field
+          label="Categoria do circuito"
+          htmlFor="category-circuit-category"
+          className="max-w-md"
+          hint={lockedByEntries ? 'Não muda com inscrições ativas.' : 'Os pontos desta categoria entram no ranking escolhido.'}
+        >
+          <NativeSelect
+            id="category-circuit-category"
+            value={draft.circuitCategoryId}
+            disabled={saving || lockedByEntries}
+            onChange={event => chooseCircuitCategory(event.target.value)}
+            className={selectClass}
+          >
+            <option value="">Escolha a categoria do circuito</option>
+            {stage.categories.map(item => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.composition === 'single' ? 'Individual' : 'Dupla'}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
       <div className="grid gap-5 md:grid-cols-2">
-        <Field label="Esporte" htmlFor="category-sport" hint={lockedByEntries ? 'Não muda com inscrições ativas.' : undefined}>
+        <Field
+          label="Esporte"
+          htmlFor="category-sport"
+          hint={stage ? 'Toda etapa usa a modalidade do circuito.' : lockedByEntries ? 'Não muda com inscrições ativas.' : undefined}
+        >
           <NativeSelect
             id="category-sport"
             value={draft.sportId}
-            disabled={saving || lockedByEntries}
+            disabled={saving || lockedByEntries || stage !== null}
             onChange={event => change({ sportId: event.target.value, levelId: '' })}
             className={selectClass}
           >
@@ -160,18 +226,17 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
         </Field>
       </div>
 
-      <Field label="Composição" hint={lockedByEntries ? 'Não muda com inscrições ativas.' : undefined}>
+      <Field
+        label="Composição"
+        hint={stage ? 'Segue a categoria do circuito.' : lockedByEntries ? 'Não muda com inscrições ativas.' : undefined}
+      >
         <ChoiceCards
           name="Composição"
-          columns={3}
+          columns={stage ? 2 : 3}
           value={draft.composition}
-          disabled={saving || lockedByEntries}
+          disabled={saving || lockedByEntries || stage !== null}
           onChange={composition => change({ composition })}
-          options={[
-            { value: 'single', label: 'Individual', description: 'Um atleta por inscrição.' },
-            { value: 'double', label: 'Dupla', description: 'Dois atletas por inscrição.' },
-            { value: 'team', label: 'Equipe', description: `De ${TEAM_SIZE_MIN} a ${TEAM_SIZE_MAX} atletas, com nome da equipe.` },
-          ]}
+          options={[...compositionChoices]}
         />
       </Field>
 
@@ -262,7 +327,7 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
             }}
             className={selectClass}
           >
-            {FORMAT_CHOICES.map(item => (
+            {formatChoices.map(item => (
               <option key={item.value} value={item.value}>
                 {formatLabel(item.format, item.legs)}
               </option>
