@@ -41,6 +41,14 @@ test('RPC errors only surface messages the backend owns', () => {
   assert.equal(errors.championshipErrorMessage({ code: 'XX000', message: 'relation "private.x" does not exist' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
   assert.equal(errors.championshipErrorMessage({ code: '23505', message: 'duplicate key value violates', details: 'Key (id)=(1)' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
   assert.equal(errors.championshipErrorMessage(null), errors.CHAMPIONSHIP_GENERIC_ERROR)
+  for (const [code, details, message] of [
+    ['23514', 'category_composition_changed', 'A composição da categoria mudou; esta inscrição não pode ser confirmada.'],
+    ['22023', 'invalid_team_name', 'O nome da equipe deve ter até 60 caracteres.'],
+    ['55000', 'not_team', 'Esta inscrição não é de equipe.'],
+    ['55000', 'registration_cancelled', 'Esta inscrição foi cancelada.'],
+  ]) {
+    assert.equal(errors.championshipErrorMessage({ code, message, details }), message)
+  }
 })
 
 test('action failures never leak unexpected errors', () => {
@@ -185,6 +193,30 @@ test('category drafts reject inconsistent rules', () => {
   )
 })
 
+test('team categories carry a size from 3 to 12 and other compositions send none', () => {
+  const result = overrides => payload.validateCategoryDraft(categoryDraft(overrides))
+  assert.equal(payload.emptyCategoryDraft('free').teamSize, '4')
+  assert.equal(result({ composition: 'team' }).payload.team_size, 4)
+  assert.equal(result({ composition: 'team', teamSize: '3' }).payload.team_size, 3)
+  assert.equal(result({ composition: 'team', teamSize: '12' }).payload.team_size, 12)
+  assert.equal(result({ composition: 'team', teamSize: '2' }).error, 'O número de atletas por equipe deve estar entre 3 e 12.')
+  assert.equal(result({ composition: 'team', teamSize: '13' }).error, 'O número de atletas por equipe deve estar entre 3 e 12.')
+  assert.equal(result({ composition: 'team', teamSize: '' }).error, 'Informe de 3 a 12 atletas por equipe.')
+  assert.equal(result({ composition: 'double', teamSize: '7' }).payload.team_size, null)
+  assert.equal(result({ composition: 'single', teamSize: '' }).payload.team_size, null)
+  assert.equal(payload.categoryPayloadSchema.safeParse({ ...result({ composition: 'double' }).payload, team_size: 4 }).error.issues[0].message, 'Atletas por equipe só valem para categorias de equipe.')
+  assert.equal(payload.categoryDraftFrom({ ...savedTeamCategory(), team_size: 9 }).teamSize, '9')
+  assert.equal(payload.categoryDraftFrom({ ...savedTeamCategory(), composition: 'double', team_size: null }).teamSize, '4')
+})
+
+function savedTeamCategory() {
+  return {
+    sport_id: SPORT, name: 'Equipes', division: 'open', level_id: null, min_age: null, max_age: null, composition: 'team', team_size: 5,
+    capacity: 8, min_entries: null, fee: '0.00', cash_hold_hours: null, registration_opens_at: null, registration_closes_at: null,
+    format: 'single_elimination', format_config: { sets_to_win: 1, decider: 'set', third_place: false, games_per_set: 6 }, position: 0,
+  }
+}
+
 test('saved categories hydrate back into the same payload', () => {
   const saved = {
     sport_id: SPORT,
@@ -250,8 +282,33 @@ test('action inputs require a reason and valid ids', () => {
   assert.equal(payload.cancelChampionshipInputSchema.safeParse({ championshipId: id, expectedRevision: 3, reason: '   ', refundPaid: true }).success, false)
   assert.equal(payload.cancelChampionshipInputSchema.safeParse({ championshipId: id, expectedRevision: 3, reason: 'Chuva', refundPaid: true }).success, true)
   assert.equal(payload.cancelRegistrationInputSchema.safeParse({ registrationId: id, reason: 'x'.repeat(501), refund: false }).success, false)
-  assert.equal(payload.entryInputSchema.safeParse({ categoryId: id, athleteIds: [id, id, id], operationId: id, paymentMethodId: null }).success, false)
-  assert.equal(payload.entryInputSchema.safeParse({ categoryId: id, athleteIds: [id], operationId: 'nope', paymentMethodId: null }).success, false)
+  assert.equal(payload.entryInputSchema.safeParse({ categoryId: id, athleteIds: [id], teamName: null, operationId: id, paymentMethodId: null }).success, true)
+  assert.equal(payload.entryInputSchema.safeParse({ categoryId: id, athleteIds: [id, id, id], teamName: null, operationId: id, paymentMethodId: null }).success, false)
+  assert.equal(payload.entryInputSchema.safeParse({ categoryId: id, athleteIds: [id], teamName: null, operationId: 'nope', paymentMethodId: null }).success, false)
+})
+
+test('box office entries take up to 12 distinct athletes and an optional team name of up to 60 characters', () => {
+  const ids = count => Array.from({ length: count }, (_, index) => `6a24953d-d08a-4e0f-af5c-${String(index + 1).padStart(12, '0')}`)
+  const parse = overrides =>
+    payload.entryInputSchema.safeParse({ categoryId: ids(1)[0], athleteIds: ids(4), teamName: 'Os Imbatíveis', operationId: ids(1)[0], paymentMethodId: null, ...overrides })
+  assert.equal(parse({ athleteIds: ids(12) }).success, true)
+  assert.equal(parse({ athleteIds: ids(13) }).success, false)
+  assert.equal(parse({ athleteIds: [...ids(3), ids(1)[0]] }).success, false)
+  assert.equal(parse({ athleteIds: [...ids(3), ids(1)[0]] }).error.issues[0].message, 'Cada atleta só pode aparecer uma vez na inscrição.')
+  assert.equal(parse({ teamName: '  Os Imbatíveis  ' }).data.teamName, 'Os Imbatíveis')
+  assert.equal(parse({ teamName: 'é'.repeat(60) }).success, true)
+  assert.equal(parse({ teamName: 'é'.repeat(61) }).error.issues[0].message, 'O nome da equipe deve ter até 60 caracteres.')
+  assert.equal(parse({ teamName: '🏐'.repeat(60) }).success, true)
+  assert.equal(parse({ teamName: undefined }).success, false)
+})
+
+test('team name correction needs a revision and a non-blank name', () => {
+  const id = '6a24953d-d08a-4e0f-af5c-fdcebc4a759f'
+  const parse = teamName => payload.renameTeamInputSchema.safeParse({ registrationId: id, expectedRevision: 2, teamName })
+  assert.equal(parse(' Novo nome ').data.teamName, 'Novo nome')
+  assert.equal(parse('   ').error.issues[0].message, 'Dê um nome à equipe.')
+  assert.equal(parse('x'.repeat(61)).error.issues[0].message, 'O nome da equipe deve ter até 60 caracteres.')
+  assert.equal(payload.renameTeamInputSchema.safeParse({ registrationId: id, expectedRevision: 0, teamName: 'A' }).success, false)
 })
 
 test('publish checklist blocks only on required items', () => {

@@ -10,6 +10,7 @@ import { observeServerAction } from '@/lib/observability/server'
 import { ARENA_TERMS_VERSION } from '@/modules/terms/arena-terms'
 import { ChampionshipPixError, invokeChampionshipPix, type ChampionshipPixRequest } from '@/modules/championships/pix-edge'
 import { ticketPurchaseInputSchema } from '@/modules/championships/ticketing-payload'
+import { TEAM_NAME_MAX, TEAM_SIZE_MAX } from '@/modules/championships/composition'
 import { ATHLETE_SESSION_REQUIRED_MESSAGE, AthleteEventsError, orderPaymentErrorMessage, paymentErrorMessage } from './errors'
 import { EVENTS_MY_REGISTRATIONS, authCallbackPath, championshipPath, isUuid, paymentPath, postAuthPath, ticketOrderPaymentPath } from './paths'
 import { isPaymentMethod, type PaymentMethod } from './payment-phase'
@@ -188,7 +189,8 @@ export async function findPartnerAction(categoryId: string, email: string): Prom
 export async function registerEntryAction(input: {
   championshipId: string
   categoryId: string
-  partnerId: string | null
+  partnerIds: string[]
+  teamName: string | null
   operationId: string
 }): Promise<AthleteActionResult<RegistrationWriteResult>> {
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'register_entry' })
@@ -196,16 +198,27 @@ export async function registerEntryAction(input: {
     if (!isUuid(input.championshipId) || !isUuid(input.categoryId) || !isUuid(input.operationId)) {
       return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
     }
-    if (input.partnerId !== null && !isUuid(input.partnerId)) {
-      return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    if (!validPartnerIds(input.partnerIds)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    const teamName = typeof input.teamName === 'string' ? input.teamName.trim() || null : null
+    if (teamName !== null && [...teamName].length > TEAM_NAME_MAX) {
+      return finish(observer, { success: false, error: `O nome da equipe deve ter até ${TEAM_NAME_MAX} caracteres.` })
     }
-    const registration = await registerChampionshipEntry(input.categoryId, input.partnerId ? [input.partnerId] : [], input.operationId)
+    const registration = await registerChampionshipEntry(input.categoryId, input.partnerIds, input.operationId, teamName)
     revalidatePath(championshipPath(input.championshipId))
     revalidatePath(EVENTS_MY_REGISTRATIONS)
     return finish(observer, { success: true, data: registration })
   } catch (error) {
     return fail(observer, 'register_entry', error, 'Não foi possível concluir a inscrição. Tente novamente.')
   }
+}
+
+function validPartnerIds(partnerIds: unknown): partnerIds is string[] {
+  return (
+    Array.isArray(partnerIds) &&
+    partnerIds.length < TEAM_SIZE_MAX &&
+    partnerIds.every(id => typeof id === 'string' && isUuid(id)) &&
+    new Set(partnerIds).size === partnerIds.length
+  )
 }
 
 export async function cancelRegistrationAction(registrationId: string, reason: string | null): Promise<AthleteActionResult<MyRegistration>> {

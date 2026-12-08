@@ -18,6 +18,7 @@ export interface RegistrationFilters {
 export interface RegistrationRowActions {
   confirmCash: boolean
   cancel: boolean
+  rename: boolean
 }
 
 export function holdExpired(registration: HoldSource, now = Date.now()): boolean {
@@ -71,12 +72,14 @@ export function pageItems<T>(items: T[], page: number, pageSize: number): T[] {
 }
 
 export function registrationRowActions(
-  registration: Pick<ChampionshipRegistration, 'status' | 'payment_status'>,
+  registration: Pick<ChampionshipRegistration, 'status' | 'payment_status' | 'team_name'>,
   categoryLocked: boolean,
 ): RegistrationRowActions {
-  if (categoryLocked) return { confirmCash: false, cancel: false }
+  const rename = Boolean(registration.team_name) && registration.status !== 'cancelled'
+  if (categoryLocked) return { confirmCash: false, cancel: false, rename }
   return {
     confirmCash: registration.payment_status === 'pending' && (registration.status === 'pending_payment' || registration.status === 'expired'),
     cancel: registration.status === 'confirmed' || registration.status === 'pending_payment',
+    rename,
   }
 }

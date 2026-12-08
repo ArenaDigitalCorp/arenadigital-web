@@ -2736,6 +2736,7 @@ export type Database = {
           registration_opens_at: string | null
           revision: number
           sport_id: string
+          team_size: number | null
           updated_at: string
         }
         Insert: {
@@ -2762,6 +2763,7 @@ export type Database = {
           registration_opens_at?: string | null
           revision?: number
           sport_id: string
+          team_size?: number | null
           updated_at?: string
         }
         Update: {
@@ -2788,6 +2790,7 @@ export type Database = {
           registration_opens_at?: string | null
           revision?: number
           sport_id?: string
+          team_size?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -3534,6 +3537,7 @@ export type Database = {
           seed: number | null
           source: string
           status: string
+          team_name: string | null
           updated_at: string
         }
         Insert: {
@@ -3559,6 +3563,7 @@ export type Database = {
           seed?: number | null
           source: string
           status: string
+          team_name?: string | null
           updated_at?: string
         }
         Update: {
@@ -3584,6 +3589,7 @@ export type Database = {
           seed?: number | null
           source?: string
           status?: string
+          team_name?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -8058,6 +8064,14 @@ export type Database = {
         Args: { p_window_id: string }
         Returns: Json
       }
+      rename_championship_team: {
+        Args: {
+          p_expected_revision: number
+          p_registration_id: string
+          p_team_name: string
+        }
+        Returns: Json
+      }
       reopen_championship: {
         Args: { p_championship_id: string; p_expected_revision: number }
         Returns: Json
@@ -8504,6 +8518,7 @@ export type Database = {
           p_category_id: string
           p_operation_id: string
           p_payment_method_id?: string
+          p_team_name?: string
         }
         Returns: Json
       }
@@ -10007,6 +10022,7 @@ export type Database = {
           p_category_id: string
           p_operation_id: string
           p_partner_athlete_ids: string[]
+          p_team_name?: string
         }
         Returns: Json
       }

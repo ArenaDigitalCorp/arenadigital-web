@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils'
 import { archiveChampionshipCategoryAction } from '../actions'
 import { categoryLocked } from '../competition'
 import { formatChampionshipDate } from '../datetime'
-import { COMPOSITION_LABEL, DIVISION_LABEL, FORMAT_LABEL, REGISTRATION_STATE_LABEL, REGISTRATION_STATE_TONE, occupancyLabel } from '../labels'
+import { compositionLabel } from '../composition'
+import { DIVISION_LABEL, FORMAT_LABEL, REGISTRATION_STATE_LABEL, REGISTRATION_STATE_TONE, occupancyLabel } from '../labels'
 import type { Championship, ChampionshipCategory, SportOption } from '../types'
 import { CategoryDialog } from './CategoryDialog'
 
@@ -101,7 +102,7 @@ export function CategoryManager({ arenaId, championship, sports, onChange, showO
                   <td className={arenaDataTable.td}>
                     <div className="font-semibold text-arena-navy-800">{category.name}</div>
                     <div className="text-xs text-arena-navy-800/60">
-                      {[DIVISION_LABEL[category.division ?? 'open'], COMPOSITION_LABEL[category.composition], category.level_name, ageLabel(category)]
+                      {[DIVISION_LABEL[category.division ?? 'open'], compositionLabel(category), category.level_name, ageLabel(category)]
                         .filter(Boolean)
                         .join(' · ')}
                     </div>

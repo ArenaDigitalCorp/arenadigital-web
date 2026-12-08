@@ -4,7 +4,7 @@ export type ChampionshipStatus = 'draft' | 'published' | 'in_progress' | 'finish
 export type LocationKind = 'arena' | 'other' | 'to_confirm'
 export type ParticipationMode = 'free' | 'paid'
 export type Division = 'male' | 'female' | 'mixed' | 'open'
-export type Composition = 'single' | 'double'
+export type Composition = 'single' | 'double' | 'team'
 export type ChampionshipFormat = 'single_elimination' | 'round_robin' | 'groups_knockout' | 'repechage' | 'double_elimination'
 export type CategoryRegistrationState = 'open' | 'soon' | 'closed' | 'sold_out' | 'archived'
 export type RegistrationStatus = 'pending_payment' | 'confirmed' | 'cancelled' | 'expired'
@@ -332,6 +332,7 @@ export interface ChampionshipCategory {
   min_age: number | null
   max_age: number | null
   composition: Composition
+  team_size: number | null
   capacity: number | null
   min_entries: number | null
   fee: number
@@ -381,6 +382,7 @@ export interface ChampionshipRegistration {
   cancel_reason: string | null
   revision: number
   label: string
+  team_name: string | null
   transaction_id: string | null
   pix: RegistrationPixSummary | null
   members: RegistrationMember[]
@@ -553,6 +555,7 @@ export interface CategoryCompetition {
     name: string
     format: ChampionshipFormat
     composition: Composition
+    team_size?: number | null
     division: Division | null
     sport_name: string | null
     draw_status: DrawStatus
@@ -639,7 +642,7 @@ export interface ChampionshipSchedule {
   courts: ScheduleCourt[]
   windows: ScheduleWindow[]
   matches: ScheduleMatch[]
-  hidden_knockout_matches: HiddenKnockoutMatch[]
+  hidden_knockout_matches?: HiddenKnockoutMatch[]
 }
 
 export interface ScheduleItem {

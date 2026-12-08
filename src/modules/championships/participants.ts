@@ -1,7 +1,7 @@
 import { normalizeString } from '@/lib/utils'
 import { MAX_SEED } from './payload'
 import { isActiveRegistration } from './registrations'
-import type { Championship, ChampionshipCategory, ChampionshipRegistration } from './types'
+import type { Championship, ChampionshipCategory, ChampionshipRegistration, Composition } from './types'
 
 const UNSEEDED = Number.MAX_SAFE_INTEGER
 
@@ -77,6 +77,12 @@ export function seedLockReason(
   return null
 }
 
+const PARTICIPANT_COLUMN_LABEL: Record<Composition, string> = {
+  single: 'Atleta',
+  double: 'Dupla',
+  team: 'Equipe',
+}
+
 export function participantColumnLabel(category: Pick<ChampionshipCategory, 'composition'>): string {
-  return category.composition === 'double' ? 'Dupla' : 'Atleta'
+  return PARTICIPANT_COLUMN_LABEL[category.composition]
 }

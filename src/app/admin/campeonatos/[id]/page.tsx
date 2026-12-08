@@ -210,7 +210,9 @@ export default async function PlatformChampionshipPage({ params }: { params: Pro
                           <p className="text-xs text-slate-500">
                             {[
                               category.sport_name,
-                              label(COMPOSITION_LABEL, category.composition),
+                              category.composition === "team" && category.team_size
+                                ? `Equipe de ${category.team_size}`
+                                : label(COMPOSITION_LABEL, category.composition),
                               label(DIVISION_LABEL, category.division),
                             ]
                               .filter(Boolean)
