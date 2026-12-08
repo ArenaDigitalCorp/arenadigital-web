@@ -291,5 +291,14 @@ test('placement labels separate participation from absence', () => {
   assert.equal(view.placementLabel(1, true), '1º lugar')
   assert.equal(view.placementLabel(null, true), 'Participação')
   assert.equal(view.placementLabel(null, false), 'Não disputou')
+  assert.equal(view.placementLabel(9, false), 'Não disputou')
   assert.equal(view.tiebreakSummary(['firsts', 'last_stage']), 'Total de pontos › Mais primeiros lugares › Melhor colocação na última etapa')
+})
+
+test('a ranking cell strikes through only a played result that was discarded, and an absence never looks like a discard', () => {
+  assert.deepEqual(plain(view.rankingCell({ placement: 2, played: true, points: 80, counted: true })), { kind: 'counted', title: '2º lugar', points: 80 })
+  assert.deepEqual(plain(view.rankingCell({ placement: 5, played: true, points: 35, counted: false })), { kind: 'discarded', title: '5º lugar · descartado', points: 35 })
+  assert.deepEqual(plain(view.rankingCell({ placement: 9, played: false, points: 0, counted: false })), { kind: 'absent', title: 'Não disputou' })
+  assert.deepEqual(plain(view.rankingCell({ placement: null, played: false, points: 0, counted: false })), { kind: 'absent', title: 'Não disputou' })
+  assert.deepEqual(plain(view.rankingCell(undefined)), { kind: 'absent', title: 'Não disputou' })
 })

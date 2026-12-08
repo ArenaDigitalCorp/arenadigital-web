@@ -10,7 +10,7 @@ import {
   COMPOSITION_CHOICE_LABEL,
   categoryPoints,
   countedStagesTotal,
-  placementLabel,
+  rankingCell,
   rankingTrend,
   rankingTrendLabel,
   tiebreakSummary,
@@ -215,23 +215,23 @@ function RankingTable({ ranking, category }: { ranking: CircuitRanking; category
                   <span className="line-clamp-1 min-w-[160px] font-semibold text-arena-navy-800">{athleteName(row)}</span>
                 </td>
                 {ranking.stages.map(stage => {
-                  const result = results.get(stage.championship_id)
-                  if (!result || (!result.played && result.placement === null)) {
+                  const cell = rankingCell(results.get(stage.championship_id))
+                  if (cell.kind === 'absent') {
                     return (
-                      <td key={stage.championship_id} className={cn(arenaDataTable.td, 'text-center text-arena-navy-800/30')} title="Não disputou">
+                      <td key={stage.championship_id} className={cn(arenaDataTable.td, 'text-center text-arena-navy-800/30')} title={cell.title}>
                         —
                       </td>
                     )
                   }
-                  const label = placementLabel(result.placement, result.played)
+                  const discarded = cell.kind === 'discarded'
                   return (
                     <td
                       key={stage.championship_id}
-                      className={cn(arenaDataTable.td, 'text-center tabular-nums', !result.counted && 'text-arena-navy-800/40 line-through')}
-                      title={result.counted ? label : `${label} · descartado`}
+                      className={cn(arenaDataTable.td, 'text-center tabular-nums', discarded && 'text-arena-navy-800/40 line-through')}
+                      title={cell.title}
                     >
-                      {points(result.points)}
-                      {!result.counted && <span className="sr-only"> (descartado)</span>}
+                      {points(cell.points)}
+                      {discarded && <span className="sr-only"> (descartado)</span>}
                     </td>
                   )
                 })}

@@ -5,6 +5,7 @@ import type {
   Circuit,
   CircuitListItem,
   CircuitRankingCategory,
+  CircuitRankingResult,
   CircuitRankingRow,
   CircuitStage,
   CircuitStageCategory,
@@ -160,8 +161,20 @@ export function tiebreakSummary(tiebreakers: CircuitTiebreaker[]): string {
 }
 
 export function placementLabel(placement: number | null, played: boolean): string {
-  if (placement !== null) return `${placement}º lugar`
-  return played ? 'Participação' : 'Não disputou'
+  if (!played) return 'Não disputou'
+  return placement === null ? 'Participação' : `${placement}º lugar`
+}
+
+export type RankingCell =
+  | { kind: 'absent'; title: string }
+  | { kind: 'counted' | 'discarded'; title: string; points: number }
+
+export function rankingCell(result: Pick<CircuitRankingResult, 'placement' | 'played' | 'points' | 'counted'> | undefined): RankingCell {
+  if (!result?.played) return { kind: 'absent', title: placementLabel(null, false) }
+  const label = placementLabel(result.placement, true)
+  return result.counted
+    ? { kind: 'counted', title: label, points: result.points }
+    : { kind: 'discarded', title: `${label} · descartado`, points: result.points }
 }
 
 export function stageStartIssue(startsAtLocal: string, circuit: Pick<Circuit, 'season_starts_on' | 'season_ends_on'>): string | null {
