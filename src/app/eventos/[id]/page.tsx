@@ -9,6 +9,7 @@ import { formatChampionshipPeriod } from '@/modules/championships/datetime'
 import { ChampionshipStatusBadge } from '@/modules/championships/components/ChampionshipStatusBadge'
 import type { CategoryRegistrationState, PublicTicketType } from '@/modules/championships/types'
 import { CategoryCard } from '@/modules/athlete-events/components/CategoryCard'
+import { FinalEligibilityNotice } from '@/modules/athlete-events/components/FinalEligibilityNotice'
 import { ChampionshipCover } from '@/modules/athlete-events/components/ChampionshipCover'
 import { ShareActions } from '@/modules/athlete-events/components/ShareActions'
 import { wideContainer } from '@/modules/athlete-events/components/styles'
@@ -288,6 +289,11 @@ export default async function ChampionshipPage({ params }: PageProps) {
             </DetailSection>
 
             <DetailSection title={`Categorias (${categories.length})`} icon={Users} id="categorias">
+              {championship.final_eligibility && (
+                <div className="mb-4">
+                  <FinalEligibilityNotice eligibility={championship.final_eligibility} />
+                </div>
+              )}
               {championship.max_entries_per_athlete && (
                 <p className="-mt-2 mb-2 text-xs text-arena-navy-800/55">
                   Cada atleta pode se inscrever em até {championship.max_entries_per_athlete}{' '}

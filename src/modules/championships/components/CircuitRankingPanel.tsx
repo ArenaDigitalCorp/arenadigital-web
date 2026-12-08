@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, ArrowDown, ArrowUp, BarChart3, Loader2, Minus, RefreshCw, Sparkles, Trophy } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, BarChart3, Flag, Loader2, Minus, RefreshCw, Sparkles, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { arenaDataTable } from '@/lib/arena-data-table'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,7 @@ import {
   weightLabel,
   type RankingTrend,
 } from '../circuit-view'
+import { finalEligibilityNotes, finalEligibilityRule, finalForecast, finalForecastHeadline, type FinalForecast } from '../final-eligibility'
 import { KpiCard, PanelEmpty, SectionCard } from './panel-ui'
 
 const pointsFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
@@ -72,6 +73,7 @@ export function CircuitRankingPanel({
 
   const category = ranking.categories.find(item => item.id === selectedId) ?? ranking.categories[0]
   const final = circuit.status === 'finished'
+  const forecast = finalForecast(circuit.stages)
 
   return (
     <div className="space-y-6">
@@ -116,6 +118,8 @@ export function CircuitRankingPanel({
 
       <RankingKpis circuit={circuit} ranking={ranking} category={category} />
 
+      {forecast && <FinalForecastCard forecast={forecast} category={category} />}
+
       <SectionCard
         title={`${final ? 'Ranking final' : 'Ranking parcial'} · ${category.name}`}
         description={
@@ -159,6 +163,32 @@ function RankingKpis({ circuit, ranking, category }: { circuit: Circuit; ranking
       <KpiCard label="Líder" value={<span className="line-clamp-1 text-lg">{leaderValue}</span>} detail={leaderDetail} />
       <KpiCard label="Pontuação acumulada" value={points(categoryPoints(category))} detail="soma de todos os atletas" />
     </div>
+  )
+}
+
+function FinalForecastCard({ forecast, category }: { forecast: FinalForecast; category: CircuitRankingCategory }) {
+  return (
+    <section
+      aria-label="Previsão da grande final"
+      className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 shadow-sm"
+    >
+      <div className="flex items-start gap-3">
+        <Flag className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden />
+        <div className="min-w-0 space-y-1">
+          <p className="font-heading text-lg font-bold text-arena-navy-800">
+            {finalForecastHeadline(forecast.eligibility, category.rows)} para a grande final em {category.name}
+          </p>
+          <p className="text-sm text-arena-navy-800/70">
+            Critério de {forecast.stage.name}: {finalEligibilityRule(forecast.eligibility)}. A conta usa o ranking de hoje e muda a cada etapa concluída.
+          </p>
+          <ul className="list-disc space-y-0.5 pl-4 text-xs text-arena-navy-800/60">
+            {finalEligibilityNotes(forecast.eligibility, category.composition).map(note => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
   )
 }
 

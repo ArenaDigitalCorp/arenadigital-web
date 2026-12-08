@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Archive, CalendarRange, Layers, Lock, Plus, Trophy } from 'lucide-react'
+import { Archive, CalendarRange, Info, Layers, Lock, Pencil, Plus, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -15,15 +15,20 @@ import {
   circuitWritable,
   countedStagesTotal,
   finishedStagesCount,
+  newStageBlockedReason,
+  stageFinalEditable,
+  stageFinalLockedReason,
   stageScoringNote,
   stageWeightEditable,
   weightLabel,
   weightOptions,
 } from '../circuit-view'
 import { formatChampionshipDateTime } from '../datetime'
+import { finalEligibilityLabel, finalEligibilityOf } from '../final-eligibility'
 import { STATUS_LABEL, STATUS_TONE } from '../labels'
 import { badgeClass } from './ChampionshipStatusBadge'
 import { PanelEmpty, SectionCard } from './panel-ui'
+import { StageFinalDialog } from './StageFinalDialog'
 
 const primaryButton = 'bg-arena-button hover:bg-arena-button-hover text-white font-semibold shadow-sm'
 
@@ -42,6 +47,8 @@ export function CircuitStagesPanel({
 }) {
   const base = `/dashboard/campeonatos/${arenaId}`
   const [savingStage, setSavingStage] = useState<string | null>(null)
+  const [finalStageId, setFinalStageId] = useState<string | null>(null)
+  const finalStage = circuit.stages.find(stage => stage.championship_id === finalStageId && stageFinalEditable(circuit, stage)) ?? null
   const writable = circuitWritable(circuit)
 
   async function saveWeight(stage: CircuitStage, weightPercent: number) {
@@ -88,6 +95,7 @@ export function CircuitStagesPanel({
       </Link>
     </Button>
   ) : undefined
+  const blockedReason = newStageBlockedReason(circuit)
 
   if (circuit.stages.length === 0) {
     return (
@@ -108,6 +116,12 @@ export function CircuitStagesPanel({
       description={`${finishedStagesCount(circuit)} de ${countedStagesTotal(circuit)} etapa(s) concluída(s). O peso multiplica os pontos da etapa.`}
       actions={newStage}
     >
+      {blockedReason && (
+        <p className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          {blockedReason}
+        </p>
+      )}
       <div className="relative overflow-x-auto">
         <table className={arenaDataTable.table}>
           <thead>
@@ -116,6 +130,7 @@ export function CircuitStagesPanel({
               <th className={arenaDataTable.th}>Data</th>
               <th className={arenaDataTable.th}>Situação</th>
               <th className={arenaDataTable.th}>Peso</th>
+              <th className={arenaDataTable.th}>Grande final</th>
               <th className={arenaDataTable.th}>Categorias</th>
             </tr>
           </thead>
@@ -137,11 +152,6 @@ export function CircuitStagesPanel({
                   <td className={arenaDataTable.td}>
                     <span className="inline-flex flex-wrap items-center gap-1">
                       <span className={cn(badgeClass, STATUS_TONE[stage.status])}>{STATUS_LABEL[stage.status]}</span>
-                      {stage.is_final && (
-                        <span className={cn(badgeClass, 'gap-1 bg-amber-100 text-amber-800')}>
-                          <Trophy className="h-3 w-3" /> Grande final
-                        </span>
-                      )}
                       {stage.blocked_at && (
                         <span className={cn(badgeClass, 'gap-1 bg-red-600 text-white')}>
                           <Lock className="h-3 w-3" /> Bloqueada
@@ -174,6 +184,15 @@ export function CircuitStagesPanel({
                     )}
                   </td>
                   <td className={arenaDataTable.td}>
+                    <StageFinalCell
+                      stage={stage}
+                      editable={stageFinalEditable(circuit, stage)}
+                      lockedReason={stageFinalLockedReason(circuit, stage)}
+                      disabled={savingStage !== null}
+                      onEdit={() => setFinalStageId(stage.championship_id)}
+                    />
+                  </td>
+                  <td className={arenaDataTable.td}>
                     <div className="flex min-w-[180px] flex-wrap gap-1">
                       {stage.categories.length === 0 && <span className="text-xs text-arena-navy-800/45">Sem categoria</span>}
                       {stage.categories.map(category => {
@@ -202,8 +221,66 @@ export function CircuitStagesPanel({
         </table>
       </div>
       <p className="mt-3 text-xs text-arena-navy-800/50">
-        Peso 1 é o normal; 1,5 vale 50% a mais. O peso muda até a etapa ser concluída ou cancelada. Categoria riscada não pontuou na etapa.
+        Peso 1 é o normal; 1,5 vale 50% a mais. O peso muda até a etapa ser concluída ou cancelada. A grande final e o critério de inscrição mudam só com a etapa em
+        rascunho. Categoria riscada não pontuou na etapa.
       </p>
+      <StageFinalDialog
+        arenaId={arenaId}
+        circuit={circuit}
+        stage={finalStage}
+        onClose={() => setFinalStageId(null)}
+        onChanged={onChanged}
+        onReload={onReload}
+      />
     </SectionCard>
+  )
+}
+
+function StageFinalCell({
+  stage,
+  editable,
+  lockedReason,
+  disabled,
+  onEdit,
+}: {
+  stage: CircuitStage
+  editable: boolean
+  lockedReason: string | null
+  disabled: boolean
+  onEdit: () => void
+}) {
+  const label = stage.is_final ? finalEligibilityLabel(finalEligibilityOf(stage)) : null
+  return (
+    <div className="flex min-w-[150px] flex-col items-start gap-1">
+      {label ? (
+        <span className={cn(badgeClass, 'gap-1 bg-amber-100 text-amber-800')}>
+          <Trophy className="h-3 w-3" aria-hidden /> Grande final · {label}
+        </span>
+      ) : (
+        <span className="text-xs text-arena-navy-800/45">Não</span>
+      )}
+      {editable ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs font-semibold text-arena-button"
+          disabled={disabled}
+          aria-label={`Alterar grande final de ${stage.name || stage.code}`}
+          onClick={onEdit}
+        >
+          <Pencil className="mr-1 h-3 w-3" aria-hidden /> Alterar
+        </Button>
+      ) : (
+        label &&
+        lockedReason && (
+          <span className="inline-flex items-center gap-1 text-[11px] text-arena-navy-800/45" title={lockedReason}>
+            <Lock className="h-3 w-3" aria-hidden />
+            Travada
+            <span className="sr-only">: {lockedReason}</span>
+          </span>
+        )
+      )}
+    </div>
   )
 }

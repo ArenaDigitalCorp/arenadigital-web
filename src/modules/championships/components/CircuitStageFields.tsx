@@ -4,9 +4,11 @@ import Link from 'next/link'
 import { Medal } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import type { StageFinalDraft } from '../circuit-payload'
 import type { Circuit } from '../circuit-types'
 import { seasonLabel, weightLabel, weightOptions } from '../circuit-view'
 import { Field, inputClass, selectClass, Section } from './form'
+import { StageFinalFields } from './StageFinalFields'
 
 export function CircuitStageFields({
   circuit,
@@ -16,6 +18,8 @@ export function CircuitStageFields({
   weightPercent,
   weightEditable,
   onWeight,
+  final,
+  onFinal,
   disabled,
 }: {
   circuit: Pick<Circuit, 'name' | 'code' | 'season_starts_on' | 'season_ends_on'>
@@ -25,6 +29,8 @@ export function CircuitStageFields({
   weightPercent: number
   weightEditable: boolean
   onWeight: (value: number) => void
+  final: StageFinalDraft
+  onFinal: (draft: StageFinalDraft) => void
   disabled: boolean
 }) {
   return (
@@ -72,6 +78,13 @@ export function CircuitStageFields({
           </NativeSelect>
         </Field>
       </div>
+      <StageFinalFields
+        id="circuit-stage"
+        draft={final}
+        onChange={onFinal}
+        disabled={disabled || !weightEditable}
+        lockedReason={weightEditable ? null : 'A grande final e o critério de classificação mudam na aba Etapas do circuito, com a etapa em rascunho.'}
+      />
     </Section>
   )
 }

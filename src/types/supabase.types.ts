@@ -2939,6 +2939,8 @@ export type Database = {
           championship_id: string
           circuit_id: string
           created_at: string
+          final_eligibility: string | null
+          final_eligibility_value: number | null
           is_final: boolean
           weight_percent: number
         }
@@ -2947,6 +2949,8 @@ export type Database = {
           championship_id: string
           circuit_id: string
           created_at?: string
+          final_eligibility?: string | null
+          final_eligibility_value?: number | null
           is_final?: boolean
           weight_percent?: number
         }
@@ -2955,6 +2959,8 @@ export type Database = {
           championship_id?: string
           circuit_id?: string
           created_at?: string
+          final_eligibility?: string | null
+          final_eligibility_value?: number | null
           is_final?: boolean
           weight_percent?: number
         }

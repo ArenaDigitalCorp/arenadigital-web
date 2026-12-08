@@ -24,11 +24,18 @@ const OWN_DETAILS = new Set([
   'championship_not_published',
   'circuit_archived',
   'circuit_category_composition',
+  'circuit_category_has_registrations',
   'circuit_category_in_stage',
   'circuit_category_in_use',
   'circuit_category_required',
+  'circuit_final_criterion_locked',
+  'circuit_final_criterion_not_final',
   'circuit_final_exists',
+  'circuit_final_locked',
+  'circuit_final_no_ranking',
   'circuit_final_order',
+  'circuit_final_published',
+  'circuit_final_stages_open',
   'circuit_finished',
   'circuit_last_stage',
   'circuit_not_archivable',
@@ -51,6 +58,7 @@ const OWN_DETAILS = new Set([
   'draw_not_found',
   'entry_closed',
   'entry_limit',
+  'final_not_eligible',
   'free_championship_ticketing',
   'holder_name_required',
   'invalid_buyer',
@@ -62,6 +70,7 @@ const OWN_DETAILS = new Set([
   'invalid_draw',
   'invalid_fee_mode',
   'invalid_fee_value',
+  'invalid_final_eligibility',
   'invalid_format_config',
   'invalid_operation',
   'invalid_page',
@@ -191,7 +200,7 @@ export function toChampionshipActionError(error: RpcErrorLike): ChampionshipActi
 function actionFailure(error: ChampionshipActionError): ChampionshipFailure {
   const failure: ChampionshipFailure = { success: false, error: error.message }
   if (error.detail === 'stale_revision') failure.code = 'stale'
-  if (error.detail === 'circuit_category_in_use') failure.code = error.detail
+  if (error.detail === 'circuit_category_in_use' || error.detail === 'circuit_category_has_registrations') failure.code = error.detail
   if (error.detail === 'downstream_result_dependency') {
     failure.code = error.detail
     if (error.hint && UUID_PATTERN.test(error.hint)) failure.blockingMatchId = error.hint

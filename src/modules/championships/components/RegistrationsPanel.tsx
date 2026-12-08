@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { paginationPages } from '@/modules/athletes/lib/pagination-pages'
 import { categoryLocked } from '../competition'
 import { formatChampionshipDateTime } from '../datetime'
+import { finalEligibilityOf } from '../final-eligibility'
 import {
   ONLINE_PAYMENT_STATUS_TONE,
   PAYMENT_STATUS_LABEL,
@@ -221,6 +222,7 @@ export function RegistrationsPanel({
         arenaId={arenaId}
         categories={openCategories}
         paymentMethods={paymentMethods}
+        finalEligibility={championship.circuit_stage ? finalEligibilityOf(championship.circuit_stage) : null}
         onDone={onChanged}
       />
       <ConfirmCashDialog

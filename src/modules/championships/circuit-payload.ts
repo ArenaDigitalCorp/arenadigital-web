@@ -1,6 +1,15 @@
 import { z } from 'zod'
 import { championshipPayloadSchema } from './payload'
-import type { Circuit, CircuitCategory, CircuitComposition, CircuitScoring, CircuitTiebreaker } from './circuit-types'
+import type {
+  Circuit,
+  CircuitCategory,
+  CircuitComposition,
+  CircuitScoring,
+  CircuitStage,
+  CircuitTiebreaker,
+  FinalEligibilityKind,
+} from './circuit-types'
+import { finalEligibilityOf } from './final-eligibility'
 
 export const CIRCUIT_TIEBREAKERS: CircuitTiebreaker[] = ['firsts', 'last_stage', 'stages_played']
 export const CIRCUIT_LIFECYCLE_ACTIONS = ['publish', 'finish', 'reopen', 'archive'] as const
@@ -117,11 +126,113 @@ export const circuitStageWeightInputSchema = z.object({
   weightPercent,
 })
 
+export const FINAL_ELIGIBILITY_MAX: Record<FinalEligibilityKind, number> = { top_n: 1024, min_points: 100_000_000 }
+
+const FINAL_ELIGIBILITY_RANGE_MESSAGE: Record<FinalEligibilityKind, string> = {
+  top_n: 'O número de classificados deve estar entre 1 e 1024.',
+  min_points: 'A pontuação mínima deve estar entre 1 e 100.000.000.',
+}
+
+const FINAL_ELIGIBILITY_MISSING_MESSAGE: Record<FinalEligibilityKind, string> = {
+  top_n: 'Informe quantos atletas se classificam.',
+  min_points: 'Informe a pontuação mínima.',
+}
+
+const FINAL_ELIGIBILITY_WHOLE_MESSAGE: Record<FinalEligibilityKind, string> = {
+  top_n: 'O número de classificados precisa ser um número inteiro.',
+  min_points: 'A pontuação mínima precisa ser um número inteiro.',
+}
+
+function finalEligibilityValue(kind: FinalEligibilityKind) {
+  return z
+    .number({ error: FINAL_ELIGIBILITY_WHOLE_MESSAGE[kind] })
+    .int(FINAL_ELIGIBILITY_WHOLE_MESSAGE[kind])
+    .min(1, FINAL_ELIGIBILITY_RANGE_MESSAGE[kind])
+    .max(FINAL_ELIGIBILITY_MAX[kind], FINAL_ELIGIBILITY_RANGE_MESSAGE[kind])
+}
+
+export const finalEligibilitySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('top_n'), value: finalEligibilityValue('top_n') }).strict(),
+  z.object({ kind: z.literal('min_points'), value: finalEligibilityValue('min_points') }).strict(),
+])
+
+export const circuitStageFinalSchema = z
+  .object({
+    isFinal: z.boolean(),
+    eligibility: finalEligibilitySchema.nullable(),
+  })
+  .strict()
+  .refine(value => value.isFinal || value.eligibility === null, {
+    message: 'Só a grande final tem critério de classificação.',
+  })
+
+export type CircuitStageFinal = z.infer<typeof circuitStageFinalSchema>
+
+export const NOT_FINAL: CircuitStageFinal = { isFinal: false, eligibility: null }
+
+export interface CircuitStageFinalPayload {
+  is_final: boolean
+  final_eligibility: FinalEligibilityKind | null
+  final_eligibility_value: number | null
+}
+
+export function circuitStageFinalPayload(final: CircuitStageFinal): CircuitStageFinalPayload {
+  const eligibility = final.isFinal ? final.eligibility : null
+  return {
+    is_final: final.isFinal,
+    final_eligibility: eligibility?.kind ?? null,
+    final_eligibility_value: eligibility?.value ?? null,
+  }
+}
+
+export const circuitStageFinalInputSchema = z.object({
+  circuitId: z.guid(),
+  championshipId: z.guid(),
+  expectedRevision: revision,
+  final: circuitStageFinalSchema,
+})
+
 export const createCircuitStageInputSchema = z.object({
   circuitId: z.guid(),
   weightPercent,
+  final: circuitStageFinalSchema,
   payload: championshipPayloadSchema,
 })
+
+export function stageFinalFrom(stage: Pick<CircuitStage, 'is_final' | 'final_eligibility' | 'final_eligibility_value'>): CircuitStageFinal {
+  return { isFinal: stage.is_final, eligibility: finalEligibilityOf(stage) }
+}
+
+export type FinalEligibilityChoice = 'free' | FinalEligibilityKind
+
+export interface StageFinalDraft {
+  isFinal: boolean
+  choice: FinalEligibilityChoice
+  value: string
+}
+
+export const EMPTY_STAGE_FINAL_DRAFT: StageFinalDraft = { isFinal: false, choice: 'free', value: '' }
+
+export function stageFinalDraftFrom(final: CircuitStageFinal): StageFinalDraft {
+  if (!final.isFinal) return EMPTY_STAGE_FINAL_DRAFT
+  if (!final.eligibility) return { isFinal: true, choice: 'free', value: '' }
+  return { isFinal: true, choice: final.eligibility.kind, value: String(final.eligibility.value) }
+}
+
+export function validateStageFinalDraft(draft: StageFinalDraft): Validation<CircuitStageFinal> {
+  if (!draft.isFinal) return { ok: true, payload: NOT_FINAL }
+  if (draft.choice === 'free') return { ok: true, payload: { isFinal: true, eligibility: null } }
+  if (draft.value.trim() === '') return { ok: false, error: FINAL_ELIGIBILITY_MISSING_MESSAGE[draft.choice] }
+  return validate(circuitStageFinalSchema, { isFinal: true, eligibility: { kind: draft.choice, value: wholeNumber(draft.value) } })
+}
+
+export function sameStageFinal(left: CircuitStageFinal, right: CircuitStageFinal): boolean {
+  return (
+    left.isFinal === right.isFinal &&
+    (left.eligibility?.kind ?? null) === (right.eligibility?.kind ?? null) &&
+    (left.eligibility?.value ?? null) === (right.eligibility?.value ?? null)
+  )
+}
 
 export interface CircuitDraft {
   name: string

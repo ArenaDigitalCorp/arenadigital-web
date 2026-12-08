@@ -1,3 +1,4 @@
+import type { FinalEligibility } from '@/modules/championships/circuit-types'
 import type {
   CategoryCompetition,
   CategoryRegistrationState,
@@ -96,6 +97,7 @@ export interface PublicChampionshipDetail {
   }
   categories: PublicCategory[]
   ticketing?: PublicTicketing
+  final_eligibility?: FinalEligibility | null
 }
 
 export interface PublicTicketing {
