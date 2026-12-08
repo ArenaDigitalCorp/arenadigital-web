@@ -33,6 +33,13 @@ const COMPOSITION_CHOICES = [
   { value: 'team', label: 'Equipe', description: `De ${TEAM_SIZE_MIN} a ${TEAM_SIZE_MAX} atletas, com nome da equipe.` },
 ] as const
 
+const CIRCUIT_CATEGORY_LOCKED = 'Não muda depois que a categoria recebe inscrições, mesmo canceladas ou vencidas. Crie outra categoria.'
+
+function categoryHasRegistrations(championship: Championship, category: ChampionshipCategory | null): boolean {
+  if (!category) return false
+  return category.occupied > 0 || championship.registrations.some(registration => registration.category_id === category.id)
+}
+
 function formatChoiceValue(draft: Pick<CategoryDraft, 'format' | 'legs'>): string {
   return draft.format === 'round_robin' && draft.legs === 2 ? 'round_robin:2' : draft.format
 }
@@ -89,6 +96,8 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
   const returnLeg = formatChoiceValue(draft) === 'round_robin:2'
   const sport = sports.find(item => item.id === draft.sportId)
   const lockedByEntries = Boolean(category && category.occupied > 0)
+  const [circuitRefused, setCircuitRefused] = useState(false)
+  const circuitLocked = circuitRefused || categoryHasRegistrations(championship, category)
   const stage = championship.circuit_stage ?? null
   const formatChoices = stage ? FORMAT_CHOICES.filter(item => STAGE_FORMATS.includes(item.format)) : FORMAT_CHOICES
   const compositionChoices = stage ? COMPOSITION_CHOICES.filter(item => item.value !== 'team') : COMPOSITION_CHOICES
@@ -123,6 +132,11 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
     setSaving(false)
     if (!result.success) {
       toast.error(result.error)
+      if (category && result.code === 'circuit_category_has_registrations') {
+        const original = categoryDraftFrom(category)
+        change({ circuitCategoryId: original.circuitCategoryId, composition: original.composition })
+        setCircuitRefused(true)
+      }
       return
     }
     toast.success(category ? 'Categoria atualizada.' : 'Categoria criada.')
@@ -143,12 +157,12 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
           label="Categoria do circuito"
           htmlFor="category-circuit-category"
           className="max-w-md"
-          hint={lockedByEntries ? 'Não muda com inscrições ativas.' : 'Os pontos desta categoria entram no ranking escolhido.'}
+          hint={circuitLocked ? CIRCUIT_CATEGORY_LOCKED : 'Os pontos desta categoria entram no ranking escolhido.'}
         >
           <NativeSelect
             id="category-circuit-category"
             value={draft.circuitCategoryId}
-            disabled={saving || lockedByEntries}
+            disabled={saving || circuitLocked}
             onChange={event => chooseCircuitCategory(event.target.value)}
             className={selectClass}
           >

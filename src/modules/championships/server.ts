@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { toChampionshipActionError, type RpcErrorLike } from './errors'
 import type { DrawPayload } from './bracket/generate'
 import type { CategoryPayload, ChampionshipPayload } from './payload'
-import type { CircuitCategoryPayload, CircuitPayload } from './circuit-payload'
+import type { CircuitCategoryPayload, CircuitPayload, CircuitStageFinalPayload } from './circuit-payload'
 import type { Circuit, CircuitListItem, CircuitRanking, CircuitScoring } from './circuit-types'
 import type {
   CategoryCompetition,
@@ -145,11 +145,11 @@ type RpcDefinitions = {
   delete_championship_circuit_category: [{ p_category_id: string; p_expected_revision: number }, Circuit]
   save_championship_circuit_scoring: [{ p_circuit_id: string; p_expected_revision: number; p_scoring: CircuitScoring }, Circuit]
   create_championship_circuit_stage: [
-    { p_circuit_id: string; p_payload: ChampionshipPayload & { weight_percent: number; is_final: boolean; categories: [] } },
+    { p_circuit_id: string; p_payload: ChampionshipPayload & CircuitStageFinalPayload & { weight_percent: number; categories: [] } },
     Championship,
   ]
   save_championship_circuit_stage: [
-    { p_championship_id: string; p_expected_revision: number; p_payload: { weight_percent: number } },
+    { p_championship_id: string; p_expected_revision: number; p_payload: { weight_percent: number } | CircuitStageFinalPayload },
     Circuit,
   ]
   publish_championship_circuit: [{ p_circuit_id: string; p_expected_revision: number }, Circuit]

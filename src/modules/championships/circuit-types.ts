@@ -3,6 +3,12 @@ import type { ChampionshipFormat, ChampionshipStatus, DrawStatus, LocationKind }
 export type CircuitStatus = 'draft' | 'published' | 'finished'
 export type CircuitComposition = 'single' | 'double'
 export type CircuitTiebreaker = 'firsts' | 'last_stage' | 'stages_played'
+export type FinalEligibilityKind = 'top_n' | 'min_points'
+
+export interface FinalEligibility {
+  kind: FinalEligibilityKind
+  value: number
+}
 
 export interface CircuitScoring {
   table: number[]
@@ -42,6 +48,8 @@ export interface CircuitStage {
   revision: number
   weight_percent: number
   is_final: boolean
+  final_eligibility?: FinalEligibilityKind | null
+  final_eligibility_value?: number | null
   categories: CircuitStageCategory[]
 }
 
@@ -146,6 +154,8 @@ export interface ChampionshipCircuitLink {
   season_ends_on: string
   weight_percent: number
   is_final: boolean
+  final_eligibility?: FinalEligibilityKind | null
+  final_eligibility_value?: number | null
   categories: { id: string; name: string; composition: CircuitComposition; position: number }[]
 }
 
