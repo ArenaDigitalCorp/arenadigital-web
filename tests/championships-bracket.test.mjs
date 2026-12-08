@@ -295,7 +295,8 @@ test('competition labels describe sources, feeders, phases and the csv export', 
   assert.equal(competition.slotLabel(semi2, 'a', matches), '1º do Grupo A')
   assert.equal(competition.slotLabel(semi2, 'b', matches), 'Sem adversário')
   assert.equal(competition.slotLabel(final, 'b', matches), 'Vencedor do jogo 2')
-  assert.equal(competition.slotLabel(third, 'a', matches), 'Perdedor do jogo 1')
+  assert.equal(competition.slotLabel(third, 'a', matches), 'Sem adversário')
+  assert.equal(competition.slotLabel(third, 'b', matches), 'Perdedor do jogo 2')
   assert.deepEqual(matches.map(item => competition.matchPhaseLabel(item, matches)), ['Semifinal', 'Semifinal', 'Final', 'Disputa de 3º lugar'])
   assert.equal(competition.resultLabel(semi1), '6-2')
   assert.equal(competition.winnerLabel(semi1), 'Ana / Bia')
@@ -304,4 +305,191 @@ test('competition labels describe sources, feeders, phases and the csv export', 
   const exported = competition.competitionCsv({ category: { name: 'Masculino A' }, championship: { name: 'Copa' }, groups: [], matches })
   assert.equal(exported.split('\r\n')[1], 'Masculino A;Mata-mata;;Semifinal;1;Ana / Bia;Sem adversário;Encerrada;6-2;Ana / Bia')
   assert.equal(competition.competitionCsvFileName({ category: { name: 'Masculino A' }, championship: { name: 'Copa Verão' } }), 'chave-copa-verao-masculino-a.csv')
+})
+
+function secondChanceDraw(format, count, seed = 'op-1', seeded = false) {
+  const result = draw(format, count, {}, seed, seeded)
+  assert.equal(result.ok, true, `${format} ${count}`)
+  return result.draw.matches
+}
+
+function assertSecondChanceShape(format, count) {
+  const matches = secondChanceDraw(format, count)
+  const size = formats.bracketSize(count)
+  const mainRounds = Math.log2(size)
+  assert.equal(matches.length, format === 'repechage' ? (3 * size) / 2 - 1 : 2 * size - 2)
+  const byKey = new Map(matches.map(match => [match.key, match]))
+  assert.equal(byKey.size, matches.length)
+  assert.equal(new Set(matches.map(match => `${match.bracket}:${match.round}:${match.position}`)).size, matches.length)
+  assert.deepEqual(matches.filter(match => !match.next_winner).map(match => match.key), [generator.GRAND_FINAL_KEY])
+  assert.deepEqual(matches.filter(match => match.bracket === 'final').map(match => match.key), [generator.GRAND_FINAL_KEY])
+  assert.equal(byKey.get(generator.GRAND_FINAL_KEY).round, format === 'repechage' ? mainRounds + 1 : 2 * mainRounds)
+  const firstRound = matches.filter(match => match.bracket === 'main' && match.round === 1)
+  const placed = firstRound.flatMap(match => [match.entry_a, match.entry_b]).filter(Boolean)
+  assert.equal(placed.length, count)
+  assert.equal(new Set(placed).size, count)
+  const feeders = new Map()
+  for (const match of matches) {
+    assert.equal(match.stage, 'knockout')
+    assert.equal(match.group, null)
+    assert.equal(match.source_a, null)
+    assert.equal(match.source_b, null)
+    if (match.bracket === 'main' && match.round === 1) assert.ok(match.entry_a || match.entry_b, `${match.key} has an entry`)
+    else assert.deepEqual([match.entry_a, match.entry_b], [null, null], `${match.key} starts empty`)
+    if (match.next_winner) {
+      const target = byKey.get(match.next_winner.match)
+      const sameBracket = target.bracket === match.bracket && target.round === match.round + 1
+      const toFinal = target.bracket === 'final' && target.round > match.round && match.next_winner.slot === (match.bracket === 'main' ? 'a' : 'b')
+      assert.ok(sameBracket || toFinal, `${match.key} winner flow`)
+    }
+    assert.equal(Boolean(match.next_loser), match.bracket === 'main' && (format === 'double_elimination' || match.round === 1), `${match.key} loser flow`)
+    if (match.next_loser) {
+      const target = byKey.get(match.next_loser.match)
+      assert.equal(target.bracket, 'lower')
+      assert.equal(target.round, Math.max(2, 2 * match.round - 1))
+    }
+    for (const pointer of [match.next_winner, match.next_loser].filter(Boolean)) {
+      const slotKey = `${pointer.match}:${pointer.slot}`
+      assert.equal(feeders.has(slotKey), false, `single feeder for ${slotKey}`)
+      feeders.set(slotKey, match.key)
+    }
+  }
+  for (const match of matches.filter(item => item.round > 1)) {
+    assert.ok(feeders.has(`${match.key}:a`) && feeders.has(`${match.key}:b`), `feeders for ${match.key}`)
+  }
+}
+
+test('repechage and double elimination keep the bracket flow the database checks from 4 to 512 entries', () => {
+  for (let count = 4; count <= 512; count++) {
+    assertSecondChanceShape('repechage', count)
+    assertSecondChanceShape('double_elimination', count)
+  }
+})
+
+test('the main bracket of the new formats is the single elimination draw for the same entries', () => {
+  for (const count of [4, 5, 9, 16, 37]) {
+    for (const seeded of [false, true]) {
+      const single = draw('single_elimination', count, {}, 'op-7', seeded).draw.matches
+      for (const format of ['repechage', 'double_elimination']) {
+        const main = secondChanceDraw(format, count, 'op-7', seeded).filter(match => match.bracket === 'main')
+        const strip = ({ key, round, position, entry_a, entry_b }) => ({ key, round, position, entry_a, entry_b })
+        assert.deepEqual(main.map(strip), single.map(strip))
+        const finalKey = formats.eliminationKey(Math.log2(formats.bracketSize(count)), 1)
+        assert.deepEqual(main.find(match => match.key === finalKey).next_winner, { match: generator.GRAND_FINAL_KEY, slot: 'a' })
+      }
+    }
+  }
+})
+
+test('double elimination drops losers where they cannot meet a first-round rival again before the lower final', () => {
+  for (const size of [8, 16, 64, 512]) {
+    const matches = secondChanceDraw('double_elimination', size)
+    const byKey = new Map(matches.map(match => [match.key, match]))
+    const reach = new Map()
+    const origins = key => {
+      if (reach.has(key)) return reach.get(key)
+      const match = byKey.get(key)
+      const found = new Set(match.bracket === 'main' && match.round === 1 ? [match.position] : [])
+      for (const feeder of matches) {
+        if (feeder.next_winner?.match === key || feeder.next_loser?.match === key) for (const origin of origins(feeder.key)) found.add(origin)
+      }
+      reach.set(key, found)
+      return found
+    }
+    const repeated = matches
+      .filter(match => match.bracket === 'main' && match.round > 1)
+      .filter(match => {
+        const other = matches.find(feeder => feeder.next_winner?.match === match.next_loser.match)
+        const mine = origins(match.key)
+        return [...origins(other.key)].some(origin => mine.has(origin))
+      })
+      .map(match => match.key)
+    assert.deepEqual(repeated, [formats.eliminationKey(Math.log2(size), 1)])
+  }
+})
+
+test('the new formats need 4 to 512 entries and leave the direct-advance notice to the screen', () => {
+  for (const format of ['repechage', 'double_elimination']) {
+    assert.deepEqual(draw(format, 3), { ok: false, error: 'Neste formato, a chave precisa de pelo menos 4 inscrições confirmadas.' })
+    assert.deepEqual(draw(format, 513), { ok: false, error: 'Neste formato, a chave aceita até 512 inscrições confirmadas.' })
+    assert.deepEqual(draw(format, 5).warnings, [])
+  }
+  assert.equal(secondChanceDraw('double_elimination', 512).length, 1022)
+  assert.equal(rulesModule.secondChanceByeNotice('repechage', 0), null)
+  assert.equal(
+    rulesModule.secondChanceByeNotice('repechage', 3),
+    '3 inscrições avançam direto para a 2ª rodada da chave principal, sem jogo na 1ª. A repescagem só recebe quem perde na 1ª rodada; quem avança direto e perde depois não tem segunda chance.',
+  )
+  assert.equal(rulesModule.secondChanceByeNotice('double_elimination', 1), '1 inscrição avança direto para a 2ª rodada da chave principal, sem jogo na 1ª.')
+  assert.equal(rulesModule.isSecondChanceFormat('single_elimination'), false)
+})
+
+function competitionMatches(format, count) {
+  const generated = secondChanceDraw(format, count)
+  const byes = new Set(generated.filter(item => item.round === 1 && !(item.entry_a && item.entry_b)).map(item => item.key))
+  const fedOnlyByByes = key => {
+    const feeders = generated.filter(item => item.next_loser?.match === key)
+    return feeders.length === 2 && feeders.every(item => byes.has(item.key))
+  }
+  return generated.map((item, index) => match({
+    id: item.key,
+    number: index + 1,
+    bracket: item.bracket,
+    round: item.round,
+    position: item.position,
+    entry_a: item.entry_a ? { id: item.entry_a, label: item.entry_a } : null,
+    entry_b: item.entry_b ? { id: item.entry_b, label: item.entry_b } : null,
+    status: item.entry_a && item.entry_b ? 'ready' : byes.has(item.key) || fedOnlyByByes(item.key) ? 'bye' : 'waiting',
+    next_winner: item.next_winner && { match_id: item.next_winner.match, slot: item.next_winner.slot },
+    next_loser: item.next_loser && { match_id: item.next_loser.match, slot: item.next_loser.slot },
+  }))
+}
+
+test('second-chance labels name the main bracket, the repechage rounds and the grand final', () => {
+  const double = competitionMatches('double_elimination', 4)
+  assert.deepEqual(
+    double.map(item => [item.id, competition.matchPhaseLabel(item, double)]),
+    [
+      ['k1-1', 'Chave principal · Semifinal'],
+      ['k1-2', 'Chave principal · Semifinal'],
+      ['k2-1', 'Chave principal · Final'],
+      ['l2-1', 'Repescagem · 1ª rodada'],
+      ['l3-1', 'Repescagem · Final'],
+      ['gf', 'Grande final'],
+    ],
+  )
+  assert.equal(competition.thirdPlaceMatchIds(double).size, 0)
+  assert.equal(competition.slotLabel(double.find(item => item.id === 'l3-1'), 'a', double), 'Perdedor do jogo 3')
+  assert.equal(competition.slotLabel(double.find(item => item.id === 'gf'), 'b', double), 'Vencedor do jogo 5')
+  const repechage = competitionMatches('repechage', 5)
+  const labels = new Map(repechage.map(item => [item.id, competition.matchPhaseLabel(item, repechage)]))
+  assert.equal(labels.get('k1-1'), 'Chave principal · Quartas de final')
+  assert.equal(labels.get('l2-2'), 'Repescagem · 1ª rodada')
+  assert.equal(labels.get('l3-1'), 'Repescagem · Final')
+  assert.equal(competition.directAdvanceCount(repechage), 3)
+  const emptyLower = repechage.find(item => item.id === 'l2-2')
+  assert.deepEqual([competition.slotLabel(emptyLower, 'a', repechage), competition.slotLabel(emptyLower, 'b', repechage)], ['Sem adversário', 'Sem adversário'])
+  assert.equal(emptyLower.status, 'bye')
+  assert.deepEqual([competition.matchStatusLabel(emptyLower), competition.resultLabel(emptyLower)], ['Sem jogo', 'Sem jogo'])
+  const directAdvance = repechage.find(item => item.status === 'bye' && item.entry_a)
+  assert.deepEqual([competition.matchStatusLabel(directAdvance), competition.resultLabel(directAdvance)], ['Avanço direto', 'Avanço direto'])
+  assert.equal(competition.matchStatusLabel(match({ status: 'walkover', outcome: 'double_walkover' })), 'W.O. duplo')
+  const exported = competition.competitionCsv({ category: { name: 'Dupla' }, championship: { name: 'Copa' }, groups: [], matches: double })
+  assert.deepEqual(exported.split('\r\n').slice(1, -1).map(line => line.split(';').slice(1, 4).join(';')), [
+    'Chave principal;;Chave principal · Semifinal',
+    'Chave principal;;Chave principal · Semifinal',
+    'Chave principal;;Chave principal · Final',
+    'Repescagem;;Repescagem · 1ª rodada',
+    'Repescagem;;Repescagem · Final',
+    'Grande final;;Grande final',
+  ])
+})
+
+test('single elimination keeps its labels and third place when matches carry no bracket', () => {
+  const semi = match({ id: 's1', next_winner: { match_id: 'f', slot: 'a' }, next_loser: { match_id: 't', slot: 'a' } })
+  const legacy = [semi, match({ id: 'f', number: 2, round: 2 }), match({ id: 't', number: 3, round: 2, position: 2 })]
+  assert.deepEqual(legacy.map(item => competition.matchPhaseLabel(item, legacy)), ['Semifinal', 'Final', 'Disputa de 3º lugar'])
+  const tagged = legacy.map(item => ({ ...item, bracket: 'main' }))
+  assert.deepEqual(tagged.map(item => competition.matchPhaseLabel(item, tagged)), ['Semifinal', 'Final', 'Disputa de 3º lugar'])
+  assert.equal(competition.hasSecondChance(tagged), false)
 })

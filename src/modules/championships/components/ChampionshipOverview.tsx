@@ -161,7 +161,7 @@ export function ChampionshipOverview({
                 {upcoming.matches.map(match => (
                   <div key={match.id}>
                     <p className="mb-1 text-[11px] font-semibold text-arena-navy-800/50">
-                      {match.category_name} · {schedulePhaseLabel(match, upcoming.schedule.matches)}
+                      {match.category_name} · {schedulePhaseLabel(match, upcoming.schedule)}
                     </p>
                     <UpcomingMatchCard match={match} courtName={upcoming.schedule.courts.find(court => court.id === match.court_id)?.name} />
                   </div>

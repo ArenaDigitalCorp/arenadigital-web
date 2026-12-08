@@ -97,7 +97,7 @@ test('labels qualify the match with its category and phase', () => {
   const semi = match('m1', { round: 1 })
   const third = match('m4', { round: 2, position: 2, third_place: true })
   const group = match('m9', { stage: 'group', round: 2, group_name: 'Grupo B' })
-  const all = [final, semi, third, group]
+  const all = baseSchedule({ matches: [final, semi, third, group], hidden_knockout_matches: [] })
   assert.equal(schedule.matchCode(final), 'Masculino A · Jogo 3')
   assert.equal(schedule.schedulePhaseLabel(final, all), 'Final')
   assert.equal(schedule.schedulePhaseLabel(semi, all), 'Semifinal')
@@ -105,6 +105,90 @@ test('labels qualify the match with its category and phase', () => {
   assert.equal(schedule.schedulePhaseLabel(group, all), 'Grupo B · Rodada 2')
   assert.equal(schedule.sideLabel(match('m5', { entry_a: { id: 'e1', label: 'Ana / Bia' } }), 'a'), 'Ana / Bia')
   assert.equal(schedule.sideLabel(match('m5'), 'b'), 'A definir')
+})
+
+test('second-chance matches show their bracket in the schedule', () => {
+  const all = [
+    match('m1', { round: 1, bracket: 'main' }),
+    match('m2', { round: 1, position: 2, bracket: 'main' }),
+    match('m3', { round: 2, bracket: 'main' }),
+    match('m4', { round: 2, bracket: 'lower' }),
+    match('m5', { round: 3, bracket: 'lower' }),
+    match('m6', { round: 4, bracket: 'final' }),
+    match('m9', { category_id: 'cat-b', category_name: 'Feminino', round: 1, bracket: 'main' }),
+  ]
+  const loaded = baseSchedule({ matches: all, hidden_knockout_matches: [] })
+  assert.deepEqual(all.map(item => schedule.schedulePhaseLabel(item, loaded)), [
+    'Chave principal · Semifinal',
+    'Chave principal · Semifinal',
+    'Chave principal · Final',
+    'Repescagem · 1ª rodada',
+    'Repescagem · Final',
+    'Grande final',
+    'Final',
+  ])
+})
+
+function hidden(item) {
+  return { category_id: item.category_id, stage: item.stage, bracket: item.bracket ?? null, round: item.round }
+}
+
+function splitSchedule(bracket, hiddenIds) {
+  return baseSchedule({
+    matches: bracket.filter(item => !hiddenIds.includes(item.id)),
+    hidden_knockout_matches: bracket.filter(item => hiddenIds.includes(item.id)).map(hidden),
+  })
+}
+
+test('phase labels keep the whole bracket when the schedule hides matches without an opponent or byes', () => {
+  const doubleWalkover = [
+    match('m1', { round: 1, status: 'walkover' }),
+    match('m2', { round: 1, position: 2 }),
+    match('m3', { round: 2, status: 'waiting' }),
+    match('m4', { round: 2, position: 2, status: 'waiting', third_place: true }),
+  ]
+  const repechage = [
+    match('r1', { round: 1, bracket: 'main', status: 'completed' }),
+    match('r2', { round: 1, position: 2, bracket: 'main', status: 'bye' }),
+    match('r3', { round: 2, bracket: 'main' }),
+    match('r4', { round: 2, bracket: 'lower', status: 'waiting' }),
+    match('r5', { round: 3, bracket: 'lower', status: 'waiting' }),
+    match('r6', { round: 4, bracket: 'final', status: 'waiting' }),
+    match('o1', { category_id: 'cat-b', category_name: 'Feminino', round: 1, status: 'bye' }),
+    match('o2', { category_id: 'cat-b', category_name: 'Feminino', round: 2 }),
+  ]
+  for (const [bracket, hiddenIds] of [[doubleWalkover, ['m3', 'm4']], [repechage, ['r2', 'r4', 'o1']]]) {
+    const whole = baseSchedule({ matches: bracket, hidden_knockout_matches: [] })
+    const split = splitSchedule(bracket, hiddenIds)
+    assert.deepEqual(
+      split.matches.map(item => schedule.schedulePhaseLabel(item, split)),
+      split.matches.map(item => schedule.schedulePhaseLabel(item, whole)),
+    )
+  }
+  const afterWalkover = splitSchedule(doubleWalkover, ['m3', 'm4'])
+  assert.equal(schedule.schedulePhaseLabel(doubleWalkover[1], afterWalkover), 'Semifinal')
+  assert.equal(schedule.schedulePhaseLabel(doubleWalkover[1], { matches: afterWalkover.matches, hidden_knockout_matches: [] }), 'Final')
+  const repechageSplit = splitSchedule(repechage, ['r2', 'r4', 'o1'])
+  assert.deepEqual(repechageSplit.matches.map(item => schedule.schedulePhaseLabel(item, repechageSplit)), [
+    'Chave principal · Semifinal',
+    'Chave principal · Final',
+    'Repescagem · Final',
+    'Grande final',
+    'Final',
+  ])
+  assert.equal(schedule.schedulePhaseLabel(doubleWalkover[1], { matches: afterWalkover.matches }), 'Final')
+})
+
+test('distribution and window counts only see the listed matches, never the hidden ones', () => {
+  const loaded = splitSchedule([
+    match('m1', { round: 1, status: 'walkover' }),
+    match('m2', { round: 1, position: 2, court_id: 'c1', scheduled_at: iso('09:00') }),
+    match('m3', { round: 2, status: 'waiting', court_id: 'c1', scheduled_at: iso('10:00') }),
+    match('m4', { round: 2, position: 2, status: 'waiting', third_place: true }),
+  ], ['m3', 'm4'])
+  assert.deepEqual(schedule.distributionCandidates(loaded.matches, false).map(item => item.id), ['m2'])
+  assert.equal(schedule.matchesInWindow(window('c1', '08:00', '12:00'), loaded.matches), 1)
+  assert.equal(loaded.hidden_knockout_matches.length, 2)
 })
 
 test('knockout rounds come after the group rounds of the same category only', () => {
