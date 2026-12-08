@@ -12,6 +12,7 @@ import { uploadChampionshipBanner } from '../banner-upload'
 import type { ChampionshipCatalog } from '../catalog'
 import { createCircuitStageAction } from '../circuit-actions'
 import type { Circuit } from '../circuit-types'
+import { EMPTY_STAGE_FINAL_DRAFT, stageFinalDraftFrom, stageFinalFrom, validateStageFinalDraft } from '../circuit-payload'
 import { DEFAULT_CIRCUIT_WEIGHT } from '../circuit-view'
 import { participationChoiceOf, type ParticipationChoice } from '../labels'
 import {
@@ -90,6 +91,7 @@ export function ChampionshipWizard({
   const [busy, setBusy] = useState<Busy>(null)
   const [attempted, setAttempted] = useState<Set<WizardStepId>>(() => new Set())
   const [stageWeight, setStageWeight] = useState(DEFAULT_CIRCUIT_WEIGHT)
+  const [stageFinal, setStageFinal] = useState(EMPTY_STAGE_FINAL_DRAFT)
   const stageLink = championship?.circuit_stage ?? null
   const season = stageLink ?? stageOf
   const stageCircuitId = stageLink?.circuit_id ?? stageOf?.id ?? null
@@ -139,6 +141,12 @@ export function ChampionshipWizard({
   }
 
   async function saveChampionship(target: Championship | null, payload: ChampionshipPayload): Promise<Championship | null> {
+    const creatingStage = !target && stageOf ? stageOf : null
+    const final = creatingStage ? validateStageFinalDraft(stageFinal) : null
+    if (final && !final.ok) {
+      toast.error(final.error)
+      return null
+    }
     let body = payload
     if (bannerFile) {
       const uploaded = await uploadChampionshipBanner(arenaId, bannerFile)
@@ -149,8 +157,8 @@ export function ChampionshipWizard({
       body = { ...body, banner_url: uploaded.url }
     }
     const result =
-      !target && stageOf
-        ? await createCircuitStageAction(arenaId, { circuitId: stageOf.id, weightPercent: stageWeight, payload: body })
+      creatingStage && final?.ok
+        ? await createCircuitStageAction(arenaId, { circuitId: creatingStage.id, weightPercent: stageWeight, final: final.payload, payload: body })
         : await saveChampionshipAction(arenaId, target?.id ?? null, target?.revision ?? null, body)
     if (!result.success) {
       toast.error(result.error)
@@ -377,6 +385,8 @@ export function ChampionshipWizard({
                     weightPercent={stageLink ? stageLink.weight_percent : stageWeight}
                     weightEditable={!championship}
                     onWeight={setStageWeight}
+                    final={stageLink ? stageFinalDraftFrom(stageFinalFrom(stageLink)) : stageFinal}
+                    onFinal={setStageFinal}
                     disabled={disabled}
                   />
                 )}

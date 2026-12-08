@@ -12,7 +12,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatCurrency } from '@/lib/format'
 import { cancelChampionshipRegistrationAction, confirmChampionshipCashAction, registerChampionshipEntryAction, renameChampionshipTeamAction } from '../actions'
 import { searchChampionshipAthletesAction } from '../catalog'
+import type { FinalEligibility } from '../circuit-types'
 import { compositionLabel, entrySize, teamNameError } from '../composition'
+import { finalEligibilityRule } from '../final-eligibility'
 import { REGISTRATION_STATE_LABEL } from '../labels'
 import { isPaidOnline, onlineRefundChannel, refundableAmount } from '../payments'
 import type { AthleteOption, ChampionshipCategory, ChampionshipRegistration, PaymentMethodOption } from '../types'
@@ -40,6 +42,7 @@ export function NewRegistrationDialog({
   arenaId,
   categories,
   paymentMethods,
+  finalEligibility = null,
   onDone,
 }: {
   open: boolean
@@ -47,6 +50,7 @@ export function NewRegistrationDialog({
   arenaId: string
   categories: ChampionshipCategory[]
   paymentMethods: PaymentMethodOption[]
+  finalEligibility?: FinalEligibility | null
   onDone: () => void
 }) {
   return (
@@ -57,7 +61,16 @@ export function NewRegistrationDialog({
       description="Inscrição feita pela arena. Ela vale mesmo fora da janela de inscrições, desde que haja vaga."
       size="wide"
     >
-      {open && <NewRegistrationForm onOpenChange={onOpenChange} arenaId={arenaId} categories={categories} paymentMethods={paymentMethods} onDone={onDone} />}
+      {open && (
+        <NewRegistrationForm
+          onOpenChange={onOpenChange}
+          arenaId={arenaId}
+          categories={categories}
+          paymentMethods={paymentMethods}
+          finalEligibility={finalEligibility}
+          onDone={onDone}
+        />
+      )}
     </StandardModal>
   )
 }
@@ -67,12 +80,14 @@ function NewRegistrationForm({
   arenaId,
   categories,
   paymentMethods,
+  finalEligibility,
   onDone,
 }: {
   onOpenChange: (open: boolean) => void
   arenaId: string
   categories: ChampionshipCategory[]
   paymentMethods: PaymentMethodOption[]
+  finalEligibility: FinalEligibility | null
   onDone: () => void
 }) {
   const [categoryId, setCategoryId] = useState(categories.length === 1 ? categories[0].id : '')
@@ -132,6 +147,12 @@ function NewRegistrationForm({
         void submit()
       }}
     >
+      {finalEligibility && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Grande final: só entram {finalEligibilityRule(finalEligibility)}. A inscrição pela arena segue o mesmo critério; quem empata no corte também
+          entra, e na dupla os dois atletas precisam atender.
+        </p>
+      )}
       <Field label="Categoria" htmlFor="registration-category">
         <NativeSelect id="registration-category" className={selectClass} value={categoryId} disabled={pending} onChange={event => chooseCategory(event.target.value)}>
           <option value="">Escolha a categoria</option>

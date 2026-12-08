@@ -12,6 +12,7 @@ import type {
   CircuitStatus,
   CircuitTiebreaker,
 } from './circuit-types'
+import type { ChampionshipStatus } from './types'
 
 export const CIRCUIT_WEIGHT_OPTIONS = [50, 100, 150, 200] as const
 export const DEFAULT_CIRCUIT_WEIGHT = 100
@@ -95,8 +96,34 @@ export function stageWeightEditable(circuit: Pick<Circuit, 'status' | 'archived_
   return circuitWritable(circuit) && stage.status !== 'finished' && stage.status !== 'cancelled'
 }
 
-export function canCreateStage(circuit: Pick<Circuit, 'status' | 'archived_at' | 'categories'>): boolean {
-  return circuitWritable(circuit) && circuit.categories.length > 0
+const FINAL_CLOSES_CIRCUIT: ChampionshipStatus[] = ['published', 'in_progress', 'finished']
+
+export function closingFinal(circuit: Pick<Circuit, 'stages'>): CircuitStage | null {
+  return circuit.stages.find(stage => stage.is_final && FINAL_CLOSES_CIRCUIT.includes(stage.status)) ?? null
+}
+
+export function canCreateStage(circuit: Pick<Circuit, 'status' | 'archived_at' | 'categories' | 'stages'>): boolean {
+  return circuitWritable(circuit) && circuit.categories.length > 0 && !closingFinal(circuit)
+}
+
+export function newStageBlockedReason(circuit: Pick<Circuit, 'status' | 'archived_at' | 'stages'>): string | null {
+  if (!circuitWritable(circuit)) return null
+  const final = closingFinal(circuit)
+  if (!final) return null
+  return `A grande final (${final.name || final.code}) já foi publicada. O circuito não aceita etapas novas; se a final for cancelada, volta a aceitar.`
+}
+
+export function stageFinalEditable(circuit: Pick<Circuit, 'status' | 'archived_at'>, stage: Pick<CircuitStage, 'status'>): boolean {
+  return circuitWritable(circuit) && stage.status === 'draft'
+}
+
+export function stageFinalLockedReason(circuit: Pick<Circuit, 'status' | 'archived_at'>, stage: Pick<CircuitStage, 'status' | 'is_final'>): string | null {
+  if (stageFinalEditable(circuit, stage)) return null
+  const readOnly = circuitReadOnlyReason(circuit)
+  if (readOnly) return readOnly
+  return stage.is_final
+    ? 'A grande final e o critério de classificação só mudam com a etapa em rascunho.'
+    : 'A etapa só vira grande final enquanto está em rascunho.'
 }
 
 export function circuitLifecycleActions(circuit: Pick<Circuit, 'status' | 'archived_at' | 'stages'>): CircuitLifecycleAction[] {

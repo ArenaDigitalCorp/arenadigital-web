@@ -35,7 +35,7 @@ const DETAIL_MESSAGE: Record<string, string> = {
   stale_revision: 'A categoria mudou. Recarregue a página e tente novamente.',
 }
 
-const ENTRY_DETAILS = new Set(['invalid_partners', 'invalid_team_name', 'partner_unavailable', 'self_partner'])
+const ENTRY_DETAILS = new Set(['final_not_eligible', 'invalid_partners', 'invalid_team_name', 'partner_unavailable', 'self_partner'])
 
 const ENTRY_OPERATIONS = new Set<AthleteOperation>(['partner', 'register'])
 

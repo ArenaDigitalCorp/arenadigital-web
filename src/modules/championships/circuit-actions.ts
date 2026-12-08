@@ -6,6 +6,8 @@ import {
   circuitInputSchema,
   circuitLifecycleInputSchema,
   circuitScoringInputSchema,
+  circuitStageFinalInputSchema,
+  circuitStageFinalPayload,
   circuitStageWeightInputSchema,
   createCircuitStageInputSchema,
   deleteCircuitCategoryInputSchema,
@@ -173,6 +175,25 @@ export async function saveCircuitStageWeightAction(arenaId: string, input: unkno
   }
 }
 
+export async function saveCircuitStageFinalAction(arenaId: string, input: unknown): Promise<ActionResult<Circuit>> {
+  try {
+    await assertArenaResourceAccess(arenaId, 'championships')
+    const parsed = circuitStageFinalInputSchema.parse(input)
+    const championship = await ownedChampionship(arenaId, parsed.championshipId)
+    if (championship.circuit_stage?.circuit_id !== parsed.circuitId) {
+      throw new ChampionshipActionError(STAGE_NOT_FOUND, 'P0002')
+    }
+    const data = await championshipRpc('save_championship_circuit_stage', {
+      p_championship_id: parsed.championshipId,
+      p_expected_revision: parsed.expectedRevision,
+      p_payload: circuitStageFinalPayload(parsed.final),
+    })
+    return { success: true, data: sameArenaCircuit(arenaId, data) }
+  } catch (error) {
+    return championshipFailure(error, 'Não foi possível salvar a grande final.')
+  }
+}
+
 export async function createCircuitStageAction(arenaId: string, input: unknown): Promise<ActionResult<Championship>> {
   try {
     await assertArenaResourceAccess(arenaId, 'championships')
@@ -180,7 +201,7 @@ export async function createCircuitStageAction(arenaId: string, input: unknown):
     await ownedCircuit(arenaId, parsed.circuitId)
     const data = await championshipRpc('create_championship_circuit_stage', {
       p_circuit_id: parsed.circuitId,
-      p_payload: { ...parsed.payload, weight_percent: parsed.weightPercent, is_final: false, categories: [] },
+      p_payload: { ...parsed.payload, ...circuitStageFinalPayload(parsed.final), weight_percent: parsed.weightPercent, categories: [] },
     })
     if (data.arena_id !== arenaId) throw new ChampionshipActionError(CHAMPIONSHIP_NOT_FOUND, 'P0002')
     return { success: true, data }
