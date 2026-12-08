@@ -255,6 +255,27 @@ test('saved categories hydrate back into the same payload', () => {
   assert.deepEqual(Object.keys(plain(switched.payload.format_config)).sort(), ['decider', 'games_per_set', 'points_win', 'sets_to_win', 'third_place', 'tiebreakers'])
 })
 
+test('league legs travel in the format config of round robin only', () => {
+  assert.equal(payload.emptyCategoryDraft('free').legs, 1)
+  const returnLeg = payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 2, capacity: '40' }))
+  assert.equal(returnLeg.ok, true)
+  assert.equal(returnLeg.payload.format_config.legs, 2)
+  assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'round_robin' })).payload.format_config.legs, 1)
+  const saved = {
+    sport_id: SPORT, name: 'Liga', division: 'open', level_id: null, min_age: null, max_age: null, composition: 'double',
+    capacity: 8, min_entries: null, fee: '0.00', cash_hold_hours: null, registration_opens_at: null, registration_closes_at: null,
+    format: 'round_robin', format_config: { legs: 2, sets_to_win: 1 }, position: 0,
+  }
+  assert.equal(payload.categoryDraftFrom(saved).legs, 2)
+  assert.equal(payload.categoryDraftFrom({ ...saved, format_config: {} }).legs, 1)
+  assert.equal(payload.categoryDraftFrom({ ...saved, format_config: { legs: '2' } }).legs, 1)
+  for (const format of ['groups_knockout', 'single_elimination', 'repechage', 'double_elimination']) {
+    const switched = payload.validateCategoryDraft({ ...payload.categoryDraftFrom(saved), format, capacity: '8' })
+    assert.equal(switched.ok, true, format)
+    assert.equal('legs' in switched.payload.format_config, false, format)
+  }
+})
+
 test('repechage and double elimination need 4 to 512 slots and drop third place', () => {
   for (const format of ['repechage', 'double_elimination']) {
     const error = overrides => payload.validateCategoryDraft(categoryDraft({ format, ...overrides })).error

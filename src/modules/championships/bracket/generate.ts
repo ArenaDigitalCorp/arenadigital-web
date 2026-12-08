@@ -1,7 +1,10 @@
+import { formatLabel } from '../labels'
 import { bracketSize, eliminationKey, roundRobinRounds, singleElimination, type EliminationMatch, type Slot } from './formats'
 import { seededShuffle } from './random'
 import {
   isSecondChanceFormat,
+  leagueLegs,
+  MAX_RETURN_LEG_ENTRIES,
   MAX_SECOND_CHANCE_ENTRIES,
   MIN_SECOND_CHANCE_ENTRIES,
   type ChampionshipFormat,
@@ -202,12 +205,26 @@ function singleEliminationDraw(ordered: DrawEntry[], rules: FormatRules): DrawRe
   return finish({ groups: [], matches: knockoutMatches(bracket, Boolean(rules.third_place), assignEntry) }, [byeWarning(ordered.length)])
 }
 
-function roundRobinDraw(ordered: DrawEntry[]): DrawResult {
-  if (ordered.length > MAX_ROUND_ROBIN_ENTRIES) {
-    return { ok: false, error: `Pontos corridos aceita até ${MAX_ROUND_ROBIN_ENTRIES} inscrições por categoria.` }
+function returnLeg(firstLeg: DrawMatch[]): DrawMatch[] {
+  const rounds = firstLeg.reduce((max, match) => Math.max(max, match.round), 0)
+  return firstLeg.map(match => ({
+    ...match,
+    key: `g1-r${match.round + rounds}-p${match.position}`,
+    round: match.round + rounds,
+    entry_a: match.entry_b,
+    entry_b: match.entry_a,
+  }))
+}
+
+function roundRobinDraw(ordered: DrawEntry[], rules: FormatRules): DrawResult {
+  const legs = leagueLegs(rules)
+  const maxEntries = legs === 2 ? MAX_RETURN_LEG_ENTRIES : MAX_ROUND_ROBIN_ENTRIES
+  if (ordered.length > maxEntries) {
+    return { ok: false, error: `${formatLabel('round_robin', legs)} aceita até ${maxEntries} inscrições por categoria.` }
   }
-  const group: DrawGroup = { key: groupLetter(0), name: 'Pontos corridos', entries: ordered.map(entry => entry.id) }
-  return finish({ groups: [group], matches: groupStageMatches(group, 0) }, [])
+  const group: DrawGroup = { key: groupLetter(0), name: formatLabel('round_robin', legs), entries: ordered.map(entry => entry.id) }
+  const firstLeg = groupStageMatches(group, 0)
+  return finish({ groups: [group], matches: legs === 2 ? [...firstLeg, ...returnLeg(firstLeg)] : firstLeg }, [])
 }
 
 function groupsKnockoutDraw(ordered: DrawEntry[], rules: FormatRules): DrawResult {
@@ -335,7 +352,7 @@ export function generateDraw(input: DrawInput): DrawResult {
   }
   const ordered = orderEntries(input.entries, input.seed)
   if (input.format === 'single_elimination') return singleEliminationDraw(ordered, input.rules)
-  if (input.format === 'round_robin') return roundRobinDraw(ordered)
+  if (input.format === 'round_robin') return roundRobinDraw(ordered, input.rules)
   if (input.format === 'repechage' || input.format === 'double_elimination') return secondChanceDraw(ordered, input.format)
   return groupsKnockoutDraw(ordered, input.rules)
 }

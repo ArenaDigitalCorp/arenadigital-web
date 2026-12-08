@@ -9,10 +9,12 @@ import {
   BRACKET_LABEL,
   bracketRoundLabel,
   directAdvanceCount,
+  groupTitle,
   hasSecondChance,
   isDecided,
   knockoutRoundLabel,
   matchBracket,
+  matchLegs,
   matchPhaseLabel,
   matchStatusLabel,
   maxKnockoutRound,
@@ -184,22 +186,30 @@ export function GroupBlock({
   actions: MatchActions
 }) {
   const matches = competition.matches.filter(match => match.group_id === group.id).sort((first, second) => first.number - second.number)
+  const legs = matchLegs(competition.matches, match => match.group_id ?? '')
+  const returnLeg = matches.filter(match => legs.get(match.id) === 'Returno')
+  const sections = returnLeg.length > 0
+    ? [{ title: 'Turno', matches: matches.filter(match => legs.get(match.id) !== 'Returno') }, { title: 'Returno', matches: returnLeg }]
+    : [{ title: null, matches }]
   return (
     <section className="space-y-4 rounded-lg border border-slate-200 p-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base font-bold text-arena-navy-800">{group.name}</h3>
+        <h3 className="text-base font-bold text-arena-navy-800">{groupTitle(competition, group)}</h3>
         <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', group.complete ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600')}>
           {group.complete ? 'Encerrado' : 'Em andamento'}
         </span>
       </div>
       <StandingsTable group={group} />
-      {matches.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {matches.map(match => (
-            <MatchCard key={match.id} competition={competition} match={match} highlighted={highlightId === match.id} actions={actions} showPhase />
-          ))}
+      {sections.map(section => section.matches.length > 0 && (
+        <div key={section.title ?? 'all'} className="space-y-3">
+          {section.title && <h4 className="text-sm font-semibold text-arena-navy-800">{section.title}</h4>}
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {section.matches.map(match => (
+              <MatchCard key={match.id} competition={competition} match={match} highlighted={highlightId === match.id} actions={actions} showPhase />
+            ))}
+          </div>
         </div>
-      )}
+      ))}
     </section>
   )
 }

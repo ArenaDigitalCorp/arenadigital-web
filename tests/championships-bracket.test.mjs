@@ -213,12 +213,119 @@ test('groups knockout sweep respects group sizes, coverage and crossings', () =>
 test('round robin uses one group and the circle-method rounds', () => {
   const result = draw('round_robin', 5)
   assert.equal(result.ok, true)
-  assert.deepEqual(result.draw.groups.map(group => [group.key, group.name, group.entries.length]), [['A', 'Pontos corridos', 5]])
+  assert.deepEqual(result.draw.groups.map(group => [group.key, group.name, group.entries.length]), [['A', 'Todos contra todos', 5]])
   assert.equal(result.draw.matches.length, 10)
   assert.equal(Math.max(...result.draw.matches.map(match => match.round)), 5)
   assert.ok(result.draw.matches.every(match => match.stage === 'group' && match.group === 'A' && !match.next_winner))
   assert.equal(draw('round_robin', 45).draw.matches.length, 990)
-  assert.deepEqual(draw('round_robin', 46), { ok: false, error: 'Pontos corridos aceita até 45 inscrições por categoria.' })
+  assert.deepEqual(draw('round_robin', 46), { ok: false, error: 'Todos contra todos aceita até 45 inscrições por categoria.' })
+  assert.deepEqual(draw('round_robin', 5, { legs: 1 }), result)
+  assert.deepEqual(draw('round_robin', 5, { legs: '2' }), result)
+})
+
+function pairOf(match) {
+  return [match.entry_a, match.entry_b].sort().join('|')
+}
+
+test('return leg replays the first leg after it, with sides swapped', () => {
+  for (const count of [2, 3, 4, 5, 32]) {
+    const firstLeg = draw('round_robin', count, { legs: 1 })
+    const result = draw('round_robin', count, { legs: 2 })
+    assert.equal(result.ok, true, `${count}`)
+    assert.deepEqual(result.draw.groups.map(group => [group.key, group.name, group.entries.length]), [['A', 'Pontos corridos (turno e returno)', count]])
+    const rounds = Math.max(...firstLeg.draw.matches.map(match => match.round))
+    const turno = result.draw.matches.filter(match => match.round <= rounds)
+    const returno = result.draw.matches.filter(match => match.round > rounds)
+    assert.deepEqual(turno, firstLeg.draw.matches, `${count}`)
+    assert.equal(returno.length, turno.length, `${count}`)
+    assert.equal(result.draw.matches.length, count * (count - 1), `${count}`)
+    assert.equal(new Set(result.draw.matches.map(match => match.key)).size, result.draw.matches.length, `${count}`)
+    for (const match of turno) {
+      const mirror = returno.find(other => other.round === match.round + rounds && other.position === match.position)
+      assert.deepEqual(
+        [mirror.key, mirror.stage, mirror.group, mirror.entry_a, mirror.entry_b, mirror.next_winner],
+        [`g1-r${match.round + rounds}-p${match.position}`, 'group', 'A', match.entry_b, match.entry_a, null],
+        `${count}`,
+      )
+    }
+    const pairs = new Map()
+    for (const match of result.draw.matches) pairs.set(pairOf(match), [...(pairs.get(pairOf(match)) ?? []), match])
+    assert.equal(pairs.size, count * (count - 1) / 2, `${count}`)
+    assert.ok([...pairs.values()].every(([first, second]) => first.round <= rounds && second.round > rounds && first.entry_a === second.entry_b), `${count}`)
+  }
+  assert.equal(draw('round_robin', 32, { legs: 2 }).draw.matches.length, 992)
+  assert.deepEqual(draw('round_robin', 33, { legs: 2 }), { ok: false, error: 'Pontos corridos (turno e returno) aceita até 32 inscrições por categoria.' })
+  assert.deepEqual(draw('round_robin', 6, { legs: 2 }, 'op-7'), draw('round_robin', 6, { legs: 2 }, 'op-7'))
+})
+
+function leagueMatches(result, groupId = 'g-a') {
+  return result.draw.matches.map((match, index) => ({
+    id: match.key,
+    number: index + 1,
+    stage: match.stage,
+    bracket: null,
+    group_id: groupId,
+    round: match.round,
+    position: match.position,
+    status: 'ready',
+    entry_a: { id: match.entry_a, label: match.entry_a },
+    entry_b: { id: match.entry_b, label: match.entry_b },
+    source_a: null,
+    source_b: null,
+    next_winner: null,
+    next_loser: null,
+  }))
+}
+
+test('league labels name the leg only when the pair plays twice', () => {
+  const twoLegs = leagueMatches(draw('round_robin', 4, { legs: 2 }))
+  assert.deepEqual(
+    twoLegs.map(match => competition.matchPhaseLabel(match, twoLegs)),
+    [...[1, 1, 2, 2, 3, 3].map(round => `Turno · Rodada ${round}`), ...[4, 4, 5, 5, 6, 6].map(round => `Returno · Rodada ${round}`)],
+  )
+  const oneLeg = leagueMatches(draw('round_robin', 4))
+  assert.deepEqual(oneLeg.map(match => competition.matchPhaseLabel(match, oneLeg)), ['Rodada 1', 'Rodada 1', 'Rodada 2', 'Rodada 2', 'Rodada 3', 'Rodada 3'])
+  const groups = leagueMatches(draw('groups_knockout', 8, { group_size: 4, qualifiers_per_group: 2 }), 'g').filter(match => match.stage === 'group')
+  assert.ok(groups.every(match => competition.matchPhaseLabel(match, groups) === `Rodada ${match.round}`))
+  const reversed = [...twoLegs].reverse()
+  assert.equal(competition.matchPhaseLabel(reversed[0], reversed), 'Returno · Rodada 6')
+  assert.equal(competition.matchPhaseLabel(reversed.at(-1), reversed), 'Turno · Rodada 1')
+})
+
+test('league titles follow the legs, whatever name the draw stored', () => {
+  const group = { name: 'Pontos corridos' }
+  assert.equal(competition.groupTitle({ category: { format: 'round_robin', rules: rules() } }, group), 'Todos contra todos')
+  assert.equal(competition.groupTitle({ category: { format: 'round_robin', rules: rules({ legs: 1 }) } }, group), 'Todos contra todos')
+  assert.equal(competition.groupTitle({ category: { format: 'round_robin', rules: rules({ legs: 2 }) } }, group), 'Pontos corridos (turno e returno)')
+  assert.equal(competition.groupTitle({ category: { format: 'round_robin', rules: null } }, group), 'Todos contra todos')
+  assert.equal(competition.groupTitle({ category: { format: 'groups_knockout', rules: rules({ legs: 2 }) } }, { name: 'Grupo B' }), 'Grupo B')
+  const matches = leagueMatches(draw('round_robin', 3, { legs: 2 }))
+  const exported = competition.competitionCsv({
+    category: { name: 'Liga', format: 'round_robin', rules: rules({ legs: 2 }) },
+    championship: { name: 'Copa' },
+    groups: [{ id: 'g-a', name: 'Pontos corridos (turno e returno)' }],
+    matches,
+  })
+  const rows = exported.trim().split(/\r?\n/).slice(1).map(line => line.split(';').slice(1, 4))
+  assert.deepEqual(rows.map(row => row.join(' / ')), [
+    'Grupos / Pontos corridos (turno e returno) / Turno · Rodada 1',
+    'Grupos / Pontos corridos (turno e returno) / Turno · Rodada 2',
+    'Grupos / Pontos corridos (turno e returno) / Turno · Rodada 3',
+    'Grupos / Pontos corridos (turno e returno) / Returno · Rodada 4',
+    'Grupos / Pontos corridos (turno e returno) / Returno · Rodada 5',
+    'Grupos / Pontos corridos (turno e returno) / Returno · Rodada 6',
+  ])
+  const legacy = competition.competitionCsv({
+    category: { name: 'Liga', format: 'round_robin', rules: rules() },
+    championship: { name: 'Copa' },
+    groups: [{ id: 'g-a', name: 'Pontos corridos' }],
+    matches: leagueMatches(draw('round_robin', 3)),
+  })
+  assert.deepEqual(legacy.trim().split(/\r?\n/).slice(1).map(line => line.split(';').slice(2, 4).join(' / ')), [
+    'Todos contra todos / Rodada 1',
+    'Todos contra todos / Rodada 2',
+    'Todos contra todos / Rodada 3',
+  ])
 })
 
 test('generator refuses impossible draws before calling the database', () => {

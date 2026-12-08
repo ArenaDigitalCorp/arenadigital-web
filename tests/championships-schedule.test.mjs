@@ -107,6 +107,32 @@ test('labels qualify the match with its category and phase', () => {
   assert.equal(schedule.sideLabel(match('m5'), 'b'), 'A definir')
 })
 
+test('league matches in the schedule name the leg when the pair plays twice', () => {
+  const side = id => ({ id, label: id.toUpperCase() })
+  const league = (id, round, a, b, overrides = {}) =>
+    match(id, { stage: 'group', round, group_name: 'Pontos corridos (turno e returno)', entry_a: side(a), entry_b: side(b), ...overrides })
+  const matches = [
+    league('m1', 1, 'a', 'b'),
+    league('m2', 2, 'b', 'c'),
+    league('m3', 3, 'c', 'a'),
+    league('m4', 4, 'b', 'a'),
+    league('m5', 5, 'c', 'b'),
+    league('m6', 6, 'a', 'c'),
+    league('m7', 1, 'a', 'b', { category_id: 'cat-b', category_name: 'Feminino', group_name: 'Todos contra todos' }),
+  ]
+  const loaded = baseSchedule({ matches, hidden_knockout_matches: [] })
+  assert.deepEqual(matches.map(item => schedule.schedulePhaseLabel(item, loaded)), [
+    'Pontos corridos (turno e returno) · Turno · Rodada 1',
+    'Pontos corridos (turno e returno) · Turno · Rodada 2',
+    'Pontos corridos (turno e returno) · Turno · Rodada 3',
+    'Pontos corridos (turno e returno) · Returno · Rodada 4',
+    'Pontos corridos (turno e returno) · Returno · Rodada 5',
+    'Pontos corridos (turno e returno) · Returno · Rodada 6',
+    'Todos contra todos · Rodada 1',
+  ])
+  assert.deepEqual([...schedule.matchSequence(matches).values()], [1, 2, 3, 4, 5, 6, 1])
+})
+
 test('second-chance matches show their bracket in the schedule', () => {
   const all = [
     match('m1', { round: 1, bracket: 'main' }),

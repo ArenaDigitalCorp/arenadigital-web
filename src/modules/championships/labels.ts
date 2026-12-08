@@ -105,9 +105,15 @@ export const COMPOSITION_LABEL: Record<Composition, string> = {
 export const FORMAT_LABEL: Record<ChampionshipFormat, string> = {
   groups_knockout: 'Fase de grupos + mata-mata',
   single_elimination: 'Mata-mata',
-  round_robin: 'Pontos corridos',
+  round_robin: 'Todos contra todos',
   repechage: 'Mata-mata com repescagem',
   double_elimination: 'Dupla eliminação',
+}
+
+export const RETURN_LEG_FORMAT_LABEL = 'Pontos corridos (turno e returno)'
+
+export function formatLabel(format: ChampionshipFormat, legs?: number | null): string {
+  return format === 'round_robin' && legs === 2 ? RETURN_LEG_FORMAT_LABEL : FORMAT_LABEL[format]
 }
 
 export const REGISTRATION_STATE_LABEL: Record<CategoryRegistrationState, string> = {

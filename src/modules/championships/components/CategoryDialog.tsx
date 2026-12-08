@@ -10,15 +10,26 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { StandardModal } from '@/components/ui/standard-modal'
 import { saveChampionshipCategoryAction } from '../actions'
-import { isSecondChanceFormat, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, SCORING_PRESETS, type ScoringPreset } from '../bracket/rules'
+import { isSecondChanceFormat, MAX_RETURN_LEG_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, SCORING_PRESETS, type LeagueLegs, type ScoringPreset } from '../bracket/rules'
 import { TEAM_SIZE_MAX, TEAM_SIZE_MIN } from '../composition'
-import { DIVISION_LABEL, FORMAT_LABEL } from '../labels'
+import { DIVISION_LABEL, formatLabel } from '../labels'
 import { categoryDraftFrom, emptyCategoryDraft, validateCategoryDraft, type CategoryDraft } from '../payload'
 import type { Championship, ChampionshipCategory, ChampionshipFormat, Division, SportOption } from '../types'
 import { ChoiceCards, Field, inputClass, selectClass } from './form'
 
 const DIVISIONS: Division[] = ['open', 'male', 'female', 'mixed']
-const FORMATS: ChampionshipFormat[] = ['groups_knockout', 'single_elimination', 'repechage', 'double_elimination', 'round_robin']
+const FORMAT_CHOICES: { value: string; format: ChampionshipFormat; legs: LeagueLegs }[] = [
+  { value: 'groups_knockout', format: 'groups_knockout', legs: 1 },
+  { value: 'single_elimination', format: 'single_elimination', legs: 1 },
+  { value: 'repechage', format: 'repechage', legs: 1 },
+  { value: 'double_elimination', format: 'double_elimination', legs: 1 },
+  { value: 'round_robin', format: 'round_robin', legs: 1 },
+  { value: 'round_robin:2', format: 'round_robin', legs: 2 },
+]
+
+function formatChoiceValue(draft: Pick<CategoryDraft, 'format' | 'legs'>): string {
+  return draft.format === 'round_robin' && draft.legs === 2 ? 'round_robin:2' : draft.format
+}
 
 interface CategoryDialogProps {
   open: boolean
@@ -232,17 +243,25 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
       </div>
 
       <div className="space-y-4 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-        <Field label="Formato de disputa" htmlFor="category-format" className="max-w-sm">
+        <Field
+          label="Formato de disputa"
+          htmlFor="category-format"
+          className="max-w-sm"
+          hint={formatChoiceValue(draft) === 'round_robin:2' ? `Até ${MAX_RETURN_LEG_ENTRIES} inscrições. O returno repete os jogos do turno com os lados trocados.` : undefined}
+        >
           <NativeSelect
             id="category-format"
-            value={draft.format}
+            value={formatChoiceValue(draft)}
             disabled={saving}
-            onChange={event => change({ format: event.target.value as ChampionshipFormat })}
+            onChange={event => {
+              const choice = FORMAT_CHOICES.find(item => item.value === event.target.value)
+              if (choice) change({ format: choice.format, legs: choice.legs })
+            }}
             className={selectClass}
           >
-            {FORMATS.map(item => (
-              <option key={item} value={item}>
-                {FORMAT_LABEL[item]}
+            {FORMAT_CHOICES.map(item => (
+              <option key={item.value} value={item.value}>
+                {formatLabel(item.format, item.legs)}
               </option>
             ))}
           </NativeSelect>
