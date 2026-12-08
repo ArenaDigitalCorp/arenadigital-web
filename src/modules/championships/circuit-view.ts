@@ -3,6 +3,7 @@ import type { ConfirmCopy } from './lifecycle'
 import type { CircuitLifecycleAction } from './circuit-payload'
 import type {
   Circuit,
+  CircuitComposition,
   CircuitListItem,
   CircuitRankingCategory,
   CircuitRankingResult,
@@ -181,6 +182,26 @@ export function rankingTrendLabel(trend: RankingTrend, row: Pick<CircuitRankingR
 
 export function categoryPoints(category: Pick<CircuitRankingCategory, 'rows'>): number {
   return category.rows.reduce((sum, row) => sum + row.total, 0)
+}
+
+const pointsFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+
+export function formatPoints(value: number): string {
+  return pointsFormat.format(value)
+}
+
+export function rankingDescription(final: boolean, composition: CircuitComposition): string {
+  const kind = COMPOSITION_CHOICE_LABEL[composition].toLowerCase()
+  return final
+    ? `Classificação final da temporada, ${kind}.`
+    : `Soma dos pontos das etapas concluídas até agora, ${kind}. Muda a cada etapa concluída.`
+}
+
+export function bestResultsNote(bestResults: number | null): string | null {
+  if (bestResults === null) return null
+  return bestResults === 1
+    ? 'Vale o melhor resultado de cada atleta; riscados são descartes.'
+    : `Valem os ${bestResults} melhores resultados de cada atleta; riscados são descartes.`
 }
 
 export function tiebreakSummary(tiebreakers: CircuitTiebreaker[]): string {

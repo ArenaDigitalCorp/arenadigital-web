@@ -426,6 +426,7 @@ test('athlete area covers every expected route', () => {
     'src/app/eventos/[id]/page.tsx',
     'src/app/eventos/[id]/inscricao/page.tsx',
     'src/app/eventos/[id]/chave/page.tsx',
+    'src/app/eventos/circuitos/[id]/page.tsx',
     'src/app/eventos/minhas-inscricoes/page.tsx',
     'src/app/eventos/entrar/page.tsx',
     'src/app/eventos/cadastro/page.tsx',
