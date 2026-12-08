@@ -33,6 +33,7 @@ test('RPC errors only surface messages the backend owns', () => {
   assert.equal(errors.championshipErrorMessage({ code: 'P0002', message: 'Categoria esgotada.', details: 'sold_out' }), 'Categoria esgotada.')
   assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'O campeonato foi alterado por outra pessoa.', details: 'stale_revision' }), 'O campeonato foi alterado por outra pessoa.')
   assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'Publicação bloqueada pela plataforma.', details: 'platform_blocked' }), 'Publicação bloqueada pela plataforma.')
+  assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'O jogo 7 não será disputado: um dos lados ficou sem participante.', details: 'schedule_match_without_opponent' }), 'O jogo 7 não será disputado: um dos lados ficou sem participante.')
   assert.equal(errors.championshipErrorMessage({ code: '40001', message: 'could not serialize access due to concurrent update' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
   assert.equal(errors.championshipErrorMessage({ message: 'Something went wrong' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
   assert.equal(errors.championshipErrorMessage({ code: '42501', message: 'permission denied for function x' }), errors.CHAMPIONSHIP_ACCESS_ERROR)
@@ -220,6 +221,28 @@ test('saved categories hydrate back into the same payload', () => {
   })
   const switched = payload.validateCategoryDraft({ ...payload.categoryDraftFrom(saved), format: 'single_elimination' })
   assert.deepEqual(Object.keys(plain(switched.payload.format_config)).sort(), ['decider', 'games_per_set', 'points_win', 'sets_to_win', 'third_place', 'tiebreakers'])
+})
+
+test('repechage and double elimination need 4 to 512 slots and drop third place', () => {
+  for (const format of ['repechage', 'double_elimination']) {
+    const error = overrides => payload.validateCategoryDraft(categoryDraft({ format, ...overrides })).error
+    assert.equal(error({ capacity: '' }), 'Neste formato, informe de 4 a 512 vagas.')
+    assert.equal(error({ capacity: '3' }), 'Neste formato, informe de 4 a 512 vagas.')
+    assert.equal(error({ capacity: '513' }), 'Neste formato, informe de 4 a 512 vagas.')
+    for (const capacity of ['4', '512']) {
+      const result = payload.validateCategoryDraft(categoryDraft({ format, capacity, thirdPlace: true }))
+      assert.equal(result.ok, true)
+      assert.equal(result.payload.format, format)
+      assert.equal('third_place' in result.payload.format_config, false)
+    }
+    const saved = payload.categoryDraftFrom({
+      sport_id: SPORT, name: 'Dupla', division: 'open', level_id: null, min_age: null, max_age: null, composition: 'single',
+      capacity: 16, min_entries: null, fee: '0.00', cash_hold_hours: null, registration_opens_at: null, registration_closes_at: null,
+      format: 'single_elimination', format_config: { third_place: true, sets_to_win: 1 }, position: 1,
+    })
+    assert.equal('third_place' in payload.validateCategoryDraft({ ...saved, format }).payload.format_config, false)
+  }
+  assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'single_elimination', capacity: '' })).ok, true)
 })
 
 test('action inputs require a reason and valid ids', () => {

@@ -283,7 +283,7 @@ function ScheduleBoard({
         </Section>
       ) : (
         <Section title="Programação das partidas">
-          <ScheduleList matches={matches} conflicts={conflicts} courtName={courtName} canSchedule={canSchedule} onSchedule={setScheduling} />
+          <ScheduleList schedule={schedule} matches={matches} conflicts={conflicts} courtName={courtName} canSchedule={canSchedule} onSchedule={setScheduling} />
         </Section>
       )}
 
@@ -379,7 +379,7 @@ function CalendarGrid({
                     <ScheduleCard
                       key={match.id}
                       match={match}
-                      phase={schedulePhaseLabel(match, matches)}
+                      phase={schedulePhaseLabel(match, schedule)}
                       conflict={conflicts.get(match.id)}
                       loading={openingId === match.id}
                       clickable={isClickable(match)}
@@ -440,12 +440,14 @@ function ScheduleCard({
 }
 
 function ScheduleList({
+  schedule,
   matches,
   conflicts,
   courtName,
   canSchedule,
   onSchedule,
 }: {
+  schedule: ChampionshipSchedule
   matches: ScheduleMatch[]
   conflicts: Map<string, string>
   courtName: (courtId: string) => string
@@ -479,7 +481,7 @@ function ScheduleList({
               <tr key={match.id} className={cn(arenaDataTable.tbodyRow, conflict && 'bg-red-50/60')}>
                 <td className={arenaDataTable.td}>
                   <p className="font-semibold">{matchCode(match)}</p>
-                  <p className="text-xs text-arena-navy-800/60">{schedulePhaseLabel(match, matches)}</p>
+                  <p className="text-xs text-arena-navy-800/60">{schedulePhaseLabel(match, schedule)}</p>
                 </td>
                 <td className={cn(arenaDataTable.td, 'text-xs')}>
                   {sideLabel(match, 'a')} <span className="text-arena-navy-800/40">x</span> {sideLabel(match, 'b')}

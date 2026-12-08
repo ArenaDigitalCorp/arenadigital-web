@@ -62,7 +62,7 @@ export function ScheduleMatchDialog({ context, match, onClose }: { context: Sche
       open={match !== null}
       onOpenChange={open => !open && onClose()}
       title={match ? `Agendar ${matchCode(match)}` : 'Agendar'}
-      description={match ? `${sideLabel(match, 'a')} x ${sideLabel(match, 'b')} · ${schedulePhaseLabel(match, context.matches)}` : undefined}
+      description={match ? `${sideLabel(match, 'a')} x ${sideLabel(match, 'b')} · ${schedulePhaseLabel(match, context.schedule)}` : undefined}
     >
       {match && <ScheduleMatchForm key={`${match.id}:${match.scheduled_at ?? ''}:${match.court_id ?? ''}`} context={context} match={match} onClose={onClose} />}
     </StandardModal>

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { parseBrazilianDecimal, formatDecimalInput } from '@/lib/format'
-import { scoringConfigFor, scoringPresetFrom, type ScoringPreset } from './bracket/rules'
+import { isSecondChanceFormat, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type ScoringPreset } from './bracket/rules'
 import { instantToLocalInput, localInputToInstant } from './datetime'
 import type {
   Championship,
@@ -122,7 +122,7 @@ export const categoryPayloadSchema = z
     cash_hold_hours: z.number({ error: 'Informe o prazo de pagamento em horas.' }).int('Informe o prazo de pagamento em horas.').min(1, 'O prazo de pagamento deve estar entre 1 e 720 horas.').max(720, 'O prazo de pagamento deve estar entre 1 e 720 horas.'),
     registration_opens_at: z.string().nullable(),
     registration_closes_at: z.string().nullable(),
-    format: z.enum(['single_elimination', 'round_robin', 'groups_knockout']),
+    format: z.enum(['single_elimination', 'round_robin', 'groups_knockout', 'repechage', 'double_elimination']),
     format_config: z.record(z.string(), z.unknown()).refine(value => JSON.stringify(value).length <= 10000, 'Configuração do formato inválida.'),
     position: z.number({ error: 'Ordem inválida.' }).int('Ordem inválida.').min(0, 'Ordem inválida.').max(1000, 'Ordem inválida.'),
   })
@@ -132,6 +132,10 @@ export const categoryPayloadSchema = z
   })
   .refine(value => value.capacity === null || value.min_entries === null || value.min_entries <= value.capacity, {
     message: 'O mínimo de inscrições não pode passar do número de vagas.',
+  })
+  .refine(value => !isSecondChanceFormat(value.format)
+    || (value.capacity !== null && value.capacity >= MIN_SECOND_CHANCE_ENTRIES && value.capacity <= MAX_SECOND_CHANCE_ENTRIES), {
+    message: `Neste formato, informe de ${MIN_SECOND_CHANCE_ENTRIES} a ${MAX_SECOND_CHANCE_ENTRIES} vagas.`,
   })
   .refine(value => Number(value.fee) <= 100000, { message: 'Valor de inscrição inválido.' })
   .refine(value => validGamesPerSet(value.format_config), { message: 'Os games por set devem estar entre 1 e 9.' })
@@ -286,6 +290,7 @@ function feeText(value: string): string {
 
 export function categoryFormatConfig(draft: CategoryDraft): Record<string, unknown> {
   const config: Record<string, unknown> = { ...draft.baseConfig, ...scoringConfigFor(draft.scoring), third_place: draft.thirdPlace }
+  if (isSecondChanceFormat(draft.format)) delete config.third_place
   delete config.group_size
   delete config.qualifiers_per_group
   const games = integer(draft.gamesPerSet)

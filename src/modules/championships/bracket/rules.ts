@@ -1,6 +1,22 @@
 import type { ChampionshipFormat } from '../types'
 
 export type { ChampionshipFormat }
+export const MIN_SECOND_CHANCE_ENTRIES = 4
+export const MAX_SECOND_CHANCE_ENTRIES = 512
+
+export function isSecondChanceFormat(format: ChampionshipFormat): boolean {
+  return format === 'repechage' || format === 'double_elimination'
+}
+
+export function secondChanceByeNotice(format: ChampionshipFormat, byes: number): string | null {
+  if (byes <= 0) return null
+  const advance = byes === 1
+    ? '1 inscrição avança direto para a 2ª rodada da chave principal, sem jogo na 1ª.'
+    : `${byes} inscrições avançam direto para a 2ª rodada da chave principal, sem jogo na 1ª.`
+  if (format === 'repechage') return `${advance} A repescagem só recebe quem perde na 1ª rodada; quem avança direto e perde depois não tem segunda chance.`
+  return advance
+}
+
 export type Tiebreaker = 'head_to_head' | 'set_diff' | 'game_diff' | 'games_won' | 'sets_won' | 'wins'
 
 export interface FormatRules {

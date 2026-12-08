@@ -4,9 +4,23 @@ import { Medal, RotateCcw, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { isSuperTiebreakSet } from '../bracket/score'
-import { MATCH_STATUS_LABEL, isDecided, knockoutRoundLabel, matchPhaseLabel, maxKnockoutRound, slotLabel, thirdPlaceMatchIds } from '../competition'
+import { secondChanceByeNotice } from '../bracket/rules'
+import {
+  BRACKET_LABEL,
+  bracketRoundLabel,
+  directAdvanceCount,
+  hasSecondChance,
+  isDecided,
+  knockoutRoundLabel,
+  matchBracket,
+  matchPhaseLabel,
+  matchStatusLabel,
+  maxKnockoutRound,
+  slotLabel,
+  thirdPlaceMatchIds,
+} from '../competition'
 import { formatChampionshipDateTime } from '../datetime'
-import type { CategoryCompetition, CompetitionEvent, CompetitionGroup, CompetitionMatch, MatchSlot, MatchStatus } from '../types'
+import type { CategoryCompetition, CompetitionEvent, CompetitionGroup, CompetitionMatch, MatchBracket, MatchSlot, MatchStatus } from '../types'
 
 export const STATUS_TONE: Record<MatchStatus, string> = {
   waiting: 'bg-slate-100 text-slate-600',
@@ -85,7 +99,7 @@ export function MatchCard({
   showPhase?: boolean
 }) {
   const decided = isDecided(match)
-  const statusLabel = match.outcome === 'double_walkover' ? 'W.O. duplo' : MATCH_STATUS_LABEL[match.status]
+  const statusLabel = matchStatusLabel(match)
   return (
     <div
       id={`match-${match.id}`}
@@ -201,6 +215,7 @@ export function KnockoutBracket({
 }) {
   const knockout = competition.matches.filter(match => match.stage === 'knockout')
   if (!knockout.length) return null
+  if (hasSecondChance(knockout)) return <SecondChanceBracket competition={competition} highlightId={highlightId} actions={actions} />
   const thirdPlace = thirdPlaceMatchIds(competition.matches)
   const maxRound = maxKnockoutRound(competition.matches)
   const rounds = Array.from({ length: maxRound }, (_, index) =>
@@ -228,6 +243,61 @@ export function KnockoutBracket({
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+const BRACKET_ORDER: MatchBracket[] = ['main', 'lower', 'final']
+
+function SecondChanceBracket({
+  competition,
+  highlightId,
+  actions,
+}: {
+  competition: CategoryCompetition
+  highlightId: string | null
+  actions: MatchActions
+}) {
+  const knockout = competition.matches.filter(match => match.stage === 'knockout')
+  const notice = secondChanceByeNotice(competition.category.format, directAdvanceCount(knockout))
+  return (
+    <div className="space-y-6">
+      {notice && (
+        <p role="note" className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+          {notice}
+        </p>
+      )}
+      {BRACKET_ORDER.map(bracket => {
+        const matches = knockout.filter(match => matchBracket(match) === bracket)
+        if (!matches.length) return null
+        const rounds = [...new Set(matches.map(match => match.round))].sort((first, second) => first - second)
+        return (
+          <section key={bracket} aria-label={BRACKET_LABEL[bracket]} className="space-y-3">
+            <h4 className="text-sm font-semibold text-arena-navy-800">{BRACKET_LABEL[bracket]}</h4>
+            <div className="overflow-x-auto pb-2">
+              <div className="grid min-w-max auto-cols-[minmax(240px,260px)] grid-flow-col gap-5">
+                {rounds.map(round => {
+                  const column = matches.filter(match => match.round === round).sort((first, second) => first.position - second.position)
+                  return (
+                    <div key={round} className="flex flex-col">
+                      {bracket !== 'final' && (
+                        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-arena-navy-800/50">
+                          {bracketRoundLabel(column[0], knockout)}
+                        </p>
+                      )}
+                      <div className="flex flex-1 flex-col justify-around gap-4">
+                        {column.map(match => (
+                          <MatchCard key={match.id} competition={competition} match={match} highlighted={highlightId === match.id} actions={actions} />
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </section>
+        )
+      })}
     </div>
   )
 }

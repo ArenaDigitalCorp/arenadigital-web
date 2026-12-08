@@ -10,14 +10,14 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { StandardModal } from '@/components/ui/standard-modal'
 import { saveChampionshipCategoryAction } from '../actions'
-import { SCORING_PRESETS, type ScoringPreset } from '../bracket/rules'
+import { isSecondChanceFormat, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, SCORING_PRESETS, type ScoringPreset } from '../bracket/rules'
 import { DIVISION_LABEL, FORMAT_LABEL } from '../labels'
 import { categoryDraftFrom, emptyCategoryDraft, validateCategoryDraft, type CategoryDraft } from '../payload'
 import type { Championship, ChampionshipCategory, ChampionshipFormat, Division, SportOption } from '../types'
 import { ChoiceCards, Field, inputClass, selectClass } from './form'
 
 const DIVISIONS: Division[] = ['open', 'male', 'female', 'mixed']
-const FORMATS: ChampionshipFormat[] = ['groups_knockout', 'single_elimination', 'round_robin']
+const FORMATS: ChampionshipFormat[] = ['groups_knockout', 'single_elimination', 'repechage', 'double_elimination', 'round_robin']
 
 interface CategoryDialogProps {
   open: boolean
@@ -55,6 +55,7 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
   const [draft, setDraft] = useState<CategoryDraft>(() => initialDraft(championship, category, sports))
   const [saving, setSaving] = useState(false)
   const paid = championship.participation_mode === 'paid'
+  const secondChance = isSecondChanceFormat(draft.format)
   const sport = sports.find(item => item.id === draft.sportId)
   const lockedByEntries = Boolean(category && category.occupied > 0)
   const change = (patch: Partial<CategoryDraft>) => setDraft(current => ({ ...current, ...patch }))
@@ -167,8 +168,19 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
         <Field label="Idade máxima" htmlFor="category-max-age" hint="Opcional.">
           <Input id="category-max-age" type="number" inputMode="numeric" min={0} max={120} value={draft.maxAge} disabled={saving} onChange={event => change({ maxAge: event.target.value })} className={inputClass} />
         </Field>
-        <Field label="Vagas" htmlFor="category-capacity" hint="Em branco: sem limite.">
-          <Input id="category-capacity" type="number" inputMode="numeric" min={2} max={1024} value={draft.capacity} disabled={saving} onChange={event => change({ capacity: event.target.value })} className={inputClass} />
+        <Field
+          label="Vagas"
+          htmlFor="category-capacity"
+          hint={secondChance ? `Obrigatório neste formato: de ${MIN_SECOND_CHANCE_ENTRIES} a ${MAX_SECOND_CHANCE_ENTRIES}.` : 'Em branco: sem limite.'}
+        >
+          <Input
+            id="category-capacity"
+            type="number"
+            inputMode="numeric"
+            min={secondChance ? MIN_SECOND_CHANCE_ENTRIES : 2}
+            max={secondChance ? MAX_SECOND_CHANCE_ENTRIES : 1024}
+            required={secondChance}
+            value={draft.capacity} disabled={saving} onChange={event => change({ capacity: event.target.value })} className={inputClass} />
         </Field>
         <Field label="Mínimo de inscrições" htmlFor="category-min-entries" hint="Opcional.">
           <Input id="category-min-entries" type="number" inputMode="numeric" min={2} max={1024} value={draft.minEntries} disabled={saving} onChange={event => change({ minEntries: event.target.value })} className={inputClass} />
@@ -241,7 +253,7 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
             <Input id="category-games" type="number" inputMode="numeric" min={1} max={9} value={draft.gamesPerSet} disabled={saving} onChange={event => change({ gamesPerSet: event.target.value })} className={inputClass} />
           </Field>
         </div>
-        {draft.format !== 'round_robin' && (
+        {draft.format !== 'round_robin' && !secondChance && (
           <label className="flex items-center gap-3 text-sm text-arena-navy-800">
             <Checkbox checked={draft.thirdPlace} disabled={saving} onCheckedChange={value => change({ thirdPlace: value === true })} aria-label="Disputa de 3º lugar" />
             Disputa de 3º lugar

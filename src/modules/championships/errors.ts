@@ -86,6 +86,7 @@ const OWN_DETAILS = new Set([
   'schedule_match_duplicated',
   'schedule_match_invalid',
   'schedule_match_not_found',
+  'schedule_match_without_opponent',
   'schedule_outside_period',
   'schedule_outside_window',
   'schedule_settings_invalid',

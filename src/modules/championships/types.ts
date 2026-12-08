@@ -5,7 +5,7 @@ export type LocationKind = 'arena' | 'other' | 'to_confirm'
 export type ParticipationMode = 'free' | 'paid'
 export type Division = 'male' | 'female' | 'mixed' | 'open'
 export type Composition = 'single' | 'double'
-export type ChampionshipFormat = 'single_elimination' | 'round_robin' | 'groups_knockout'
+export type ChampionshipFormat = 'single_elimination' | 'round_robin' | 'groups_knockout' | 'repechage' | 'double_elimination'
 export type CategoryRegistrationState = 'open' | 'soon' | 'closed' | 'sold_out' | 'archived'
 export type RegistrationStatus = 'pending_payment' | 'confirmed' | 'cancelled' | 'expired'
 export type PaymentStatus = 'not_required' | 'pending' | 'paid' | 'refund_pending' | 'refunded'
@@ -510,10 +510,13 @@ export interface CompetitionPointer {
   slot: MatchSlot
 }
 
+export type MatchBracket = 'main' | 'lower' | 'final'
+
 export interface CompetitionMatch {
   id: string
   number: number
   stage: 'group' | 'knockout'
+  bracket?: MatchBracket | null
   group_id: string | null
   round: number
   position: number
@@ -599,6 +602,7 @@ export interface ScheduleMatch {
   category_name: string
   number: number
   stage: 'group' | 'knockout'
+  bracket?: MatchBracket | null
   round: number
   position: number
   group_name: string | null
@@ -609,6 +613,13 @@ export interface ScheduleMatch {
   athlete_ids: string[]
   court_id: string | null
   scheduled_at: string | null
+}
+
+export interface HiddenKnockoutMatch {
+  category_id: string
+  stage: 'knockout'
+  bracket?: MatchBracket | null
+  round: number
 }
 
 export interface ChampionshipSchedule {
@@ -628,6 +639,7 @@ export interface ChampionshipSchedule {
   courts: ScheduleCourt[]
   windows: ScheduleWindow[]
   matches: ScheduleMatch[]
+  hidden_knockout_matches: HiddenKnockoutMatch[]
 }
 
 export interface ScheduleItem {
