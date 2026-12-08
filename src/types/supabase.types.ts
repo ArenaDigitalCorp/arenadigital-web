@@ -2718,6 +2718,7 @@ export type Database = {
           capacity: number | null
           cash_hold_hours: number
           championship_id: string
+          circuit_category_id: string | null
           composition: string
           created_at: string
           division: string | null
@@ -2745,6 +2746,7 @@ export type Database = {
           capacity?: number | null
           cash_hold_hours?: number
           championship_id: string
+          circuit_category_id?: string | null
           composition: string
           created_at?: string
           division?: string | null
@@ -2772,6 +2774,7 @@ export type Database = {
           capacity?: number | null
           cash_hold_hours?: number
           championship_id?: string
+          circuit_category_id?: string | null
           composition?: string
           created_at?: string
           division?: string | null
@@ -2800,6 +2803,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "championships"
             referencedColumns: ["id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_categories_circuit_category_id_fkey"
+            columns: ["circuit_category_id"]
+            isOneToOne: false
+            referencedRelation: "championship_circuit_categories"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "championship_categories_level_id_fkey"
@@ -2875,6 +2885,184 @@ export type Database = {
             columns: ["ticket_id"]
             isOneToOne: false
             referencedRelation: "championship_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      championship_circuit_categories: {
+        Row: {
+          arena_id: string
+          circuit_id: string
+          composition: string
+          created_at: string
+          id: string
+          name: string
+          position: number
+          revision: number
+          updated_at: string
+        }
+        Insert: {
+          arena_id: string
+          circuit_id: string
+          composition: string
+          created_at?: string
+          id?: string
+          name: string
+          position?: number
+          revision?: number
+          updated_at?: string
+        }
+        Update: {
+          arena_id?: string
+          circuit_id?: string
+          composition?: string
+          created_at?: string
+          id?: string
+          name?: string
+          position?: number
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_circuit_categories_circuit_fkey"
+            columns: ["circuit_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_circuits"
+            referencedColumns: ["id", "arena_id"]
+          },
+        ]
+      }
+      championship_circuit_stages: {
+        Row: {
+          arena_id: string
+          championship_id: string
+          circuit_id: string
+          created_at: string
+          is_final: boolean
+          weight_percent: number
+        }
+        Insert: {
+          arena_id: string
+          championship_id: string
+          circuit_id: string
+          created_at?: string
+          is_final?: boolean
+          weight_percent?: number
+        }
+        Update: {
+          arena_id?: string
+          championship_id?: string
+          circuit_id?: string
+          created_at?: string
+          is_final?: boolean
+          weight_percent?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_circuit_stages_championship_fkey"
+            columns: ["championship_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championships"
+            referencedColumns: ["id", "arena_id"]
+          },
+          {
+            foreignKeyName: "championship_circuit_stages_circuit_fkey"
+            columns: ["circuit_id", "arena_id"]
+            isOneToOne: false
+            referencedRelation: "championship_circuits"
+            referencedColumns: ["id", "arena_id"]
+          },
+        ]
+      }
+      championship_circuits: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          arena_id: string
+          code: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          finished_at: string | null
+          id: string
+          name: string
+          published_at: string | null
+          revision: number
+          scoring: Json
+          season_ends_on: string
+          season_starts_on: string
+          sport_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          arena_id: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          finished_at?: string | null
+          id?: string
+          name: string
+          published_at?: string | null
+          revision?: number
+          scoring: Json
+          season_ends_on: string
+          season_starts_on: string
+          sport_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          arena_id?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          finished_at?: string | null
+          id?: string
+          name?: string
+          published_at?: string | null
+          revision?: number
+          scoring?: Json
+          season_ends_on?: string
+          season_starts_on?: string
+          sport_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "championship_circuits_archived_by_fkey"
+            columns: ["archived_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_circuits_arena_id_fkey"
+            columns: ["arena_id"]
+            isOneToOne: false
+            referencedRelation: "arenas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_circuits_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "championship_circuits_sport_id_fkey"
+            columns: ["sport_id"]
+            isOneToOne: false
+            referencedRelation: "sports"
             referencedColumns: ["id"]
           },
         ]
@@ -8480,6 +8668,10 @@ export type Database = {
         Args: { p_category_id: string; p_expected_revision: number }
         Returns: Json
       }
+      archive_championship_circuit: {
+        Args: { p_circuit_id: string; p_expected_revision: number }
+        Returns: Json
+      }
       assert_athlete_connection_peer_acceptance_slot: {
         Args: { p_atleta_id: string }
         Returns: undefined
@@ -9181,6 +9373,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      create_championship_circuit_stage: {
+        Args: { p_circuit_id: string; p_payload: Json }
+        Returns: Json
+      }
       create_monthly_plan_atomic: {
         Args: {
           p_additional_athlete_ids: string[]
@@ -9340,6 +9536,10 @@ export type Database = {
         Args: { p_arena_id: string }
         Returns: undefined
       }
+      delete_championship_circuit_category: {
+        Args: { p_category_id: string; p_expected_revision: number }
+        Returns: Json
+      }
       delete_my_account: { Args: never; Returns: boolean }
       delete_my_athlete_account_internal: { Args: never; Returns: boolean }
       disablelongtransactions: { Args: never; Returns: string }
@@ -9478,6 +9678,10 @@ export type Database = {
         Args: { p_atleta_id: string; p_mensalista: boolean; p_time_id: string }
         Returns: undefined
       }
+      finish_championship_circuit: {
+        Args: { p_circuit_id: string; p_expected_revision: number }
+        Returns: Json
+      }
       finish_store_subscription_notification: {
         Args: {
           p_atleta_id?: string
@@ -9613,6 +9817,10 @@ export type Database = {
         Args: { p_championship_id: string }
         Returns: Json
       }
+      get_arena_championship_circuit: {
+        Args: { p_circuit_id: string }
+        Returns: Json
+      }
       get_arena_finance_daily_totals: {
         Args: { p_arena_id: string; p_end_date: string; p_start_date: string }
         Returns: {
@@ -9635,6 +9843,10 @@ export type Database = {
       get_arena_presence: { Args: { p_arena_id: string }; Returns: number }
       get_championship_category_competition: {
         Args: { p_category_id: string }
+        Returns: Json
+      }
+      get_championship_circuit_ranking: {
+        Args: { p_circuit_id: string }
         Returns: Json
       }
       get_championship_detail: {
@@ -9740,6 +9952,10 @@ export type Database = {
           reviewed_at: string | null
           review_note: string | null
         }[]
+      }
+      list_arena_championship_circuits: {
+        Args: { p_arena_id: string }
+        Returns: Json
       }
       list_arena_championships: { Args: { p_arena_id: string }; Returns: Json }
       list_arena_claim_requests: {
@@ -9958,6 +10174,10 @@ export type Database = {
         Args: { p_championship_id: string; p_expected_revision: number }
         Returns: Json
       }
+      publish_championship_circuit: {
+        Args: { p_circuit_id: string; p_expected_revision: number }
+        Returns: Json
+      }
       purchase_backoffice_rotativo_credits: {
         Args: {
           p_arena_id: string
@@ -10121,6 +10341,10 @@ export type Database = {
       remove_team_member: {
         Args: { p_member_athlete_id: string; p_team_id: string }
         Returns: string
+      }
+      reopen_championship_circuit: {
+        Args: { p_circuit_id: string; p_expected_revision: number }
+        Returns: Json
       }
       reopen_championship_match_result: {
         Args: {
@@ -10337,6 +10561,40 @@ export type Database = {
       save_championship_category: {
         Args: {
           p_category_id: string
+          p_championship_id: string
+          p_expected_revision: number
+          p_payload: Json
+        }
+        Returns: Json
+      }
+      save_championship_circuit: {
+        Args: {
+          p_arena_id: string
+          p_circuit_id: string
+          p_expected_revision: number
+          p_payload: Json
+        }
+        Returns: Json
+      }
+      save_championship_circuit_category: {
+        Args: {
+          p_category_id: string
+          p_circuit_id: string
+          p_expected_revision: number
+          p_payload: Json
+        }
+        Returns: Json
+      }
+      save_championship_circuit_scoring: {
+        Args: {
+          p_circuit_id: string
+          p_expected_revision: number
+          p_scoring: Json
+        }
+        Returns: Json
+      }
+      save_championship_circuit_stage: {
+        Args: {
           p_championship_id: string
           p_expected_revision: number
           p_payload: Json

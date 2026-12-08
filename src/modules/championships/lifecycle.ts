@@ -1,5 +1,6 @@
+import { nonScoringCategories } from './circuit-view'
 import type { LIFECYCLE_ACTIONS } from './payload'
-import type { ChampionshipStatus } from './types'
+import type { ChampionshipCategory, ChampionshipStatus } from './types'
 
 export type LifecycleAction = (typeof LIFECYCLE_ACTIONS)[number]
 
@@ -56,7 +57,24 @@ export interface ConfirmCopy {
   success: string
 }
 
-export function confirmCopy(kind: ConfirmKind, championship: { name: string; pending_matches?: number }): ConfirmCopy {
+interface ConfirmSubject {
+  name: string
+  pending_matches?: number
+  circuit_stage?: { name: string } | null
+  categories?: Pick<ChampionshipCategory, 'name' | 'draw_status' | 'archived_at'>[]
+}
+
+function stageFinishWarning(championship: ConfirmSubject): string {
+  if (!championship.circuit_stage || !championship.categories) return ''
+  const left = nonScoringCategories(championship.categories ?? []).map(category => category.name)
+  if (left.length === 0) return ` Os pontos entram no ranking do circuito ${championship.circuit_stage.name}.`
+  const names = left.join(', ')
+  return left.length === 1
+    ? ` A categoria ${names} está sem a chave concluída e não vai pontuar no circuito.`
+    : ` As categorias ${names} estão sem a chave concluída e não vão pontuar no circuito.`
+}
+
+export function confirmCopy(kind: ConfirmKind, championship: ConfirmSubject): ConfirmCopy {
   switch (kind) {
     case 'publish':
       return {
@@ -82,10 +100,10 @@ export function confirmCopy(kind: ConfirmKind, championship: { name: string; pen
     case 'finish': {
       const pending = championship.pending_matches ?? 0
       return {
-        title: 'Encerrar campeonato?',
+        title: championship.circuit_stage ? 'Encerrar etapa?' : 'Encerrar campeonato?',
         description: `O status passa para Concluído e os resultados ficam publicados como finais.${
           pending > 0 ? ` Ainda há ${pending} ${pending === 1 ? 'partida' : 'partidas'} sem resultado.` : ''
-        }`,
+        }${stageFinishWarning(championship)}`,
         confirmLabel: 'Encerrar',
         success: 'Encerrado. Resultados finais publicados.',
       }
@@ -93,7 +111,9 @@ export function confirmCopy(kind: ConfirmKind, championship: { name: string; pen
     case 'reopen':
       return {
         title: 'Reabrir?',
-        description: 'O registro volta para Publicado e os resultados podem ser corrigidos.',
+        description: championship.circuit_stage
+          ? 'A etapa volta para Publicado e os resultados podem ser corrigidos. Os pontos dela saem do ranking do circuito até a etapa ser encerrada de novo.'
+          : 'O registro volta para Publicado e os resultados podem ser corrigidos.',
         confirmLabel: 'Reabrir',
         success: 'Reaberto.',
       }
