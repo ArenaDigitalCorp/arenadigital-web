@@ -56,6 +56,7 @@ export interface PublicCategory {
   registration_opens_at: string | null
   registration_closes_at: string | null
   format: ChampionshipFormat
+  legs?: number | null
   registration_state: CategoryRegistrationState
   draw_status: DrawStatus
   entries: { id: string; label: string }[]

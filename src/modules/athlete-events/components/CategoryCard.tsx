@@ -3,7 +3,7 @@ import { CheckCircle2, GitBranch, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatChampionshipDateTime } from '@/modules/championships/datetime'
 import { compositionLabel } from '@/modules/championships/composition'
-import { DIVISION_LABEL, FORMAT_LABEL, REGISTRATION_STATE_LABEL } from '@/modules/championships/labels'
+import { DIVISION_LABEL, formatLabel, REGISTRATION_STATE_LABEL } from '@/modules/championships/labels'
 import { ageRangeLabel, formatFee, spotsLabel } from '../format'
 import { EVENTS_MY_REGISTRATIONS, bracketPath, registrationPath } from '../paths'
 import type { PublicCategory } from '../types'
@@ -24,7 +24,7 @@ function categoryLine(category: PublicCategory) {
     category.level_name ? `Nível ${category.level_name}` : null,
     compositionLabel(category),
     ageRangeLabel(category.min_age, category.max_age),
-    FORMAT_LABEL[category.format],
+    formatLabel(category.format, category.legs),
   ]
     .filter(Boolean)
     .join(' · ')

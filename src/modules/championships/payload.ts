@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { parseBrazilianDecimal, formatDecimalInput } from '@/lib/format'
-import { isSecondChanceFormat, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type ScoringPreset } from './bracket/rules'
+import { isSecondChanceFormat, leagueLegs, MAX_RETURN_LEG_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type LeagueLegs, type ScoringPreset } from './bracket/rules'
 import { TEAM_NAME_MAX, TEAM_SIZE_DEFAULT, TEAM_SIZE_MAX, TEAM_SIZE_MIN } from './composition'
 import { instantToLocalInput, localInputToInstant } from './datetime'
 import type {
@@ -48,6 +48,7 @@ export interface CategoryDraft {
   registrationOpensAt: string
   registrationClosesAt: string
   format: ChampionshipFormat
+  legs: LeagueLegs
   groupSize: string
   qualifiersPerGroup: string
   thirdPlace: boolean
@@ -145,6 +146,10 @@ export const categoryPayloadSchema = z
   .refine(value => !isSecondChanceFormat(value.format)
     || (value.capacity !== null && value.capacity >= MIN_SECOND_CHANCE_ENTRIES && value.capacity <= MAX_SECOND_CHANCE_ENTRIES), {
     message: `Neste formato, informe de ${MIN_SECOND_CHANCE_ENTRIES} a ${MAX_SECOND_CHANCE_ENTRIES} vagas.`,
+  })
+  .refine(value => value.format !== 'round_robin' || leagueLegs(value.format_config) !== 2
+    || (value.capacity !== null && value.capacity <= MAX_RETURN_LEG_ENTRIES), {
+    message: `Com turno e returno, informe de 2 a ${MAX_RETURN_LEG_ENTRIES} vagas.`,
   })
   .refine(value => Number(value.fee) <= 100000, { message: 'Valor de inscrição inválido.' })
   .refine(value => validGamesPerSet(value.format_config), { message: 'Os games por set devem estar entre 1 e 9.' })
@@ -250,6 +255,7 @@ export function emptyCategoryDraft(participationMode: ParticipationMode, positio
     registrationOpensAt: '',
     registrationClosesAt: '',
     format: 'groups_knockout',
+    legs: 1,
     groupSize: '4',
     qualifiersPerGroup: '2',
     thirdPlace: false,
@@ -283,6 +289,7 @@ export function categoryDraftFrom(category: ChampionshipCategory): CategoryDraft
     registrationOpensAt: instantToLocalInput(category.registration_opens_at),
     registrationClosesAt: instantToLocalInput(category.registration_closes_at),
     format: category.format,
+    legs: leagueLegs(config),
     groupSize: configNumber(config, 'group_size', '4'),
     qualifiersPerGroup: configNumber(config, 'qualifiers_per_group', '2'),
     thirdPlace: config.third_place === true,
@@ -304,6 +311,7 @@ export function categoryFormatConfig(draft: CategoryDraft): Record<string, unkno
   if (isSecondChanceFormat(draft.format)) delete config.third_place
   delete config.group_size
   delete config.qualifiers_per_group
+  delete config.legs
   const games = integer(draft.gamesPerSet)
   if (games === null) delete config.games_per_set
   else config.games_per_set = games
@@ -311,6 +319,7 @@ export function categoryFormatConfig(draft: CategoryDraft): Record<string, unkno
     config.group_size = integer(draft.groupSize)
     config.qualifiers_per_group = integer(draft.qualifiersPerGroup)
   }
+  if (draft.format === 'round_robin') config.legs = draft.legs
   return config
 }
 

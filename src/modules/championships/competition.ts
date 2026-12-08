@@ -1,6 +1,8 @@
 import { toCsv } from './bracket/csv'
+import { leagueLegs } from './bracket/rules'
 import { formatScore } from './bracket/score'
-import type { CategoryCompetition, CompetitionMatch, DrawStatus, MatchBracket, MatchSlot, MatchStatus } from './types'
+import { formatLabel } from './labels'
+import type { CategoryCompetition, CompetitionGroup, CompetitionMatch, DrawStatus, MatchBracket, MatchSlot, MatchStatus } from './types'
 
 export const MATCH_STATUS_LABEL: Record<MatchStatus, string> = {
   waiting: 'Aguardando',
@@ -101,8 +103,56 @@ export function maxKnockoutRound(matches: CompetitionMatch[]): number {
   return matches.reduce((max, match) => (matchBracket(match) === 'main' ? Math.max(max, match.round) : max), 0)
 }
 
+export type MatchLeg = 'Turno' | 'Returno'
+
+interface LegPlacement {
+  id: string
+  stage: 'group' | 'knockout'
+  round: number
+  entry_a: { id: string } | null
+  entry_b: { id: string } | null
+}
+
+const legsCache = new WeakMap<readonly LegPlacement[], Map<string, MatchLeg>>()
+
+function pairKey(scope: string, match: LegPlacement): string | null {
+  if (match.stage !== 'group' || !match.entry_a || !match.entry_b) return null
+  const [first, second] = [match.entry_a.id, match.entry_b.id].sort()
+  return `${scope}|${first}|${second}`
+}
+
+export function matchLegs<T extends LegPlacement>(matches: readonly T[], scopeOf: (match: T) => string): Map<string, MatchLeg> {
+  const cached = legsCache.get(matches)
+  if (cached) return cached
+  const firstRound = new Map<string, number>()
+  const occurrences = new Map<string, number>()
+  for (const match of matches) {
+    const key = pairKey(scopeOf(match), match)
+    if (!key) continue
+    firstRound.set(key, Math.min(firstRound.get(key) ?? match.round, match.round))
+    occurrences.set(key, (occurrences.get(key) ?? 0) + 1)
+  }
+  const legs = new Map<string, MatchLeg>()
+  for (const match of matches) {
+    const key = pairKey(scopeOf(match), match)
+    if (!key || (occurrences.get(key) ?? 0) < 2) continue
+    legs.set(match.id, match.round === firstRound.get(key) ? 'Turno' : 'Returno')
+  }
+  legsCache.set(matches, legs)
+  return legs
+}
+
+export function legRoundLabel(leg: MatchLeg | undefined, round: number): string {
+  return leg ? `${leg} · Rodada ${round}` : `Rodada ${round}`
+}
+
+export function groupTitle(competition: Pick<CategoryCompetition, 'category'>, group: Pick<CompetitionGroup, 'name'>): string {
+  const { category } = competition
+  return category.format === 'round_robin' ? formatLabel('round_robin', leagueLegs(category.rules)) : group.name
+}
+
 export function matchPhaseLabel(match: CompetitionMatch, matches: CompetitionMatch[]): string {
-  if (match.stage === 'group') return `Rodada ${match.round}`
+  if (match.stage === 'group') return legRoundLabel(matchLegs(matches, other => other.group_id ?? '').get(match.id), match.round)
   if (thirdPlaceMatchIds(matches).has(match.id)) return 'Disputa de 3º lugar'
   return knockoutPhaseLabel(match, matches)
 }
@@ -143,7 +193,7 @@ function csvPhase(match: CompetitionMatch, matches: CompetitionMatch[]): string 
 }
 
 export function competitionCsv(competition: CategoryCompetition): string {
-  const groupName = new Map(competition.groups.map(group => [group.id, group.name]))
+  const groupName = new Map(competition.groups.map(group => [group.id, groupTitle(competition, group)]))
   const rows = [...competition.matches]
     .sort((first, second) => first.number - second.number)
     .map(match => [
