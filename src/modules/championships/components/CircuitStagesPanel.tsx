@@ -108,7 +108,7 @@ export function CircuitStagesPanel({
       description={`${finishedStagesCount(circuit)} de ${countedStagesTotal(circuit)} etapa(s) concluída(s). O peso multiplica os pontos da etapa.`}
       actions={newStage}
     >
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className={arenaDataTable.table}>
           <thead>
             <tr className={arenaDataTable.theadRow}>

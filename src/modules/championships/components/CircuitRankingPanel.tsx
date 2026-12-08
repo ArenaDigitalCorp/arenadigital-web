@@ -187,7 +187,7 @@ function StageHeader({ stage }: { stage: CircuitRankingStage }) {
 
 function RankingTable({ ranking, category }: { ranking: CircuitRanking; category: CircuitRankingCategory }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className={arenaDataTable.table}>
         <thead>
           <tr className={arenaDataTable.theadRow}>

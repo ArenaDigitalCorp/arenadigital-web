@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { deleteCircuitCategoryAction, getCircuitAction, saveCircuitAction, saveCircuitCategoryAction } from '../circuit-actions'
 import {
+  circuitCategoryConflict,
   circuitCategoryRowDirty,
   circuitCategoryRowFrom,
   circuitDraftFrom,
@@ -19,8 +20,10 @@ import {
   mergeCircuitCategoryRows,
   newCircuitCategoryRow,
   pendingCircuitCategoryRows,
+  settleCircuitCategoryConflict,
   validateCircuitCategoryRow,
   validateCircuitDraft,
+  type CircuitCategoryConflict,
   type CircuitCategoryRow,
   type CircuitDraft,
 } from '../circuit-payload'
@@ -29,8 +32,9 @@ import { COMPOSITION_CHOICE_LABEL, circuitSportLocked } from '../circuit-view'
 import type { SportOption } from '../types'
 import { Field, inputClass, selectClass, textareaClass } from './form'
 
-type RowState = { kind: 'saving' } | { kind: 'deleting' } | { kind: 'saved' } | { kind: 'error'; message: string }
+type RowState = { kind: 'saving' } | { kind: 'deleting' } | { kind: 'saved' } | { kind: 'error'; message: string; settled?: boolean }
 
+const STALE_ROW_REASON = 'A categoria foi alterada por outra pessoa. A linha agora mostra a versão atual; refaça a alteração se ainda precisar.'
 const IN_USE_REASON = 'Uma etapa já usa esta categoria: a composição não muda e a categoria não pode ser excluída.'
 
 function sameDraft(left: CircuitDraft, right: CircuitDraft): boolean {
@@ -63,7 +67,10 @@ export function CircuitDialog({
   const creating = circuit === null
   const circuitDirty = creating || !sameDraft(draft, circuitDraftFrom(circuit))
   const pendingRows = pendingCircuitCategoryRows(rows)
-  const failedRows = rows.filter(row => rowStates[row.key]?.kind === 'error')
+  const failedRows = rows.filter(row => {
+    const state = rowStates[row.key]
+    return state?.kind === 'error' && !state.settled
+  })
   const busyRows = rows.some(row => {
     const state = rowStates[row.key]?.kind
     return state === 'saving' || state === 'deleting'
@@ -91,11 +98,21 @@ export function CircuitDialog({
     setClosing(false)
   }
 
-  async function refresh(id: string) {
+  async function refresh(id: string, conflict?: { key: string; kind: CircuitCategoryConflict }) {
     const result = await getCircuitAction(arenaId, id)
     if (!result.success) return
     adopt(result.data)
-    setRows(current => mergeCircuitCategoryRows(current, result.data, null))
+    setRows(current =>
+      conflict
+        ? settleCircuitCategoryConflict(current, result.data, conflict.key, conflict.kind)
+        : mergeCircuitCategoryRows(current, result.data, null),
+    )
+  }
+
+  function rowFailed(row: CircuitCategoryRow, circuitId: string, failure: { error: string; code?: string }) {
+    const conflict = circuitCategoryConflict(failure.code)
+    setRowState(row.key, { kind: 'error', message: conflict === 'stale' ? STALE_ROW_REASON : failure.error, settled: conflict !== null })
+    if (conflict) void refresh(circuitId, { key: row.key, kind: conflict })
   }
 
   async function saveCircuit() {
@@ -149,8 +166,7 @@ export function CircuitDialog({
       payload: checked.payload,
     })
     if (!result.success) {
-      setRowState(row.key, { kind: 'error', message: result.error })
-      if (result.code === 'stale' || result.code === 'circuit_category_in_use') void refresh(circuit.id)
+      rowFailed(row, circuit.id, result)
       return
     }
     adopt(result.data)
@@ -169,8 +185,7 @@ export function CircuitDialog({
     setRowState(row.key, { kind: 'deleting' })
     const result = await deleteCircuitCategoryAction(arenaId, { circuitId: circuit.id, categoryId: row.id, expectedRevision: row.revision })
     if (!result.success) {
-      setRowState(row.key, { kind: 'error', message: result.error })
-      if (result.code === 'stale' || result.code === 'circuit_category_in_use') void refresh(circuit.id)
+      rowFailed(row, circuit.id, result)
       return
     }
     adopt(result.data)

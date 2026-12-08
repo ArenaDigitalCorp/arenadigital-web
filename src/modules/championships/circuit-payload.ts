@@ -287,6 +287,23 @@ export function mergeCircuitCategoryRows(rows: CircuitCategoryRow[], circuit: Ci
   return merged
 }
 
+export type CircuitCategoryConflict = 'stale' | 'circuit_category_in_use'
+
+export function circuitCategoryConflict(code: string | undefined): CircuitCategoryConflict | null {
+  return code === 'stale' || code === 'circuit_category_in_use' ? code : null
+}
+
+export function settleCircuitCategoryConflict(
+  rows: CircuitCategoryRow[],
+  circuit: Circuit,
+  key: string,
+  conflict: CircuitCategoryConflict,
+): CircuitCategoryRow[] {
+  if (conflict === 'stale') return mergeCircuitCategoryRows(rows, circuit, key)
+  const reverted = rows.map(row => (row.key === key && row.savedComposition ? { ...row, composition: row.savedComposition } : row))
+  return mergeCircuitCategoryRows(reverted, circuit, null)
+}
+
 export function pendingCircuitCategoryRows(rows: CircuitCategoryRow[]): CircuitCategoryRow[] {
   return rows.filter(row => circuitCategoryRowDirty(row) && !(row.id === null && row.name.trim() === ''))
 }

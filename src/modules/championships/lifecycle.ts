@@ -100,7 +100,7 @@ export function confirmCopy(kind: ConfirmKind, championship: ConfirmSubject): Co
     case 'finish': {
       const pending = championship.pending_matches ?? 0
       return {
-        title: 'Encerrar campeonato?',
+        title: championship.circuit_stage ? 'Encerrar etapa?' : 'Encerrar campeonato?',
         description: `O status passa para Concluído e os resultados ficam publicados como finais.${
           pending > 0 ? ` Ainda há ${pending} ${pending === 1 ? 'partida' : 'partidas'} sem resultado.` : ''
         }${stageFinishWarning(championship)}`,

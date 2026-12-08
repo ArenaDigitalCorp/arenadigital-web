@@ -153,6 +153,30 @@ test('refreshing keeps unsaved edits, drops deleted rows and shows categories ad
   )
 })
 
+test('a stale category row takes the current server version so the next save is not stale again', () => {
+  const stale = { ...payload.circuitCategoryRowFrom(category()), name: 'Dupla A Pro' }
+  const other = { ...payload.circuitCategoryRowFrom(category({ id: 'cat-b', name: 'B', position: 1 })), name: 'B editada' }
+  const server = circuit({ categories: [category({ name: 'Dupla A Open', revision: 3 }), category({ id: 'cat-b', name: 'B', position: 1, revision: 2 })] })
+  const merged = payload.settleCircuitCategoryConflict([stale, other], server, 'cat-a', payload.circuitCategoryConflict('stale'))
+  assert.deepEqual(
+    plain(merged.map(row => [row.key, row.name, row.revision])),
+    [
+      ['cat-a', 'Dupla A Open', 3],
+      ['cat-b', 'B editada', 1],
+    ],
+  )
+  assert.deepEqual(plain(payload.pendingCircuitCategoryRows(merged).map(row => row.key)), ['cat-b'])
+})
+
+test('a category already used by a stage keeps the edited name but returns to its saved composition', () => {
+  const edited = { ...payload.circuitCategoryRowFrom(category()), name: 'Dupla A Pro', composition: 'single' }
+  const server = circuit({ categories: [category({ in_use: true })] })
+  const [row] = payload.settleCircuitCategoryConflict([edited], server, 'cat-a', payload.circuitCategoryConflict('circuit_category_in_use'))
+  assert.deepEqual(plain([row.name, row.composition, row.inUse, row.revision]), ['Dupla A Pro', 'double', true, 1])
+  assert.equal(payload.circuitCategoryConflict('not_found'), null)
+  assert.equal(payload.circuitCategoryConflict(undefined), null)
+})
+
 test('a deleted row disappears after its own save', () => {
   const rows = [payload.circuitCategoryRowFrom(category()), payload.circuitCategoryRowFrom(category({ id: 'cat-b', name: 'B' }))]
   const merged = payload.mergeCircuitCategoryRows(rows, circuit({ categories: [category()] }), 'cat-b')
@@ -240,6 +264,8 @@ test('finishing a stage warns which categories will not score, and reopening say
     /As categorias Dupla B, Simples estão sem a chave concluída e não vão pontuar no circuito\.$/,
   )
   assert.doesNotMatch(lifecycle.confirmCopy('finish', { name: 'Copa', categories: [pending] }).description, /circuito/)
+  assert.equal(lifecycle.confirmCopy('finish', { name: 'Etapa 1', circuit_stage: circuitStage, categories: [completed] }).title, 'Encerrar etapa?')
+  assert.equal(lifecycle.confirmCopy('finish', { name: 'Copa', categories: [pending] }).title, 'Encerrar campeonato?')
   assert.match(lifecycle.confirmCopy('reopen', { name: 'Etapa 1', circuit_stage: circuitStage }).description, /saem do ranking do circuito/)
   assert.equal(lifecycle.confirmCopy('reopen', { name: 'Copa' }).description, 'O registro volta para Publicado e os resultados podem ser corrigidos.')
 })
