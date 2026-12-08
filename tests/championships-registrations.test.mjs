@@ -77,11 +77,43 @@ test('pagination keeps the page inside the available range', () => {
 })
 
 test('row actions offer cash confirmation for pending payments and cancellation for active entries until the draw', () => {
-  const actions = (status, payment_status, locked = false) => plain(registrations.registrationRowActions({ status, payment_status }, locked))
-  assert.deepEqual(actions('pending_payment', 'pending'), { confirmCash: true, cancel: true })
-  assert.deepEqual(actions('expired', 'pending'), { confirmCash: true, cancel: false })
-  assert.deepEqual(actions('confirmed', 'paid'), { confirmCash: false, cancel: true })
-  assert.deepEqual(actions('confirmed', 'not_required'), { confirmCash: false, cancel: true })
-  assert.deepEqual(actions('cancelled', 'refunded'), { confirmCash: false, cancel: false })
-  assert.deepEqual(actions('pending_payment', 'pending', true), { confirmCash: false, cancel: false })
+  const actions = (status, payment_status, locked = false) =>
+    plain(registrations.registrationRowActions({ status, payment_status, team_name: null }, 'published', locked))
+  assert.deepEqual(actions('pending_payment', 'pending'), { confirmCash: true, cancel: true, rename: false })
+  assert.deepEqual(actions('expired', 'pending'), { confirmCash: true, cancel: false, rename: false })
+  assert.deepEqual(actions('confirmed', 'paid'), { confirmCash: false, cancel: true, rename: false })
+  assert.deepEqual(actions('confirmed', 'not_required'), { confirmCash: false, cancel: true, rename: false })
+  assert.deepEqual(actions('cancelled', 'refunded'), { confirmCash: false, cancel: false, rename: false })
+  assert.deepEqual(actions('pending_payment', 'pending', true), { confirmCash: false, cancel: false, rename: false })
+})
+
+test('team name correction stays available after the draw while the championship is published or in progress, and never for cancelled registrations', () => {
+  const rename = (status, locked = false, team_name = 'Os Imbatíveis', championshipStatus = 'published') =>
+    registrations.registrationRowActions({ status, payment_status: 'paid', team_name }, championshipStatus, locked).rename
+  assert.equal(rename('confirmed'), true)
+  assert.equal(rename('confirmed', true), true)
+  assert.equal(rename('pending_payment'), true)
+  assert.equal(rename('expired'), true)
+  assert.equal(rename('cancelled'), false)
+  assert.equal(rename('cancelled', true), false)
+  assert.equal(rename('confirmed', false, null), false)
+  assert.equal(rename('confirmed', false, ''), false)
+  assert.equal(rename('confirmed', true, 'Os Imbatíveis', 'in_progress'), true)
+  assert.equal(rename('confirmed', true, 'Os Imbatíveis', 'finished'), false)
+  assert.equal(rename('confirmed', false, 'Os Imbatíveis', 'cancelled'), false)
+  assert.equal(rename('pending_payment', false, 'Os Imbatíveis', 'draft'), false)
+})
+
+test('row actions disappear when the championship is not published or in progress', () => {
+  const actions = championshipStatus =>
+    plain(registrations.registrationRowActions({ status: 'pending_payment', payment_status: 'pending', team_name: 'Os Imbatíveis' }, championshipStatus, false))
+  const none = { confirmCash: false, cancel: false, rename: false }
+  assert.deepEqual(actions('published'), { confirmCash: true, cancel: true, rename: true })
+  assert.deepEqual(actions('in_progress'), { confirmCash: true, cancel: true, rename: true })
+  assert.deepEqual(actions('draft'), none)
+  assert.deepEqual(actions('finished'), none)
+  assert.deepEqual(actions('cancelled'), none)
+  assert.equal(registrations.registrationsOperable('published'), true)
+  assert.equal(registrations.registrationsOperable('in_progress'), true)
+  assert.equal(registrations.registrationsOperable('finished'), false)
 })

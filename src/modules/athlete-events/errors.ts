@@ -23,6 +23,7 @@ const DETAIL_MESSAGE: Record<string, string> = {
   cancellation_closed: 'O cancelamento online não está mais disponível. Fale com a arena.',
   entry_limit: 'Um dos atletas atingiu o limite de inscrições deste campeonato.',
   invalid_partners: 'Informe o parceiro da inscrição corretamente.',
+  invalid_team_name: 'Informe um nome de equipe válido.',
   not_active: 'Esta inscrição não está ativa.',
   operation_reused: 'Esta tentativa já foi usada. Recarregue a página e tente novamente.',
   paid_registration: 'Inscrição paga: solicite o cancelamento à arena.',
@@ -33,6 +34,10 @@ const DETAIL_MESSAGE: Record<string, string> = {
   sold_out: 'As vagas desta categoria se esgotaram.',
   stale_revision: 'A categoria mudou. Recarregue a página e tente novamente.',
 }
+
+const ENTRY_DETAILS = new Set(['invalid_partners', 'invalid_team_name', 'partner_unavailable', 'self_partner'])
+
+const ENTRY_OPERATIONS = new Set<AthleteOperation>(['partner', 'register'])
 
 const BUYER_DETAILS = new Set([
   'buyer_limit',
@@ -170,6 +175,7 @@ export function athleteEventsErrorMessage(operation: AthleteOperation, error: At
   const detail = error?.details?.trim()
   const message = error?.message?.trim()
   if (operation === 'buy' && detail && message && BUYER_DETAILS.has(detail)) return message
+  if (ENTRY_OPERATIONS.has(operation) && detail && message && ENTRY_DETAILS.has(detail)) return message
   if (detail && Object.hasOwn(DETAIL_MESSAGE, detail)) return DETAIL_MESSAGE[detail]
   const code = error?.code?.trim()
   const messages = CODE_MESSAGE[operation]

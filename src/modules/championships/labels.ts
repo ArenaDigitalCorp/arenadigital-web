@@ -99,6 +99,7 @@ export const DIVISION_LABEL: Record<Division, string> = {
 export const COMPOSITION_LABEL: Record<Composition, string> = {
   single: 'Individual',
   double: 'Dupla',
+  team: 'Equipe',
 }
 
 export const FORMAT_LABEL: Record<ChampionshipFormat, string> = {
@@ -207,7 +208,7 @@ export const REFUND_REASON_LABEL: Record<RefundReason, string> = {
   duplicate_paid_registration: 'Pagamento em duplicidade',
   late_payment_closed: 'Pago depois do fim das inscrições',
   late_payment_capacity_conflict: 'Pago depois do prazo, sem vaga',
-  late_payment_member_conflict: 'Pago depois do prazo, atleta já inscrito em outra dupla',
+  late_payment_member_conflict: 'Pago depois do prazo, atleta já inscrito ou categoria alterada',
 }
 
 export const TICKET_REFUND_REASON_LABEL: Record<TicketRefundReason, string> = {

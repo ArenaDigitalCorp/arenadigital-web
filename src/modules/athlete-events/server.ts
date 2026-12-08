@@ -30,7 +30,7 @@ type RpcDefinitions = {
   list_my_championship_registrations: [Record<string, never>, MyRegistration[]]
   find_championship_partner: [{ p_category_id: string; p_email: string }, ChampionshipPartner]
   register_championship_web_entry: [
-    { p_category_id: string; p_partner_athlete_ids: string[]; p_operation_id: string },
+    { p_category_id: string; p_partner_athlete_ids: string[]; p_operation_id: string; p_team_name: string | null },
     RegistrationWriteResult,
   ]
   list_my_championship_notifications: [{ p_limit: number }, ChampionshipNotificationList]
@@ -170,11 +170,12 @@ export function findChampionshipPartner(categoryId: string, email: string) {
   return athleteRpc('partner', 'find_championship_partner', { p_category_id: categoryId, p_email: email })
 }
 
-export function registerChampionshipEntry(categoryId: string, partnerIds: string[], operationId: string) {
+export function registerChampionshipEntry(categoryId: string, partnerIds: string[], operationId: string, teamName: string | null) {
   return athleteRpc('register', 'register_championship_web_entry', {
     p_category_id: categoryId,
     p_partner_athlete_ids: partnerIds,
     p_operation_id: operationId,
+    p_team_name: teamName,
   })
 }
 

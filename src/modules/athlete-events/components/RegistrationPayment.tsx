@@ -18,7 +18,7 @@ const REFUND_CAUSE: Record<RefundReason, string> = {
   duplicate_paid_registration: 'Recebemos um segundo pagamento para esta inscrição.',
   late_payment_closed: 'O pagamento chegou depois do fim das inscrições.',
   late_payment_capacity_conflict: 'O pagamento chegou depois do prazo e a vaga já tinha sido ocupada.',
-  late_payment_member_conflict: 'O pagamento chegou depois do prazo e um dos atletas já estava inscrito na categoria com outra dupla.',
+  late_payment_member_conflict: 'O pagamento chegou depois do prazo e a inscrição não pôde voltar: um dos atletas já estava inscrito na categoria ou a composição da categoria mudou.',
 }
 
 const REGISTRATION_ACTIONS: ChargeActions<RegistrationPaymentView> = {

@@ -22,7 +22,7 @@ export const CHAMPIONSHIP_TAB_LABEL: Record<ChampionshipTab, string> = {
   'visao-geral': 'Visão geral',
   categorias: 'Categorias',
   inscricoes: 'Inscrições',
-  participantes: 'Participantes e duplas',
+  participantes: 'Participantes',
   chaves: 'Chaves',
   resultados: 'Resultados',
   programacao: 'Programação',

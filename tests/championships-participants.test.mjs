@@ -133,6 +133,7 @@ test('seed lock follows the database check order', () => {
 test('participant column follows the category composition', () => {
   assert.equal(participants.participantColumnLabel({ composition: 'single' }), 'Atleta')
   assert.equal(participants.participantColumnLabel({ composition: 'double' }), 'Dupla')
+  assert.equal(participants.participantColumnLabel({ composition: 'team' }), 'Equipe')
 })
 
 test('seed input accepts 1 to 8 or null and rejects anything else', () => {

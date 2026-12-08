@@ -19,6 +19,7 @@ import {
   matchResultInputSchema,
   registrationSeedInputSchema,
   releaseCourtWindowInputSchema,
+  renameTeamInputSchema,
   reopenResultInputSchema,
   scheduleMatchesInputSchema,
   scheduleSettingsInputSchema,
@@ -239,6 +240,7 @@ export async function registerChampionshipEntryAction(
       p_athlete_ids: parsed.athleteIds,
       p_operation_id: parsed.operationId,
       p_payment_method_id: parsed.paymentMethodId,
+      p_team_name: parsed.teamName,
     })
     return { success: true, data }
   } catch (error) {
@@ -294,6 +296,21 @@ export async function setRegistrationSeedAction(arenaId: string, input: unknown)
     return { success: true, data: sameArena(arenaId, data) }
   } catch (error) {
     return championshipFailure(error, 'Não foi possível definir o cabeça de chave.')
+  }
+}
+
+export async function renameChampionshipTeamAction(arenaId: string, input: unknown): Promise<ActionResult<Championship>> {
+  try {
+    await assertArenaResourceAccess(arenaId, 'championships')
+    const parsed = renameTeamInputSchema.parse(input)
+    const data = await championshipRpc('rename_championship_team', {
+      p_registration_id: parsed.registrationId,
+      p_expected_revision: parsed.expectedRevision,
+      p_team_name: parsed.teamName,
+    })
+    return { success: true, data: sameArena(arenaId, data) }
+  } catch (error) {
+    return championshipFailure(error, 'Não foi possível corrigir o nome da equipe.')
   }
 }
 

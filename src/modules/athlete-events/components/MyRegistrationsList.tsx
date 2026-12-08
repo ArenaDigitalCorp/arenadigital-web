@@ -47,6 +47,7 @@ function CancelPanel({ registration, onClose }: { registration: MyRegistration; 
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const declining = !registration.registered_by_me
+  const group = registration.category.composition === 'team' ? 'equipe' : 'dupla'
 
   async function confirm() {
     setError(null)
@@ -70,9 +71,9 @@ function CancelPanel({ registration, onClose }: { registration: MyRegistration; 
     <div className="space-y-3 rounded-lg border border-red-200 bg-red-50/50 p-4">
       <p className="text-sm font-semibold text-arena-navy-800">
         {declining
-          ? 'Recusar esta inscrição? A dupla é cancelada e a vaga é liberada.'
+          ? `Recusar esta inscrição? A ${group} inteira é cancelada e a vaga é liberada.`
           : registration.members.length > 1
-            ? 'Cancelar esta inscrição? A dupla inteira sai da categoria e a vaga é liberada.'
+            ? `Cancelar esta inscrição? A ${group} inteira sai da categoria e a vaga é liberada.`
             : 'Cancelar esta inscrição? A vaga é liberada.'}
       </p>
       <div className="space-y-1.5">
@@ -139,7 +140,8 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
           <Users className="h-4 w-4 text-arena-navy-800/40" aria-hidden />
           <span className="font-mono font-bold">{registration.code}</span>
           <span className="text-arena-navy-800/60">
-            {category.name} · {registration.members.map(member => member.name).join(' / ')}
+            {category.name} · {registration.team_name ? `${registration.team_name}: ` : ''}
+            {registration.members.map(member => member.name).join(' / ')}
           </span>
           <span className={cn(chipClass, REGISTRATION_STATUS_TONE[status])}>{REGISTRATION_STATUS_LABEL[status]}</span>
           <span className={cn(chipClass, PAYMENT_STATUS_TONE[registration.payment_status])}>{PAYMENT_STATUS_LABEL[registration.payment_status]}</span>
@@ -161,7 +163,11 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
           </p>
         )}
         {!registration.registered_by_me && active && registration.can_cancel && (
-          <p className="text-xs text-arena-navy-800/55">Você foi incluído nesta dupla pelo seu parceiro. Se não combinou, recuse a inscrição.</p>
+          <p className="text-xs text-arena-navy-800/55">
+            {category.composition === 'team'
+              ? 'Você foi incluído nesta equipe pelo responsável. Se não combinou, recuse a inscrição: a recusa cancela a equipe inteira.'
+              : 'Você foi incluído nesta dupla pelo seu parceiro. Se não combinou, recuse a inscrição.'}
+          </p>
         )}
         {registration.cancel_reason && registration.status === 'cancelled' && (
           <p className="text-xs text-arena-navy-800/55">Motivo: {registration.cancel_reason}</p>

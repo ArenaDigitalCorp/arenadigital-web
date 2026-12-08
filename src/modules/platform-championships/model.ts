@@ -130,6 +130,7 @@ export const platformDetailSchema = z.object({
       name: z.string(),
       sport_name: z.string().nullable(),
       composition: z.string(),
+      team_size: z.number().nullable().default(null),
       division: z.string(),
       capacity: z.number().nullable(),
       occupied: z.number(),

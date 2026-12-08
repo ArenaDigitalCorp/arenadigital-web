@@ -11,6 +11,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { StandardModal } from '@/components/ui/standard-modal'
 import { saveChampionshipCategoryAction } from '../actions'
 import { isSecondChanceFormat, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, SCORING_PRESETS, type ScoringPreset } from '../bracket/rules'
+import { TEAM_SIZE_MAX, TEAM_SIZE_MIN } from '../composition'
 import { DIVISION_LABEL, FORMAT_LABEL } from '../labels'
 import { categoryDraftFrom, emptyCategoryDraft, validateCategoryDraft, type CategoryDraft } from '../payload'
 import type { Championship, ChampionshipCategory, ChampionshipFormat, Division, SportOption } from '../types'
@@ -157,9 +158,32 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
           options={[
             { value: 'single', label: 'Individual', description: 'Um atleta por inscrição.' },
             { value: 'double', label: 'Dupla', description: 'Dois atletas por inscrição.' },
+            { value: 'team', label: 'Equipe', description: `De ${TEAM_SIZE_MIN} a ${TEAM_SIZE_MAX} atletas, com nome da equipe.` },
           ]}
         />
       </Field>
+
+      {draft.composition === 'team' && (
+        <Field
+          label="Atletas por equipe"
+          htmlFor="category-team-size"
+          className="max-w-xs"
+          hint={lockedByEntries ? 'Não muda com inscrições ativas.' : `Fixo para todas as equipes, de ${TEAM_SIZE_MIN} a ${TEAM_SIZE_MAX}, sem reservas.`}
+        >
+          <Input
+            id="category-team-size"
+            type="number"
+            inputMode="numeric"
+            min={TEAM_SIZE_MIN}
+            max={TEAM_SIZE_MAX}
+            required
+            value={draft.teamSize}
+            disabled={saving || lockedByEntries}
+            onChange={event => change({ teamSize: event.target.value })}
+            className={inputClass}
+          />
+        </Field>
+      )}
 
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Idade mínima" htmlFor="category-min-age" hint="Opcional.">
@@ -189,7 +213,7 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
 
       {paid && (
         <div className="grid gap-5 sm:grid-cols-2 lg:max-w-2xl">
-          <Field label="Valor da inscrição (R$)" htmlFor="category-fee" hint="Por inscrição (atleta ou dupla).">
+          <Field label="Valor da inscrição (R$)" htmlFor="category-fee" hint="Por inscrição (atleta, dupla ou equipe).">
             <DecimalInput id="category-fee" value={draft.fee} disabled={saving} onChange={event => change({ fee: event.target.value })} placeholder="0,00" className={inputClass} />
           </Field>
           <Field label="Prazo para pagar no caixa (horas)" htmlFor="category-hold" hint="Depois disso, a vaga da inscrição pendente é liberada.">

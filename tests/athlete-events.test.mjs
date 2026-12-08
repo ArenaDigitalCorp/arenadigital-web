@@ -149,6 +149,21 @@ test('error messages prefer the RPC detail key, then the operation code, then a 
   assert.equal(errors.isNotFound({ code: 'P0002' }), true)
 })
 
+test('entry errors show the database text for teams and keep the fixed dupla text as fallback', () => {
+  const team = (operation, details, message) => errors.athleteEventsErrorMessage(operation, { code: '22023', details, message })
+  assert.equal(team('register', 'invalid_partners', 'Informe os integrantes da equipe corretamente.'), 'Informe os integrantes da equipe corretamente.')
+  assert.equal(team('partner', 'self_partner', 'Informe o e-mail de outro integrante, não o seu.'), 'Informe o e-mail de outro integrante, não o seu.')
+  assert.equal(
+    errors.athleteEventsErrorMessage('register', { code: '23514', details: 'partner_unavailable', message: 'Não foi possível concluir a inscrição com um dos integrantes.' }),
+    'Não foi possível concluir a inscrição com um dos integrantes.',
+  )
+  assert.equal(team('register', 'invalid_team_name', 'O nome da equipe deve ter até 60 caracteres.'), 'O nome da equipe deve ter até 60 caracteres.')
+  assert.equal(team('register', 'invalid_team_name'), 'Informe um nome de equipe válido.')
+  assert.equal(team('register', 'partner_unavailable', '   '), 'Não foi possível concluir a inscrição com este parceiro.')
+  assert.equal(team('cancel', 'invalid_partners', 'texto interno'), 'Informe o parceiro da inscrição corretamente.')
+  assert.equal(team('register', 'sold_out', 'texto interno'), 'As vagas desta categoria se esgotaram.')
+})
+
 test('fee and spot labels', () => {
   assert.equal(format.formatFee('0'), 'Gratuita')
   assert.equal(format.formatFee(null), 'Gratuita')

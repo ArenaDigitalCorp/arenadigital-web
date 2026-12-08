@@ -1,5 +1,5 @@
 import { normalizeString } from '@/lib/utils'
-import type { ChampionshipRegistration, PaymentStatus, RegistrationStatus } from './types'
+import type { ChampionshipRegistration, ChampionshipStatus, PaymentStatus, RegistrationStatus } from './types'
 
 type HoldSource = Pick<ChampionshipRegistration, 'status' | 'hold_expires_at'>
 
@@ -18,6 +18,7 @@ export interface RegistrationFilters {
 export interface RegistrationRowActions {
   confirmCash: boolean
   cancel: boolean
+  rename: boolean
 }
 
 export function holdExpired(registration: HoldSource, now = Date.now()): boolean {
@@ -70,13 +71,21 @@ export function pageItems<T>(items: T[], page: number, pageSize: number): T[] {
   return items.slice((current - 1) * pageSize, current * pageSize)
 }
 
+export function registrationsOperable(championshipStatus: ChampionshipStatus): boolean {
+  return championshipStatus === 'published' || championshipStatus === 'in_progress'
+}
+
 export function registrationRowActions(
-  registration: Pick<ChampionshipRegistration, 'status' | 'payment_status'>,
+  registration: Pick<ChampionshipRegistration, 'status' | 'payment_status' | 'team_name'>,
+  championshipStatus: ChampionshipStatus,
   categoryLocked: boolean,
 ): RegistrationRowActions {
-  if (categoryLocked) return { confirmCash: false, cancel: false }
+  if (!registrationsOperable(championshipStatus)) return { confirmCash: false, cancel: false, rename: false }
+  const rename = Boolean(registration.team_name) && registration.status !== 'cancelled'
+  if (categoryLocked) return { confirmCash: false, cancel: false, rename }
   return {
     confirmCash: registration.payment_status === 'pending' && (registration.status === 'pending_payment' || registration.status === 'expired'),
     cancel: registration.status === 'confirmed' || registration.status === 'pending_payment',
+    rename,
   }
 }
