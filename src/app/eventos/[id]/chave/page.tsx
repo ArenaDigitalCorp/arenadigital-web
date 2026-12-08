@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { FORMAT_LABEL } from '@/modules/championships/labels'
+import { formatLabel } from '@/modules/championships/labels'
 import { PublicBracket } from '@/modules/athlete-events/components/PublicBracket'
 import { cardClass, mutedText, pageContainer } from '@/modules/athlete-events/components/styles'
 import { bracketPath, championshipPath, isUuid, singleParam } from '@/modules/athlete-events/paths'
@@ -53,7 +53,7 @@ export default async function BracketPage({ params, searchParams }: PageProps) {
           ))}
         </nav>
       )}
-      {selected && <p className={mutedText}>{[selected.sport_name, selected.name, FORMAT_LABEL[selected.format]].filter(Boolean).join(' · ')}</p>}
+      {selected && <p className={mutedText}>{[selected.sport_name, selected.name, formatLabel(selected.format, selected.legs)].filter(Boolean).join(' · ')}</p>}
       {competition ? (
         <PublicBracket competition={competition} />
       ) : (

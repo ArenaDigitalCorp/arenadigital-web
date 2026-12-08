@@ -9,10 +9,11 @@ import { arenaDataTable } from '@/lib/arena-data-table'
 import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { archiveChampionshipCategoryAction } from '../actions'
+import { leagueLegs } from '../bracket/rules'
 import { categoryLocked } from '../competition'
 import { formatChampionshipDate } from '../datetime'
 import { compositionLabel } from '../composition'
-import { DIVISION_LABEL, FORMAT_LABEL, REGISTRATION_STATE_LABEL, REGISTRATION_STATE_TONE, occupancyLabel } from '../labels'
+import { DIVISION_LABEL, formatLabel, REGISTRATION_STATE_LABEL, REGISTRATION_STATE_TONE, occupancyLabel } from '../labels'
 import type { Championship, ChampionshipCategory, SportOption } from '../types'
 import { CategoryDialog } from './CategoryDialog'
 
@@ -108,7 +109,7 @@ export function CategoryManager({ arenaId, championship, sports, onChange, showO
                     </div>
                   </td>
                   <td className={arenaDataTable.td}>{category.sport_name ?? '—'}</td>
-                  <td className={arenaDataTable.td}>{FORMAT_LABEL[category.format]}</td>
+                  <td className={arenaDataTable.td}>{formatLabel(category.format, leagueLegs(category.format_config))}</td>
                   <td className={arenaDataTable.td}>
                     <div className="space-y-1">
                       <div className="text-sm">{registrationWindowLabel(category)}</div>

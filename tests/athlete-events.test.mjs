@@ -231,6 +231,16 @@ test('championship situation mirrors the prototype badge', () => {
   assert.equal(championshipLabels.SITUATION_LABEL.closed, 'Inscrições encerradas')
 })
 
+test('the showcase names a league by its legs', () => {
+  const label = championshipLabels.formatLabel
+  assert.equal(label('round_robin', 2), 'Pontos corridos (turno e returno)')
+  assert.equal(label('round_robin', 1), 'Todos contra todos')
+  assert.equal(label('round_robin', null), 'Todos contra todos')
+  assert.equal(label('round_robin'), 'Todos contra todos')
+  assert.equal(label('single_elimination', 2), championshipLabels.FORMAT_LABEL.single_elimination)
+  assert.equal(label('groups_knockout', null), championshipLabels.FORMAT_LABEL.groups_knockout)
+})
+
 test('showcase filters by text, sport, city and São Paulo calendar windows', () => {
   const today = '2026-12-09'
   const filters = overrides => ({ ...plain(showcase.EMPTY_SHOWCASE_FILTERS), ...overrides })

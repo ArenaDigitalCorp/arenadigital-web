@@ -1,4 +1,4 @@
-import { isDecided, knockoutPhaseLabel } from './competition'
+import { isDecided, knockoutPhaseLabel, legRoundLabel, matchLegs } from './competition'
 import type { ChampionshipSchedule, ScheduleItem, ScheduleMatch, ScheduleWindow } from './types'
 
 const MINUTE = 60_000
@@ -93,7 +93,10 @@ export function sideLabel(match: ScheduleMatch, slot: 'a' | 'b'): string {
 }
 
 export function schedulePhaseLabel(match: ScheduleMatch, schedule: Pick<ChampionshipSchedule, 'matches' | 'hidden_knockout_matches'>): string {
-  if (match.stage === 'group') return match.group_name ? `${match.group_name} · Rodada ${match.round}` : `Rodada ${match.round}`
+  if (match.stage === 'group') {
+    const round = legRoundLabel(matchLegs(schedule.matches, other => other.category_id).get(match.id), match.round)
+    return match.group_name ? `${match.group_name} · ${round}` : round
+  }
   if (match.third_place) return 'Disputa de 3º lugar'
   const bracket = [...schedule.matches, ...(schedule.hidden_knockout_matches ?? [])]
   return knockoutPhaseLabel(match, bracket.filter(other => other.category_id === match.category_id))

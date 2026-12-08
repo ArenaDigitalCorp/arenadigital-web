@@ -32,6 +32,15 @@ export interface FormatRules {
   third_place?: boolean
   group_size?: number
   qualifiers_per_group?: number
+  legs?: number
+}
+
+export type LeagueLegs = 1 | 2
+
+export const MAX_RETURN_LEG_ENTRIES = 32
+
+export function leagueLegs(source: { legs?: unknown } | null | undefined): LeagueLegs {
+  return source?.legs === 2 ? 2 : 1
 }
 
 export const DEFAULT_TIEBREAKERS: Tiebreaker[] = ['head_to_head', 'set_diff', 'game_diff', 'games_won']

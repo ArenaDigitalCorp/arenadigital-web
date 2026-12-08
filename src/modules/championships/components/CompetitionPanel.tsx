@@ -5,9 +5,9 @@ import { Download, Loader2, Shuffle, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { discardDrawAction, generateDrawAction, getCategoryCompetitionAction, reopenResultAction } from '../actions'
-import { TIEBREAKER_LABEL, describeScoring } from '../bracket/rules'
-import { DRAW_STATUS_LABEL, competitionCsv, competitionCsvFileName, isDecided, matchPhaseLabel } from '../competition'
-import { FORMAT_LABEL } from '../labels'
+import { TIEBREAKER_LABEL, describeScoring, leagueLegs } from '../bracket/rules'
+import { DRAW_STATUS_LABEL, competitionCsv, competitionCsvFileName, groupTitle, isDecided, matchPhaseLabel } from '../competition'
+import { formatLabel } from '../labels'
 import type { ActionFailure, CategoryCompetition, Championship, CompetitionMatch, CompetitionWriteResult } from '../types'
 import { activeCategories } from './CategoryManager'
 import { MatchResultDialog, ReasonDialog } from './CompetitionDialogs'
@@ -300,7 +300,7 @@ function RulesSummary({ competition }: { competition: CategoryCompetition }) {
     <dl className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50/60 p-4 text-sm sm:grid-cols-3">
       <div>
         <dt className="text-xs font-semibold uppercase tracking-wide text-arena-navy-800/50">Formato</dt>
-        <dd className="mt-0.5 text-arena-navy-800">{FORMAT_LABEL[competition.category.format]}</dd>
+        <dd className="mt-0.5 text-arena-navy-800">{formatLabel(competition.category.format, leagueLegs(competition.category.rules))}</dd>
       </div>
       {rules && (
         <div>
@@ -445,7 +445,7 @@ function OverallView({ competition }: { competition: CategoryCompetition }) {
           <div className="grid gap-6 lg:grid-cols-2">
             {competition.groups.map(group => (
               <div key={group.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
-                <h3 className="text-base font-bold text-arena-navy-800">{group.name}</h3>
+                <h3 className="text-base font-bold text-arena-navy-800">{groupTitle(competition, group)}</h3>
                 <StandingsTable group={group} />
               </div>
             ))}
