@@ -68,6 +68,7 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
   const [saving, setSaving] = useState(false)
   const paid = championship.participation_mode === 'paid'
   const secondChance = isSecondChanceFormat(draft.format)
+  const returnLeg = formatChoiceValue(draft) === 'round_robin:2'
   const sport = sports.find(item => item.id === draft.sportId)
   const lockedByEntries = Boolean(category && category.occupied > 0)
   const change = (patch: Partial<CategoryDraft>) => setDraft(current => ({ ...current, ...patch }))
@@ -206,15 +207,17 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
         <Field
           label="Vagas"
           htmlFor="category-capacity"
-          hint={secondChance ? `Obrigatório neste formato: de ${MIN_SECOND_CHANCE_ENTRIES} a ${MAX_SECOND_CHANCE_ENTRIES}.` : 'Em branco: sem limite.'}
+          hint={secondChance
+            ? `Obrigatório neste formato: de ${MIN_SECOND_CHANCE_ENTRIES} a ${MAX_SECOND_CHANCE_ENTRIES}.`
+            : returnLeg ? `Obrigatório com turno e returno: de 2 a ${MAX_RETURN_LEG_ENTRIES}.` : 'Em branco: sem limite.'}
         >
           <Input
             id="category-capacity"
             type="number"
             inputMode="numeric"
             min={secondChance ? MIN_SECOND_CHANCE_ENTRIES : 2}
-            max={secondChance ? MAX_SECOND_CHANCE_ENTRIES : 1024}
-            required={secondChance}
+            max={secondChance ? MAX_SECOND_CHANCE_ENTRIES : returnLeg ? MAX_RETURN_LEG_ENTRIES : 1024}
+            required={secondChance || returnLeg}
             value={draft.capacity} disabled={saving} onChange={event => change({ capacity: event.target.value })} className={inputClass} />
         </Field>
         <Field label="Mínimo de inscrições" htmlFor="category-min-entries" hint="Opcional.">
@@ -247,7 +250,7 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
           label="Formato de disputa"
           htmlFor="category-format"
           className="max-w-sm"
-          hint={formatChoiceValue(draft) === 'round_robin:2' ? `Até ${MAX_RETURN_LEG_ENTRIES} inscrições. O returno repete os jogos do turno com os lados trocados.` : undefined}
+          hint={returnLeg ? `Até ${MAX_RETURN_LEG_ENTRIES} inscrições. O returno repete os jogos do turno com os lados trocados.` : undefined}
         >
           <NativeSelect
             id="category-format"

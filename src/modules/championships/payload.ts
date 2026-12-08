@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { parseBrazilianDecimal, formatDecimalInput } from '@/lib/format'
-import { isSecondChanceFormat, leagueLegs, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type LeagueLegs, type ScoringPreset } from './bracket/rules'
+import { isSecondChanceFormat, leagueLegs, MAX_RETURN_LEG_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type LeagueLegs, type ScoringPreset } from './bracket/rules'
 import { TEAM_NAME_MAX, TEAM_SIZE_DEFAULT, TEAM_SIZE_MAX, TEAM_SIZE_MIN } from './composition'
 import { instantToLocalInput, localInputToInstant } from './datetime'
 import type {
@@ -146,6 +146,10 @@ export const categoryPayloadSchema = z
   .refine(value => !isSecondChanceFormat(value.format)
     || (value.capacity !== null && value.capacity >= MIN_SECOND_CHANCE_ENTRIES && value.capacity <= MAX_SECOND_CHANCE_ENTRIES), {
     message: `Neste formato, informe de ${MIN_SECOND_CHANCE_ENTRIES} a ${MAX_SECOND_CHANCE_ENTRIES} vagas.`,
+  })
+  .refine(value => value.format !== 'round_robin' || leagueLegs(value.format_config) !== 2
+    || (value.capacity !== null && value.capacity <= MAX_RETURN_LEG_ENTRIES), {
+    message: `Com turno e returno, informe de 2 a ${MAX_RETURN_LEG_ENTRIES} vagas.`,
   })
   .refine(value => Number(value.fee) <= 100000, { message: 'Valor de inscrição inválido.' })
   .refine(value => validGamesPerSet(value.format_config), { message: 'Os games por set devem estar entre 1 e 9.' })

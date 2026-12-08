@@ -257,7 +257,7 @@ test('saved categories hydrate back into the same payload', () => {
 
 test('league legs travel in the format config of round robin only', () => {
   assert.equal(payload.emptyCategoryDraft('free').legs, 1)
-  const returnLeg = payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 2, capacity: '40' }))
+  const returnLeg = payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 2, capacity: '32' }))
   assert.equal(returnLeg.ok, true)
   assert.equal(returnLeg.payload.format_config.legs, 2)
   assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'round_robin' })).payload.format_config.legs, 1)
@@ -274,6 +274,20 @@ test('league legs travel in the format config of round robin only', () => {
     assert.equal(switched.ok, true, format)
     assert.equal('legs' in switched.payload.format_config, false, format)
   }
+})
+
+test('a return leg needs 2 to 32 slots, a single leg keeps them optional', () => {
+  const error = overrides => payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 2, ...overrides })).error
+  assert.equal(error({ capacity: '' }), 'Com turno e returno, informe de 2 a 32 vagas.')
+  assert.equal(error({ capacity: '33' }), 'Com turno e returno, informe de 2 a 32 vagas.')
+  for (const capacity of ['2', '32']) {
+    assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 2, capacity })).ok, true, capacity)
+  }
+  assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 1, capacity: '' })).ok, true)
+  assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 1, capacity: '45' })).ok, true)
+  assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'single_elimination', legs: 2, capacity: '' })).ok, true)
+  const knockout = payload.validateCategoryDraft(categoryDraft({ format: 'single_elimination', capacity: '' })).payload
+  assert.equal(payload.categoryPayloadSchema.safeParse({ ...knockout, format_config: { ...knockout.format_config, legs: 2 } }).success, true)
 })
 
 test('repechage and double elimination need 4 to 512 slots and drop third place', () => {
