@@ -1,0 +1,162 @@
+import { instantToLocalInput } from './datetime'
+import type { CircuitLifecycleAction } from './circuit-payload'
+import type {
+  Circuit,
+  CircuitListItem,
+  CircuitRankingCategory,
+  CircuitRankingRow,
+  CircuitStage,
+  CircuitStageCategory,
+  CircuitStatus,
+  CircuitTiebreaker,
+} from './circuit-types'
+
+export const CIRCUIT_WEIGHT_OPTIONS = [50, 100, 150, 200] as const
+export const DEFAULT_CIRCUIT_WEIGHT = 100
+
+export type CircuitSituation = CircuitStatus | 'archived'
+
+export const CIRCUIT_SITUATION_LABEL: Record<CircuitSituation, string> = {
+  draft: 'Rascunho',
+  published: 'Publicado',
+  finished: 'Temporada encerrada',
+  archived: 'Arquivado',
+}
+
+export const CIRCUIT_SITUATION_TONE: Record<CircuitSituation, string> = {
+  draft: 'bg-slate-100 text-slate-700',
+  published: 'bg-emerald-50 text-emerald-700',
+  finished: 'bg-arena-navy-800 text-white',
+  archived: 'bg-slate-200 text-slate-600',
+}
+
+export const COMPOSITION_CHOICE_LABEL = { single: 'Individual', double: 'Dupla' } as const
+
+export const TIEBREAKER_LABEL: Record<CircuitTiebreaker, string> = {
+  firsts: 'Mais primeiros lugares',
+  last_stage: 'Melhor colocação na última etapa',
+  stages_played: 'Mais etapas disputadas',
+}
+
+export function circuitSituation(circuit: Pick<Circuit | CircuitListItem, 'status' | 'archived_at'>): CircuitSituation {
+  return circuit.archived_at ? 'archived' : circuit.status
+}
+
+export function circuitWritable(circuit: Pick<Circuit, 'status' | 'archived_at'>): boolean {
+  return !circuit.archived_at && circuit.status !== 'finished'
+}
+
+export function weightLabel(percent: number): string {
+  return `×${(percent / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`
+}
+
+export function weightOptions(current: number): number[] {
+  const options: number[] = [...CIRCUIT_WEIGHT_OPTIONS]
+  if (!options.includes(current)) options.push(current)
+  return options.sort((left, right) => left - right)
+}
+
+export function formatSeasonDay(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '—'
+}
+
+export function seasonLabel(circuit: Pick<Circuit, 'season_starts_on' | 'season_ends_on'>): string {
+  return `${formatSeasonDay(circuit.season_starts_on)} a ${formatSeasonDay(circuit.season_ends_on)}`
+}
+
+export function stageDay(startsAt: string | null): string | null {
+  const local = instantToLocalInput(startsAt)
+  return local ? local.slice(0, 10) : null
+}
+
+export function stageInsideSeason(circuit: Pick<Circuit, 'season_starts_on' | 'season_ends_on'>, startsAt: string | null): boolean {
+  const day = stageDay(startsAt)
+  return day !== null && day >= circuit.season_starts_on && day <= circuit.season_ends_on
+}
+
+export function categoryScores(category: Pick<CircuitStageCategory, 'draw_status' | 'archived_at'>): boolean {
+  return category.draw_status === 'completed' && !category.archived_at
+}
+
+export function nonScoringCategories<T extends Pick<CircuitStageCategory, 'name' | 'draw_status' | 'archived_at'>>(categories: T[]): T[] {
+  return categories.filter(category => !category.archived_at && category.draw_status !== 'completed')
+}
+
+export function scoringLocked(circuit: Pick<Circuit, 'stages'>): boolean {
+  return circuit.stages.some(stage => stage.status === 'finished')
+}
+
+export function stageWeightEditable(circuit: Pick<Circuit, 'status' | 'archived_at'>, stage: Pick<CircuitStage, 'status'>): boolean {
+  return circuitWritable(circuit) && stage.status !== 'finished' && stage.status !== 'cancelled'
+}
+
+export function canCreateStage(circuit: Pick<Circuit, 'status' | 'archived_at' | 'categories'>): boolean {
+  return circuitWritable(circuit) && circuit.categories.length > 0
+}
+
+export function circuitLifecycleActions(circuit: Pick<Circuit, 'status' | 'archived_at' | 'stages'>): CircuitLifecycleAction[] {
+  if (circuit.archived_at) return []
+  if (circuit.status === 'draft') return ['publish', 'archive']
+  if (circuit.status === 'published') return ['finish']
+  return ['reopen', 'archive']
+}
+
+export function openStages(circuit: Pick<Circuit, 'stages'>): CircuitStage[] {
+  return circuit.stages.filter(stage => stage.status !== 'finished' && stage.status !== 'cancelled')
+}
+
+export function finishedStagesCount(circuit: Pick<Circuit, 'stages'>): number {
+  return circuit.stages.filter(stage => stage.status === 'finished').length
+}
+
+export function countedStagesTotal(circuit: Pick<Circuit, 'stages'>): number {
+  return circuit.stages.filter(stage => stage.status !== 'cancelled').length
+}
+
+export type CircuitTab = 'etapas' | 'pontuacao' | 'ranking'
+
+export const CIRCUIT_TABS: CircuitTab[] = ['etapas', 'pontuacao', 'ranking']
+
+export function circuitTabFrom(value: string | string[] | undefined): CircuitTab {
+  const tab = Array.isArray(value) ? value[0] : value
+  return CIRCUIT_TABS.includes(tab as CircuitTab) ? (tab as CircuitTab) : 'etapas'
+}
+
+export function circuitTabLabel(tab: CircuitTab, circuit: Pick<Circuit, 'status'>): string {
+  if (tab === 'etapas') return 'Etapas'
+  if (tab === 'pontuacao') return 'Pontuação'
+  return circuit.status === 'finished' ? 'Classificação final' : 'Ranking'
+}
+
+export type RankingTrend = 'up' | 'down' | 'same' | 'new' | 'none'
+
+export function rankingTrend(category: Pick<CircuitRankingCategory, 'has_previous'>, row: Pick<CircuitRankingRow, 'position' | 'previous_position'>): RankingTrend {
+  if (!category.has_previous) return 'none'
+  if (row.previous_position === null) return 'new'
+  if (row.position < row.previous_position) return 'up'
+  if (row.position > row.previous_position) return 'down'
+  return 'same'
+}
+
+export function rankingTrendLabel(trend: RankingTrend, row: Pick<CircuitRankingRow, 'position' | 'previous_position'>): string {
+  if (trend === 'new') return 'Entrou no ranking'
+  if (trend === 'none') return ''
+  if (trend === 'same') return 'Manteve a posição'
+  const places = Math.abs((row.previous_position ?? row.position) - row.position)
+  const unit = places === 1 ? 'posição' : 'posições'
+  return trend === 'up' ? `Subiu ${places} ${unit}` : `Caiu ${places} ${unit}`
+}
+
+export function categoryPoints(category: Pick<CircuitRankingCategory, 'rows'>): number {
+  return category.rows.reduce((sum, row) => sum + row.total, 0)
+}
+
+export function tiebreakSummary(tiebreakers: CircuitTiebreaker[]): string {
+  return ['Total de pontos', ...tiebreakers.map(item => TIEBREAKER_LABEL[item])].join(' › ')
+}
+
+export function placementLabel(placement: number | null, played: boolean): string {
+  if (placement !== null) return `${placement}º lugar`
+  return played ? 'Participação' : 'Não disputou'
+}

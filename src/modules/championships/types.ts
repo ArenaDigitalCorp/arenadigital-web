@@ -1,4 +1,5 @@
 import type { FormatRules } from './bracket/rules'
+import type { ChampionshipCircuitBadge, ChampionshipCircuitLink } from './circuit-types'
 
 export type ChampionshipStatus = 'draft' | 'published' | 'in_progress' | 'finished' | 'cancelled'
 export type LocationKind = 'arena' | 'other' | 'to_confirm'
@@ -317,6 +318,7 @@ export interface ChampionshipListItem {
   collected_amount: number
   ticketing_enabled?: boolean
   tickets_sold?: number
+  circuit_stage?: ChampionshipCircuitBadge | null
 }
 
 export interface ChampionshipCategory {
@@ -353,6 +355,7 @@ export interface ChampionshipCategory {
   matches_completed: number
   matches_scheduled: number
   champion: CompetitionEntryRef | null
+  circuit_category_id?: string | null
 }
 
 export interface RegistrationMember {
@@ -425,6 +428,7 @@ export interface Championship {
   ticketing_enabled?: boolean
   tickets_for_registrants?: boolean
   ticketing?: ChampionshipTicketing
+  circuit_stage?: ChampionshipCircuitLink | null
   categories: ChampionshipCategory[]
   registrations: ChampionshipRegistration[]
 }

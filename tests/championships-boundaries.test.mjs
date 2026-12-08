@@ -107,6 +107,7 @@ test('every exported server action asserts the championships resource first', ()
     'src/modules/championships/actions.ts',
     'src/modules/championships/catalog.ts',
     'src/modules/championships/ticketing-actions.ts',
+    'src/modules/championships/circuit-actions.ts',
   ]) {
     const source = read(path)
     assert.match(source, /^'use server'/)
@@ -126,9 +127,11 @@ test('every exported server action asserts the championships resource first', ()
 })
 
 test('server actions never throw to the client', () => {
-  const declarations = ['src/modules/championships/actions.ts', 'src/modules/championships/ticketing-actions.ts'].flatMap(path =>
-    exportedFunctions(read(path)),
-  )
+  const declarations = [
+    'src/modules/championships/actions.ts',
+    'src/modules/championships/ticketing-actions.ts',
+    'src/modules/championships/circuit-actions.ts',
+  ].flatMap(path => exportedFunctions(read(path)))
   for (const declaration of declarations) {
     const statements = declaration.body?.statements ?? []
     assert.equal(statements.length, 1, `${declaration.name?.getText()} must wrap its body in try/catch`)
