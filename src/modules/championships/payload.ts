@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { parseBrazilianDecimal, formatDecimalInput } from '@/lib/format'
 import { isSecondChanceFormat, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type ScoringPreset } from './bracket/rules'
+import { TEAM_NAME_MAX, TEAM_SIZE_DEFAULT, TEAM_SIZE_MAX, TEAM_SIZE_MIN } from './composition'
 import { instantToLocalInput, localInputToInstant } from './datetime'
 import type {
   Championship,
@@ -39,6 +40,7 @@ export interface CategoryDraft {
   minAge: string
   maxAge: string
   composition: Composition
+  teamSize: string
   capacity: string
   minEntries: string
   fee: string
@@ -115,7 +117,8 @@ export const categoryPayloadSchema = z
     level_id: z.guid().nullable(),
     min_age: optionalInteger(0, 120, 'A idade mínima'),
     max_age: optionalInteger(0, 120, 'A idade máxima'),
-    composition: z.enum(['single', 'double']),
+    composition: z.enum(['single', 'double', 'team']),
+    team_size: optionalInteger(TEAM_SIZE_MIN, TEAM_SIZE_MAX, 'O número de atletas por equipe'),
     capacity: optionalInteger(2, 1024, 'O número de vagas'),
     min_entries: optionalInteger(2, 1024, 'O mínimo de inscrições'),
     fee: z.string().regex(/^\d{1,6}\.\d{2}$/, 'Valor de inscrição inválido.'),
@@ -127,6 +130,12 @@ export const categoryPayloadSchema = z
     position: z.number({ error: 'Ordem inválida.' }).int('Ordem inválida.').min(0, 'Ordem inválida.').max(1000, 'Ordem inválida.'),
   })
   .strict()
+  .refine(value => value.composition !== 'team' || value.team_size !== null, {
+    message: `Informe de ${TEAM_SIZE_MIN} a ${TEAM_SIZE_MAX} atletas por equipe.`,
+  })
+  .refine(value => value.composition === 'team' || value.team_size === null, {
+    message: 'Atletas por equipe só valem para categorias de equipe.',
+  })
   .refine(value => value.min_age === null || value.max_age === null || value.min_age <= value.max_age, {
     message: 'A idade mínima deve ser menor que a máxima.',
   })
@@ -233,6 +242,7 @@ export function emptyCategoryDraft(participationMode: ParticipationMode, positio
     minAge: '',
     maxAge: '',
     composition: 'double',
+    teamSize: String(TEAM_SIZE_DEFAULT),
     capacity: '16',
     minEntries: '',
     fee: participationMode === 'paid' ? '' : '0,00',
@@ -265,6 +275,7 @@ export function categoryDraftFrom(category: ChampionshipCategory): CategoryDraft
     minAge: category.min_age?.toString() ?? '',
     maxAge: category.max_age?.toString() ?? '',
     composition: category.composition,
+    teamSize: String(category.team_size ?? TEAM_SIZE_DEFAULT),
     capacity: category.capacity?.toString() ?? '',
     minEntries: category.min_entries?.toString() ?? '',
     fee: formatDecimalInput(Number(category.fee ?? 0)),
@@ -312,6 +323,7 @@ export function categoryPayload(draft: CategoryDraft): CategoryPayload {
     min_age: integer(draft.minAge),
     max_age: integer(draft.maxAge),
     composition: draft.composition,
+    team_size: draft.composition === 'team' ? integer(draft.teamSize) : null,
     capacity: integer(draft.capacity),
     min_entries: integer(draft.minEntries),
     fee: feeText(draft.fee),
@@ -340,11 +352,27 @@ export function validateCategoryDraft(draft: CategoryDraft): Validation<Category
   return validate(categoryPayloadSchema, categoryPayload(draft))
 }
 
+const teamNameText = z
+  .string()
+  .trim()
+  .refine(value => [...value].length <= TEAM_NAME_MAX, `O nome da equipe deve ter até ${TEAM_NAME_MAX} caracteres.`)
+
 export const entryInputSchema = z.object({
   categoryId: z.guid('Escolha a categoria.'),
-  athleteIds: z.array(z.guid()).min(1, 'Escolha os atletas.').max(2),
+  athleteIds: z
+    .array(z.guid())
+    .min(1, 'Escolha os atletas.')
+    .max(TEAM_SIZE_MAX)
+    .refine(ids => new Set(ids).size === ids.length, 'Cada atleta só pode aparecer uma vez na inscrição.'),
+  teamName: teamNameText.nullable(),
   operationId: z.guid(),
   paymentMethodId: z.guid().nullable(),
+})
+
+export const renameTeamInputSchema = z.object({
+  registrationId: z.guid(),
+  expectedRevision: z.number().int().min(1),
+  teamName: teamNameText.refine(value => value.length > 0, 'Dê um nome à equipe.'),
 })
 
 export const cancelRegistrationInputSchema = z.object({

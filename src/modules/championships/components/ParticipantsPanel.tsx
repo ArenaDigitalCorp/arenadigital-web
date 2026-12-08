@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input'
 import { arenaDataTable } from '@/lib/arena-data-table'
 import { cn } from '@/lib/utils'
 import { setRegistrationSeedAction } from '../actions'
-import { COMPOSITION_LABEL, REGISTRATION_STATUS_LABEL, REGISTRATION_STATUS_TONE } from '../labels'
+import { compositionLabel } from '../composition'
+import { REGISTRATION_STATUS_LABEL, REGISTRATION_STATUS_TONE } from '../labels'
 import {
   categoryParticipants,
   confirmedCount,
@@ -61,7 +62,7 @@ export function ParticipantsPanel({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <KpiCard label="Inscrições ativas" value={summary.active} detail="Duplas e atletas" icon={Users} />
+        <KpiCard label="Inscrições ativas" value={summary.active} detail="Atletas, duplas e equipes" icon={Users} />
         <KpiCard label="Atletas únicos" value={summary.athletes} icon={UserRound} />
         <KpiCard
           label="Em mais de uma categoria"
@@ -130,7 +131,7 @@ function CategoryParticipants({
       <p className="mb-2 flex items-center gap-2 text-sm font-bold text-arena-navy-800">
         {category.name}{' '}
         <span className="text-xs font-medium text-arena-navy-800/45">
-          {COMPOSITION_LABEL[category.composition]} · {rows.length} inscrição(ões)
+          {compositionLabel(category)} · {rows.length} inscrição(ões)
         </span>
       </p>
       {rows.length === 0 ? (

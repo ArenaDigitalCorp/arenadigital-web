@@ -48,6 +48,7 @@ export interface PublicCategory {
   min_age: number | null
   max_age: number | null
   composition: Composition
+  team_size: number | null
   capacity: number | null
   occupied: number
   fee: string | number | null
@@ -128,6 +129,7 @@ export interface MyRegistration {
   created_at: string
   cancelled_at: string | null
   cancel_reason: string | null
+  team_name: string | null
   registered_by_me: boolean
   can_cancel: boolean
   pix_available: boolean
@@ -138,6 +140,7 @@ export interface MyRegistration {
     id: string
     name: string
     composition: Composition
+    team_size: number | null
     division: Division | null
     sport_name: string | null
     registration_state: CategoryRegistrationState

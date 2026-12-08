@@ -10,9 +10,10 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { StandardModal } from '@/components/ui/standard-modal'
 import { Textarea } from '@/components/ui/textarea'
 import { formatCurrency } from '@/lib/format'
-import { cancelChampionshipRegistrationAction, confirmChampionshipCashAction, registerChampionshipEntryAction } from '../actions'
+import { cancelChampionshipRegistrationAction, confirmChampionshipCashAction, registerChampionshipEntryAction, renameChampionshipTeamAction } from '../actions'
 import { searchChampionshipAthletesAction } from '../catalog'
-import { COMPOSITION_LABEL, REGISTRATION_STATE_LABEL } from '../labels'
+import { compositionLabel, entrySize, teamNameError } from '../composition'
+import { REGISTRATION_STATE_LABEL } from '../labels'
 import { isPaidOnline, onlineRefundChannel, refundableAmount } from '../payments'
 import type { AthleteOption, ChampionshipCategory, ChampionshipRegistration, PaymentMethodOption } from '../types'
 import { DialogActions, Field, inputClass, selectClass, textareaClass } from './form'
@@ -20,7 +21,17 @@ import { DialogActions, Field, inputClass, selectClass, textareaClass } from './
 const LATER = 'later'
 
 function slotCount(category: ChampionshipCategory | undefined): number {
-  return category?.composition === 'double' ? 2 : 1
+  return category ? entrySize(category) : 1
+}
+
+function slotLabel(category: ChampionshipCategory, index: number): string {
+  if (category.composition === 'team') return index === 0 ? 'Integrante 1 (responsável)' : `Integrante ${index + 1}`
+  return category.composition === 'double' ? `Atleta ${index + 1}` : 'Atleta'
+}
+
+function missingAthletesMessage(category: ChampionshipCategory): string {
+  if (category.composition === 'team') return `Escolha os ${entrySize(category)} integrantes da equipe.`
+  return category.composition === 'double' ? 'Escolha os dois atletas da dupla.' : 'Escolha o atleta.'
 }
 
 export function NewRegistrationDialog({
@@ -66,11 +77,13 @@ function NewRegistrationForm({
 }) {
   const [categoryId, setCategoryId] = useState(categories.length === 1 ? categories[0].id : '')
   const [athletes, setAthletes] = useState<AthleteOption[]>([])
+  const [teamName, setTeamName] = useState('')
   const [paymentMethodId, setPaymentMethodId] = useState(LATER)
   const [operationId] = useState(() => crypto.randomUUID())
   const [pending, setPending] = useState(false)
   const category = categories.find(item => item.id === categoryId)
   const slots = slotCount(category)
+  const team = category?.composition === 'team'
   const paid = Boolean(category && Number(category.fee) > 0)
 
   function chooseCategory(value: string) {
@@ -84,14 +97,20 @@ function NewRegistrationForm({
       toast.error('Escolha a categoria.')
       return
     }
+    const nameError = team ? teamNameError(teamName) : null
+    if (nameError) {
+      toast.error(nameError)
+      return
+    }
     if (athletes.length !== slots) {
-      toast.error(slots === 2 ? 'Escolha os dois atletas da dupla.' : 'Escolha o atleta.')
+      toast.error(missingAthletesMessage(category))
       return
     }
     setPending(true)
     const result = await registerChampionshipEntryAction(arenaId, {
       categoryId: category.id,
       athleteIds: athletes.map(athlete => athlete.id),
+      teamName: team ? teamName.trim() : null,
       operationId,
       paymentMethodId: paid && paymentMethodId !== LATER ? paymentMethodId : null,
     })
@@ -118,11 +137,17 @@ function NewRegistrationForm({
           <option value="">Escolha a categoria</option>
           {categories.map(item => (
             <option key={item.id} value={item.id}>
-              {`${item.name} · ${COMPOSITION_LABEL[item.composition]} · ${REGISTRATION_STATE_LABEL[item.registration_state]}`}
+              {`${item.name} · ${compositionLabel(item)} · ${REGISTRATION_STATE_LABEL[item.registration_state]}`}
             </option>
           ))}
         </NativeSelect>
       </Field>
+
+      {category && team && (
+        <Field label="Nome da equipe" htmlFor="registration-team-name" hint="Aparece na chave, na programação e nos resultados.">
+          <Input id="registration-team-name" className={inputClass} value={teamName} disabled={pending} onChange={event => setTeamName(event.target.value)} />
+        </Field>
+      )}
 
       {category && (
         <div className="grid gap-5 sm:grid-cols-2">
@@ -130,7 +155,8 @@ function NewRegistrationForm({
             <AthletePicker
               key={`${category.id}-${index}`}
               arenaId={arenaId}
-              label={slots === 2 ? `Atleta ${index + 1}` : 'Atleta'}
+              inputId={`registration-athlete-${index + 1}`}
+              label={slotLabel(category, index)}
               value={athletes[index] ?? null}
               excluded={athletes.filter((_, position) => position !== index).map(athlete => athlete.id)}
               disabled={pending}
@@ -177,6 +203,7 @@ function NewRegistrationForm({
 
 function AthletePicker({
   arenaId,
+  inputId,
   label,
   value,
   excluded,
@@ -184,6 +211,7 @@ function AthletePicker({
   onChange,
 }: {
   arenaId: string
+  inputId: string
   label: string
   value: AthleteOption | null
   excluded: string[]
@@ -235,7 +263,6 @@ function AthletePicker({
   }
 
   const visible = term.length < 2 ? [] : results.filter(athlete => !excluded.includes(athlete.id))
-  const inputId = `athlete-${label.toLowerCase().replace(/\s+/g, '-')}`
   return (
     <Field label={label} htmlFor={inputId} hint="Busque pelo nome ou telefone de um atleta da arena.">
       <div className="space-y-2">
@@ -450,6 +477,88 @@ function CancelRegistrationForm({
         </label>
       )}
       <DialogActions pending={pending} onCancel={() => onOpenChange(false)} label="Cancelar inscrição" destructive />
+    </form>
+  )
+}
+
+export function RenameTeamDialog({
+  registration,
+  onOpenChange,
+  arenaId,
+  onDone,
+}: {
+  registration: ChampionshipRegistration | null
+  onOpenChange: (open: boolean) => void
+  arenaId: string
+  onDone: () => void
+}) {
+  return (
+    <StandardModal
+      open={registration !== null}
+      onOpenChange={onOpenChange}
+      title="Corrigir nome da equipe"
+      description="O novo nome aparece na chave, na programação, nos resultados e no pódio. Lançamentos financeiros já feitos mantêm o nome antigo."
+    >
+      {registration && <RenameTeamForm key={registration.id} registration={registration} onOpenChange={onOpenChange} arenaId={arenaId} onDone={onDone} />}
+    </StandardModal>
+  )
+}
+
+function RenameTeamForm({
+  registration,
+  onOpenChange,
+  arenaId,
+  onDone,
+}: {
+  registration: ChampionshipRegistration
+  onOpenChange: (open: boolean) => void
+  arenaId: string
+  onDone: () => void
+}) {
+  const [teamName, setTeamName] = useState(registration.team_name ?? '')
+  const [pending, setPending] = useState(false)
+
+  async function submit() {
+    const nameError = teamNameError(teamName)
+    if (nameError) {
+      toast.error(nameError)
+      return
+    }
+    if (teamName.trim() === registration.team_name) {
+      onOpenChange(false)
+      return
+    }
+    setPending(true)
+    const result = await renameChampionshipTeamAction(arenaId, {
+      registrationId: registration.id,
+      expectedRevision: registration.revision,
+      teamName: teamName.trim(),
+    })
+    setPending(false)
+    if (!result.success) {
+      toast.error(result.error)
+      return
+    }
+    toast.success('Nome da equipe corrigido.')
+    onDone()
+    onOpenChange(false)
+  }
+
+  return (
+    <form
+      className="space-y-6"
+      onSubmit={event => {
+        event.preventDefault()
+        void submit()
+      }}
+    >
+      <p className="text-sm text-arena-navy-800/70">
+        {registration.code} · {registration.members.map(member => member.name).join(', ')}
+      </p>
+      <Field label="Nome da equipe" htmlFor="registration-rename-team">
+        <Input id="registration-rename-team" className={inputClass} value={teamName} disabled={pending} onChange={event => setTeamName(event.target.value)} />
+      </Field>
+      <DialogActions pending={pending} onCancel={() => onOpenChange(false)} label="Salvar nome" />
     </form>
   )
 }

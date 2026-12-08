@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Ban, ChevronLeft, ChevronRight, CircleDollarSign, ClipboardList, Ellipsis, Plus, Search } from 'lucide-react'
+import { Ban, ChevronLeft, ChevronRight, CircleDollarSign, ClipboardList, Ellipsis, PenLine, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -37,16 +37,17 @@ import {
   REGISTRATION_PAYMENT_FILTERS,
   REGISTRATION_STATUS_FILTERS,
   registrationRowActions,
+  registrationsOperable,
   registrationStatusCounts,
   type RegistrationFilters,
   type RegistrationPageSize,
 } from '../registrations'
 import { SOURCE_LABEL } from '../reports'
-import type { Championship, ChampionshipRegistration, PaymentMethodOption, PaymentStatus } from '../types'
+import type { Championship, ChampionshipRegistration, ChampionshipStatus, PaymentMethodOption, PaymentStatus } from '../types'
 import { activeCategories } from './CategoryManager'
 import { PanelEmpty, SectionCard } from './panel-ui'
 import { PendingRefundsPanel } from './PendingRefundsPanel'
-import { CancelRegistrationDialog, ConfirmCashDialog, NewRegistrationDialog } from './RegistrationDialogs'
+import { CancelRegistrationDialog, ConfirmCashDialog, NewRegistrationDialog, RenameTeamDialog } from './RegistrationDialogs'
 
 const primaryButton = 'h-10 bg-arena-button font-semibold text-white shadow-sm hover:bg-arena-button-hover'
 const filterSelect = 'h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-arena-navy-800 sm:w-52'
@@ -70,8 +71,9 @@ export function RegistrationsPanel({
   const [creating, setCreating] = useState(false)
   const [confirming, setConfirming] = useState<ChampionshipRegistration | null>(null)
   const [cancelling, setCancelling] = useState<ChampionshipRegistration | null>(null)
+  const [renaming, setRenaming] = useState<ChampionshipRegistration | null>(null)
 
-  const operable = championship.status === 'published' || championship.status === 'in_progress'
+  const operable = registrationsOperable(championship.status)
   const openCategories = useMemo(() => activeCategories(championship).filter(category => !categoryLocked(category)), [championship])
   const canRegister = championship.status === 'published' && openCategories.length > 0
   const categoryName = useMemo(() => new Map(championship.categories.map(category => [category.id, category.name])), [championship.categories])
@@ -167,7 +169,7 @@ export function RegistrationsPanel({
                 <thead>
                   <tr className={arenaDataTable.theadRow}>
                     <th className={arenaDataTable.th}>Código</th>
-                    <th className={arenaDataTable.th}>Atletas / dupla</th>
+                    <th className={arenaDataTable.th}>Atletas / equipe</th>
                     {hasCategoryColumn && <th className={arenaDataTable.th}>Categoria</th>}
                     <th className={arenaDataTable.th}>Data</th>
                     <th className={arenaDataTable.th}>Status</th>
@@ -188,10 +190,11 @@ export function RegistrationsPanel({
                         key={registration.id}
                         registration={registration}
                         categoryName={hasCategoryColumn ? (categoryName.get(registration.category_id) ?? '—') : null}
-                        operable={operable}
+                        championshipStatus={championship.status}
                         locked={lockedCategories.has(registration.category_id)}
                         onConfirmCash={() => setConfirming(registration)}
                         onCancel={() => setCancelling(registration)}
+                        onRename={() => setRenaming(registration)}
                       />
                     ))
                   )}
@@ -237,6 +240,14 @@ export function RegistrationsPanel({
         arenaId={arenaId}
         onDone={onChanged}
       />
+      <RenameTeamDialog
+        registration={renaming}
+        onOpenChange={open => {
+          if (!open) setRenaming(null)
+        }}
+        arenaId={arenaId}
+        onDone={onChanged}
+      />
     </div>
   )
 }
@@ -244,20 +255,23 @@ export function RegistrationsPanel({
 function RegistrationRow({
   registration,
   categoryName,
-  operable,
+  championshipStatus,
   locked,
   onConfirmCash,
   onCancel,
+  onRename,
 }: {
   registration: ChampionshipRegistration
   categoryName: string | null
-  operable: boolean
+  championshipStatus: ChampionshipStatus
   locked: boolean
   onConfirmCash: () => void
   onCancel: () => void
+  onRename: () => void
 }) {
   const status = effectiveStatus(registration)
-  const actions = registrationRowActions(registration, locked)
+  const operable = registrationsOperable(championshipStatus)
+  const actions = registrationRowActions(registration, championshipStatus, locked)
   const paid = registration.payment_status === 'paid'
 
   return (
@@ -267,8 +281,9 @@ function RegistrationRow({
         <p className="text-[11px] text-arena-navy-800/40">{SOURCE_LABEL[registration.source]}</p>
       </td>
       <td className={arenaDataTable.td}>
+        {registration.team_name && <p className="font-bold leading-tight text-arena-navy-950">{registration.team_name}</p>}
         {registration.members.map(member => (
-          <p key={member.athlete_id} className="font-semibold leading-tight">
+          <p key={member.athlete_id} className={cn('leading-tight', registration.team_name ? 'text-sm' : 'font-semibold')}>
             {member.name}{' '}
             {(member.email || member.phone) && <span className="text-xs font-normal text-arena-navy-800/45">{member.email ?? member.phone}</span>}
           </p>
@@ -301,7 +316,7 @@ function RegistrationRow({
       </td>
       {operable && (
         <td className={arenaDataTable.tdRight}>
-          {(actions.confirmCash || actions.cancel) && (
+          {(actions.confirmCash || actions.cancel || actions.rename) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Ações da inscrição ${registration.code}`}>
@@ -315,9 +330,14 @@ function RegistrationRow({
                     <CircleDollarSign className="mr-2 h-4 w-4" /> Registrar pagamento
                   </DropdownMenuItem>
                 )}
+                {actions.rename && (
+                  <DropdownMenuItem className="cursor-pointer" onSelect={onRename}>
+                    <PenLine className="mr-2 h-4 w-4" /> Corrigir nome da equipe
+                  </DropdownMenuItem>
+                )}
                 {actions.cancel && (
                   <>
-                    {actions.confirmCash && <DropdownMenuSeparator />}
+                    {(actions.confirmCash || actions.rename) && <DropdownMenuSeparator />}
                     <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-700" onSelect={onCancel}>
                       <Ban className="mr-2 h-4 w-4" /> Cancelar{paid ? ' e reembolsar' : ''}
                     </DropdownMenuItem>

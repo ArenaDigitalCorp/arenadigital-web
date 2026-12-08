@@ -59,9 +59,10 @@ type RpcDefinitions = {
   delete_championship_draft: [{ p_championship_id: string; p_expected_revision: number }, DeletedChampionship]
   duplicate_championship: [{ p_championship_id: string }, Championship]
   backoffice_register_championship_entry: [
-    { p_category_id: string; p_athlete_ids: string[]; p_operation_id: string; p_payment_method_id: string | null },
+    { p_category_id: string; p_athlete_ids: string[]; p_operation_id: string; p_payment_method_id: string | null; p_team_name: string | null },
     RegistrationResult,
   ]
+  rename_championship_team: [{ p_registration_id: string; p_expected_revision: number; p_team_name: string }, Championship]
   confirm_championship_registration_cash: [{ p_registration_id: string; p_payment_method_id: string }, RegistrationResult]
   cancel_championship_registration: [{ p_registration_id: string; p_reason: string; p_refund: boolean }, RegistrationResult]
   set_championship_registration_seed: [
