@@ -223,7 +223,7 @@ export function validateStageFinalDraft(draft: StageFinalDraft): Validation<Circ
   if (!draft.isFinal) return { ok: true, payload: NOT_FINAL }
   if (draft.choice === 'free') return { ok: true, payload: { isFinal: true, eligibility: null } }
   if (draft.value.trim() === '') return { ok: false, error: FINAL_ELIGIBILITY_MISSING_MESSAGE[draft.choice] }
-  return validate(circuitStageFinalSchema, { isFinal: true, eligibility: { kind: draft.choice, value: wholeNumber(draft.value) } })
+  return validate(circuitStageFinalSchema, { isFinal: true, eligibility: { kind: draft.choice, value: integerNumber(draft.value) } })
 }
 
 export function sameStageFinal(left: CircuitStageFinal, right: CircuitStageFinal): boolean {
@@ -340,6 +340,11 @@ export function scoringDraftFrom(scoring: CircuitScoring): ScoringDraft {
     bestResults: scoring.best_results === null ? '' : String(scoring.best_results),
     tiebreakers: [...scoring.tiebreakers],
   }
+}
+
+function integerNumber(value: string): number {
+  const trimmed = value.trim()
+  return /^-?\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
 }
 
 function wholeNumber(value: string): number {

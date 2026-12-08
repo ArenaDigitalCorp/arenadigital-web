@@ -6,6 +6,7 @@ import { CalendarDays, ChevronRight, Clock, ExternalLink, Info, Mail, MapPin, Ph
 import { maskPhone } from '@/lib/brasil-document'
 import { cn } from '@/lib/utils'
 import { formatChampionshipPeriod } from '@/modules/championships/datetime'
+import { hasDoubleCategory } from '@/modules/championships/final-eligibility'
 import { ChampionshipStatusBadge } from '@/modules/championships/components/ChampionshipStatusBadge'
 import type { CategoryRegistrationState, PublicTicketType } from '@/modules/championships/types'
 import { CategoryCard } from '@/modules/athlete-events/components/CategoryCard'
@@ -27,7 +28,8 @@ import {
   registrationWindowLabel,
   registrationsForChampionship,
 } from '@/modules/athlete-events/format'
-import { EVENTS_HOME, EVENTS_MY_REGISTRATIONS, isUuid, registrationPath } from '@/modules/athlete-events/paths'
+import { stageCircuitLabel } from '@/modules/athlete-events/circuit-showcase'
+import { EVENTS_HOME, EVENTS_MY_REGISTRATIONS, circuitPath, isUuid, registrationPath } from '@/modules/athlete-events/paths'
 import { getAuthState, getPublicChampionship, listMyRegistrations, listMyTicketOrders } from '@/modules/athlete-events/server'
 import {
   LOW_STOCK_THRESHOLD,
@@ -251,6 +253,15 @@ export default async function ChampionshipPage({ params }: PageProps) {
                 Campeonato
               </span>
               <ChampionshipStatusBadge status={championship.status} startsAt={championship.starts_at} registrationState={state} now={now} />
+              {championship.circuit && (
+                <Link
+                  href={circuitPath(championship.circuit.id)}
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-amber-100/95 px-2.5 py-0.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-50"
+                >
+                  <span className="truncate">{stageCircuitLabel(championship.circuit)}</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                </Link>
+              )}
             </div>
             <h1 className="mt-3 max-w-3xl font-heading text-3xl font-black leading-tight text-white drop-shadow sm:text-5xl">{championship.name}</h1>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold text-white/90">
@@ -291,7 +302,11 @@ export default async function ChampionshipPage({ params }: PageProps) {
             <DetailSection title={`Categorias (${categories.length})`} icon={Users} id="categorias">
               {championship.final_eligibility && (
                 <div className="mb-4">
-                  <FinalEligibilityNotice eligibility={championship.final_eligibility} />
+                  <FinalEligibilityNotice
+                    eligibility={championship.final_eligibility}
+                    hasDouble={hasDoubleCategory(categories)}
+                    rankingHref={championship.circuit ? circuitPath(championship.circuit.id) : null}
+                  />
                 </div>
               )}
               {championship.max_entries_per_athlete && (

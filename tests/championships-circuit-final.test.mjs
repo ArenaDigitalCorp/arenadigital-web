@@ -93,12 +93,36 @@ test('criterion labels and rules format the value like the database', () => {
   assert.equal(eligibility.finalEligibilityRule({ kind: 'top_n', value: 16 }), 'os 16 primeiros do ranking do circuito')
   assert.equal(eligibility.finalEligibilityRule({ kind: 'min_points', value: 1 }), 'pelo menos 1 ponto no ranking do circuito')
   assert.equal(eligibility.finalEligibilityRule({ kind: 'min_points', value: 1500 }), 'pelo menos 1.500 pontos no ranking do circuito')
-  const lines = eligibility.publicFinalEligibilityLines({ kind: 'top_n', value: 8 })
+  const lines = eligibility.publicFinalEligibilityLines({ kind: 'top_n', value: 8 }, true)
   assert.match(lines[0], /os 8 primeiros do ranking do circuito em cada categoria/)
   assert.match(lines[0], /empata no corte/)
   assert.match(lines[1], /os dois atletas/)
   assert.match(lines[1], /ordem de inscrição/)
-  assert.match(eligibility.publicFinalEligibilityLines({ kind: 'min_points', value: 2000 })[0], /pelo menos 2\.000 pontos/)
+  assert.match(eligibility.publicFinalEligibilityLines({ kind: 'min_points', value: 2000 }, false)[0], /pelo menos 2\.000 pontos/)
+})
+
+test('the public notice mentions the doubles rule only when the final has a double category', () => {
+  const singles = eligibility.publicFinalEligibilityLines(topThree, false)
+  assert.equal(singles.length, 2)
+  assert.doesNotMatch(singles.join(' '), /dupla|os dois atletas/i)
+  assert.equal(singles[1], 'As vagas são preenchidas por ordem de inscrição.')
+  assert.match(eligibility.publicFinalEligibilityLines(topThree, true)[1], /^Em dupla, os dois atletas precisam atender ao critério\./)
+  assert.equal(eligibility.hasDoubleCategory([]), false)
+  assert.equal(eligibility.hasDoubleCategory([{ composition: 'single' }, { composition: 'team' }]), false)
+  assert.equal(eligibility.hasDoubleCategory([{ composition: 'single' }, { composition: 'double', registration_state: 'open' }]), true)
+  assert.equal(eligibility.hasDoubleCategory([{ composition: 'double', registration_state: 'archived' }]), false)
+})
+
+test('the forecast caption names the final by code when it has no name and stops promising changes once it is published', () => {
+  const draftCaption = eligibility.finalForecastCaption({ stage: stage({ name: '' }), eligibility: topThree })
+  assert.match(draftCaption, /^Critério de ETP-F: os 3 primeiros do ranking do circuito\./)
+  assert.match(draftCaption, /muda a cada etapa concluída/)
+  const named = eligibility.finalForecastCaption({ stage: stage(), eligibility: topThree })
+  assert.match(named, /^Critério de Grande final:/)
+  const published = eligibility.finalForecastCaption({ stage: stage({ status: 'published' }), eligibility: minHundred })
+  assert.match(published, /^Critério de Grande final: pelo menos 100 pontos no ranking do circuito\./)
+  assert.doesNotMatch(published, /muda a cada etapa/)
+  assert.match(published, /não muda mais/)
 })
 
 test('the criterion is read only from a final with both kind and value', () => {
@@ -152,7 +176,9 @@ test('the final draft validates with the database limits', () => {
   assert.deepEqual(plain(points('100000001')), { ok: false, error: 'A pontuação mínima deve estar entre 1 e 100.000.000.' })
   assert.deepEqual(plain(points('0')), { ok: false, error: 'A pontuação mínima deve estar entre 1 e 100.000.000.' })
   assert.deepEqual(plain(points('  ')), { ok: false, error: 'Informe a pontuação mínima.' })
-  assert.deepEqual(plain(points('-5')), { ok: false, error: 'A pontuação mínima precisa ser um número inteiro.' })
+  assert.deepEqual(plain(points('-5')), { ok: false, error: 'A pontuação mínima deve estar entre 1 e 100.000.000.' })
+  assert.deepEqual(plain(points('1,5')), { ok: false, error: 'A pontuação mínima precisa ser um número inteiro.' })
+  assert.deepEqual(plain(payload.validateStageFinalDraft(draft({ value: '-3' }))), { ok: false, error: 'O número de classificados deve estar entre 1 e 1024.' })
 })
 
 test('the final payload always sends both criterion keys and clears them when the stage is not the final', () => {

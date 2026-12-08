@@ -54,6 +54,13 @@ export function finalForecast(stages: CircuitStage[]): FinalForecast | null {
   return stage && eligibility ? { stage, eligibility } : null
 }
 
+export function finalForecastCaption({ stage, eligibility }: FinalForecast): string {
+  const rule = `Critério de ${stage.name || stage.code}: ${finalEligibilityRule(eligibility)}.`
+  return stage.status === 'published'
+    ? `${rule} A final já está publicada e as outras etapas terminaram, então a conta não muda mais.`
+    : `${rule} A conta usa o ranking de hoje e muda a cada etapa concluída.`
+}
+
 export function finalForecastHeadline(eligibility: FinalEligibility, rows: Pick<CircuitRankingRow, 'position' | 'total'>[]): string {
   const count = qualifiedAthletes(eligibility, rows)
   return `Hoje, ${count} ${count === 1 ? 'atleta se classificaria' : 'atletas se classificariam'}`
@@ -67,7 +74,11 @@ export function finalEligibilityNotes(eligibility: FinalEligibility, composition
   return notes
 }
 
-export function publicFinalEligibilityLines(eligibility: FinalEligibility): string[] {
+export function hasDoubleCategory(categories: { composition: string; registration_state?: string }[]): boolean {
+  return categories.some(category => category.composition === 'double' && category.registration_state !== 'archived')
+}
+
+export function publicFinalEligibilityLines(eligibility: FinalEligibility, hasDouble: boolean): string[] {
   const value = integerFormat.format(eligibility.value)
   const rule =
     eligibility.kind === 'top_n'
@@ -75,5 +86,6 @@ export function publicFinalEligibilityLines(eligibility: FinalEligibility): stri
         ? 'Inscrição só para o primeiro do ranking do circuito em cada categoria. Quem empata no corte também pode se inscrever.'
         : `Inscrição só para os ${value} primeiros do ranking do circuito em cada categoria. Quem empata no corte também pode se inscrever.`
       : `Inscrição só para quem tem pelo menos ${value} ${eligibility.value === 1 ? 'ponto' : 'pontos'} no ranking do circuito da categoria.`
-  return [rule, 'Em dupla, os dois atletas precisam atender ao critério. As vagas são preenchidas por ordem de inscrição.']
+  const vacancies = 'As vagas são preenchidas por ordem de inscrição.'
+  return [rule, hasDouble ? `Em dupla, os dois atletas precisam atender ao critério. ${vacancies}` : vacancies]
 }
