@@ -4,12 +4,13 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { hasDoubleCategory } from '@/modules/championships/final-eligibility'
 import { REGISTRATION_STATE_LABEL } from '@/modules/championships/labels'
 import { FinalEligibilityNotice } from '@/modules/athlete-events/components/FinalEligibilityNotice'
 import { RegistrationForm, RegistrationStatusCard } from '@/modules/athlete-events/components/RegistrationForm'
 import { cardClass, mutedText, pageContainer, secondaryButton } from '@/modules/athlete-events/components/styles'
 import { activeCategoryIds, categoryDetails, formatFee, isActiveRegistration, registrationsForChampionship } from '@/modules/athlete-events/format'
-import { championshipPath, isUuid, registrationPath, signInPath, singleParam } from '@/modules/athlete-events/paths'
+import { championshipPath, circuitPath, isUuid, registrationPath, signInPath, singleParam } from '@/modules/athlete-events/paths'
 import { getAuthState, getPublicChampionship, listMyRegistrations } from '@/modules/athlete-events/server'
 
 export const metadata: Metadata = { title: 'Inscrição | Arena Digital' }
@@ -95,7 +96,13 @@ export default async function RegistrationPage({ params, searchParams }: PagePro
         <h1 className="font-heading text-2xl font-bold text-arena-navy-800 sm:text-3xl">Inscrição</h1>
         <p className={mutedText}>Confira a categoria e confirme sua participação.</p>
       </div>
-      {championship.final_eligibility && !activeRegistration && <FinalEligibilityNotice eligibility={championship.final_eligibility} />}
+      {championship.final_eligibility && !activeRegistration && (
+        <FinalEligibilityNotice
+          eligibility={championship.final_eligibility}
+          hasDouble={hasDoubleCategory(championship.categories)}
+          rankingHref={championship.circuit ? circuitPath(championship.circuit.id) : null}
+        />
+      )}
       {content}
     </div>
   )

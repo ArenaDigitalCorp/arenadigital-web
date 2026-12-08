@@ -7,24 +7,20 @@ import { arenaDataTable } from '@/lib/arena-data-table'
 import { cn } from '@/lib/utils'
 import type { Circuit, CircuitRanking, CircuitRankingCategory, CircuitRankingRow, CircuitRankingStage } from '../circuit-types'
 import {
-  COMPOSITION_CHOICE_LABEL,
+  bestResultsNote,
   categoryPoints,
   countedStagesTotal,
+  formatPoints,
   rankingCell,
+  rankingDescription,
   rankingTrend,
   rankingTrendLabel,
   tiebreakSummary,
   weightLabel,
   type RankingTrend,
 } from '../circuit-view'
-import { finalEligibilityNotes, finalEligibilityRule, finalForecast, finalForecastHeadline, type FinalForecast } from '../final-eligibility'
+import { finalEligibilityNotes, finalForecast, finalForecastCaption, finalForecastHeadline, type FinalForecast } from '../final-eligibility'
 import { KpiCard, PanelEmpty, SectionCard } from './panel-ui'
-
-const pointsFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
-
-function points(value: number): string {
-  return pointsFormat.format(value)
-}
 
 function athleteName(row: Pick<CircuitRankingRow, 'name'>): string {
   return row.name?.trim() || 'Atleta sem nome'
@@ -74,6 +70,7 @@ export function CircuitRankingPanel({
   const category = ranking.categories.find(item => item.id === selectedId) ?? ranking.categories[0]
   const final = circuit.status === 'finished'
   const forecast = finalForecast(circuit.stages)
+  const bestResults = bestResultsNote(ranking.scoring.best_results)
 
   return (
     <div className="space-y-6">
@@ -122,11 +119,7 @@ export function CircuitRankingPanel({
 
       <SectionCard
         title={`${final ? 'Ranking final' : 'Ranking parcial'} · ${category.name}`}
-        description={
-          final
-            ? `Classificação final da temporada, ${COMPOSITION_CHOICE_LABEL[category.composition].toLowerCase()}.`
-            : `Soma dos pontos das etapas concluídas até agora, ${COMPOSITION_CHOICE_LABEL[category.composition].toLowerCase()}. Muda a cada etapa concluída.`
-        }
+        description={rankingDescription(final, category.composition)}
       >
         {category.rows.length === 0 ? (
           <PanelEmpty
@@ -138,13 +131,7 @@ export function CircuitRankingPanel({
           <RankingTable ranking={ranking} category={category} />
         )}
         <div className="mt-4 space-y-1 text-xs text-arena-navy-800/55">
-          {ranking.scoring.best_results !== null && (
-            <p>
-              {ranking.scoring.best_results === 1
-                ? 'Vale o melhor resultado de cada atleta; riscados são descartes.'
-                : `Valem os ${ranking.scoring.best_results} melhores resultados de cada atleta; riscados são descartes.`}
-            </p>
-          )}
+          {bestResults && <p>{bestResults}</p>}
           <p>Desempate: {tiebreakSummary(ranking.scoring.tiebreakers)}.</p>
         </div>
       </SectionCard>
@@ -155,13 +142,13 @@ export function CircuitRankingPanel({
 function RankingKpis({ circuit, ranking, category }: { circuit: Circuit; ranking: CircuitRanking; category: CircuitRankingCategory }) {
   const leaders = category.rows.filter(row => row.position === 1)
   const leaderValue = leaders.length === 0 ? '—' : leaders.length === 1 ? athleteName(leaders[0]) : `Empate entre ${leaders.length}`
-  const leaderDetail = leaders.length === 0 ? undefined : leaders.length === 1 ? `${points(leaders[0].total)} pontos` : leaders.map(athleteName).join(', ')
+  const leaderDetail = leaders.length === 0 ? undefined : leaders.length === 1 ? `${formatPoints(leaders[0].total)} pontos` : leaders.map(athleteName).join(', ')
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiCard label="Etapas pontuadas" value={ranking.stages.length} detail={`de ${countedStagesTotal(circuit)} etapa(s) no circuito`} />
       <KpiCard label="No ranking" value={category.rows.length} detail={category.rows.length === 1 ? 'atleta' : 'atletas'} />
       <KpiCard label="Líder" value={<span className="line-clamp-1 text-lg">{leaderValue}</span>} detail={leaderDetail} />
-      <KpiCard label="Pontuação acumulada" value={points(categoryPoints(category))} detail="soma de todos os atletas" />
+      <KpiCard label="Pontuação acumulada" value={formatPoints(categoryPoints(category))} detail="soma de todos os atletas" />
     </div>
   )
 }
@@ -179,7 +166,7 @@ function FinalForecastCard({ forecast, category }: { forecast: FinalForecast; ca
             {finalForecastHeadline(forecast.eligibility, category.rows)} para a grande final em {category.name}
           </p>
           <p className="text-sm text-arena-navy-800/70">
-            Critério de {forecast.stage.name}: {finalEligibilityRule(forecast.eligibility)}. A conta usa o ranking de hoje e muda a cada etapa concluída.
+            {finalForecastCaption(forecast)}
           </p>
           <ul className="list-disc space-y-0.5 pl-4 text-xs text-arena-navy-800/60">
             {finalEligibilityNotes(forecast.eligibility, category.composition).map(note => (
@@ -260,12 +247,12 @@ function RankingTable({ ranking, category }: { ranking: CircuitRanking; category
                       className={cn(arenaDataTable.td, 'text-center tabular-nums', discarded && 'text-arena-navy-800/40 line-through')}
                       title={cell.title}
                     >
-                      {points(cell.points)}
+                      {formatPoints(cell.points)}
                       {discarded && <span className="sr-only"> (descartado)</span>}
                     </td>
                   )
                 })}
-                <td className={cn(arenaDataTable.td, 'text-right font-bold tabular-nums text-arena-navy-800')}>{points(row.total)}</td>
+                <td className={cn(arenaDataTable.td, 'text-right font-bold tabular-nums text-arena-navy-800')}>{formatPoints(row.total)}</td>
               </tr>
             )
           })}

@@ -9,6 +9,7 @@ import type {
   MyRegistration,
   PublicChampionshipDetail,
   PublicChampionshipListItem,
+  PublicCircuit,
   PublicCompetition,
   BuyerTicketOrder,
   RegistrationPaymentView,
@@ -25,6 +26,7 @@ type RpcDefinitions = {
   ]
   get_public_championship: [{ p_championship_id: string }, PublicChampionshipDetail]
   get_public_championship_competition: [{ p_category_id: string }, PublicCompetition]
+  get_public_championship_circuit: [{ p_circuit_id: string }, PublicCircuit]
   current_auth_athlete_id: [Record<string, never>, string | null]
   ensure_my_athlete_profile: [Record<string, never>, string]
   list_my_championship_registrations: [Record<string, never>, MyRegistration[]]
@@ -95,6 +97,10 @@ export function listPublicChampionships(filters: { sportId?: string | null; only
 
 export function getPublicChampionship(championshipId: string) {
   return readOrNull(() => athleteRpc('read', 'get_public_championship', { p_championship_id: championshipId }))
+}
+
+export function getPublicCircuit(circuitId: string) {
+  return readOrNull(() => athleteRpc('read', 'get_public_championship_circuit', { p_circuit_id: circuitId }))
 }
 
 export function getPublicCompetition(categoryId: string) {

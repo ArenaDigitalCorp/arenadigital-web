@@ -70,6 +70,24 @@ export function championshipPath(championshipId: string) {
   return `${EVENTS_HOME}/${championshipId}`
 }
 
+export const PUBLIC_CIRCUIT_TABS = ['etapas', 'ranking', 'categorias'] as const
+
+export type PublicCircuitTab = (typeof PUBLIC_CIRCUIT_TABS)[number]
+
+export function publicCircuitTabFrom(value: string | string[] | undefined): PublicCircuitTab {
+  const tab = Array.isArray(value) ? value[0] : value
+  return PUBLIC_CIRCUIT_TABS.find(item => item === tab) ?? 'ranking'
+}
+
+export function circuitPath(circuitId: string, tab: PublicCircuitTab = 'ranking', categoryId?: string | null) {
+  const base = `${EVENTS_HOME}/circuitos/${circuitId}`
+  const query = new URLSearchParams()
+  if (tab !== 'ranking') query.set('aba', tab)
+  if (tab === 'ranking' && categoryId) query.set('categoria', categoryId)
+  const search = query.toString()
+  return search ? `${base}?${search}` : base
+}
+
 export function registrationPath(championshipId: string, categoryId?: string | null) {
   const base = `${EVENTS_HOME}/${championshipId}/inscricao`
   return categoryId ? `${base}?categoria=${encodeURIComponent(categoryId)}` : base

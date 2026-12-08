@@ -1,4 +1,4 @@
-import type { FinalEligibility } from '@/modules/championships/circuit-types'
+import type { CircuitComposition, CircuitScoring, CircuitStatus, FinalEligibility } from '@/modules/championships/circuit-types'
 import type {
   CategoryCompetition,
   CategoryRegistrationState,
@@ -98,6 +98,87 @@ export interface PublicChampionshipDetail {
   categories: PublicCategory[]
   ticketing?: PublicTicketing
   final_eligibility?: FinalEligibility | null
+  circuit?: PublicStageCircuit | null
+}
+
+export interface PublicStageCircuit {
+  id: string
+  name: string
+  status: CircuitStatus
+  is_final: boolean
+}
+
+export interface PublicCircuitStage {
+  championship_id: string
+  name: string
+  status: ChampionshipStatus
+  starts_at: string | null
+  ends_at: string | null
+  weight_percent: number
+  is_final: boolean
+  final_eligibility: FinalEligibility | null
+}
+
+interface PublicCircuitShownColumn {
+  key: number
+  name: string
+  starts_at: string | null
+  weight_percent: number
+  is_final: boolean
+}
+
+export type PublicCircuitColumn =
+  | (PublicCircuitShownColumn & { state: 'visible'; championship_id: string })
+  | (PublicCircuitShownColumn & { state: 'archived'; championship_id: null })
+  | { key: number; state: 'blocked'; championship_id: null; name: null; starts_at: null; weight_percent: null; is_final: null }
+
+export interface PublicCircuitResult {
+  stage: number
+  placement: number | null
+  played: boolean
+  points: number
+  counted: boolean
+}
+
+export interface PublicCircuitRow {
+  name: string
+  position: number
+  previous_position: number | null
+  total: number
+  firsts: number
+  stages_played: number
+  last_stage_placement: number | null
+  results: PublicCircuitResult[]
+}
+
+export interface PublicCircuitStanding {
+  position: number
+  total: number
+}
+
+export interface PublicCircuitCategory {
+  id: string
+  name: string
+  composition: CircuitComposition
+  position: number
+  has_previous: boolean
+  last_stage: number | null
+  rows: PublicCircuitRow[]
+  me: PublicCircuitStanding | null
+}
+
+export interface PublicCircuit {
+  id: string
+  name: string
+  description: string | null
+  sport_name: string | null
+  season_starts_on: string
+  season_ends_on: string
+  status: Exclude<CircuitStatus, 'draft'>
+  scoring: CircuitScoring
+  arena: { id: string; name: string; city: string | null; uf: string | null }
+  stages: PublicCircuitStage[]
+  ranking: { stages: PublicCircuitColumn[]; categories: PublicCircuitCategory[] }
 }
 
 export interface PublicTicketing {
