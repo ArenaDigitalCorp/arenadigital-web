@@ -266,6 +266,7 @@ test('finishing a stage warns which categories will not score, and reopening say
   assert.doesNotMatch(lifecycle.confirmCopy('finish', { name: 'Copa', categories: [pending] }).description, /circuito/)
   assert.equal(lifecycle.confirmCopy('finish', { name: 'Etapa 1', circuit_stage: circuitStage, categories: [completed] }).title, 'Encerrar etapa?')
   assert.equal(lifecycle.confirmCopy('finish', { name: 'Copa', categories: [pending] }).title, 'Encerrar campeonato?')
+  assert.doesNotMatch(lifecycle.confirmCopy('finish', { name: 'Etapa 1', circuit_stage: circuitStage }).description, /ranking|pontuar/)
   assert.match(lifecycle.confirmCopy('reopen', { name: 'Etapa 1', circuit_stage: circuitStage }).description, /saem do ranking do circuito/)
   assert.equal(lifecycle.confirmCopy('reopen', { name: 'Copa' }).description, 'O registro volta para Publicado e os resultados podem ser corrigidos.')
 })

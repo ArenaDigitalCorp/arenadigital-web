@@ -98,21 +98,25 @@ export function CircuitDialog({
     setClosing(false)
   }
 
-  async function refresh(id: string, conflict?: { key: string; kind: CircuitCategoryConflict }) {
+  async function refresh(id: string, conflict?: { key: string; kind: CircuitCategoryConflict }): Promise<boolean> {
     const result = await getCircuitAction(arenaId, id)
-    if (!result.success) return
+    if (!result.success) return false
     adopt(result.data)
     setRows(current =>
       conflict
         ? settleCircuitCategoryConflict(current, result.data, conflict.key, conflict.kind)
         : mergeCircuitCategoryRows(current, result.data, null),
     )
+    return true
   }
 
   function rowFailed(row: CircuitCategoryRow, circuitId: string, failure: { error: string; code?: string }) {
     const conflict = circuitCategoryConflict(failure.code)
-    setRowState(row.key, { kind: 'error', message: conflict === 'stale' ? STALE_ROW_REASON : failure.error, settled: conflict !== null })
-    if (conflict) void refresh(circuitId, { key: row.key, kind: conflict })
+    setRowState(row.key, { kind: 'error', message: failure.error })
+    if (!conflict) return
+    void refresh(circuitId, { key: row.key, kind: conflict }).then(settled => {
+      if (settled) setRowState(row.key, { kind: 'error', message: conflict === 'stale' ? STALE_ROW_REASON : failure.error, settled: true })
+    })
   }
 
   async function saveCircuit() {

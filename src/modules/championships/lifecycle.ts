@@ -65,7 +65,7 @@ interface ConfirmSubject {
 }
 
 function stageFinishWarning(championship: ConfirmSubject): string {
-  if (!championship.circuit_stage) return ''
+  if (!championship.circuit_stage || !championship.categories) return ''
   const left = nonScoringCategories(championship.categories ?? []).map(category => category.name)
   if (left.length === 0) return ` Os pontos entram no ranking do circuito ${championship.circuit_stage.name}.`
   const names = left.join(', ')
