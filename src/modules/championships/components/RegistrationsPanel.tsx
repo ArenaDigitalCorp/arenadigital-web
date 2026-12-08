@@ -37,12 +37,13 @@ import {
   REGISTRATION_PAYMENT_FILTERS,
   REGISTRATION_STATUS_FILTERS,
   registrationRowActions,
+  registrationsOperable,
   registrationStatusCounts,
   type RegistrationFilters,
   type RegistrationPageSize,
 } from '../registrations'
 import { SOURCE_LABEL } from '../reports'
-import type { Championship, ChampionshipRegistration, PaymentMethodOption, PaymentStatus } from '../types'
+import type { Championship, ChampionshipRegistration, ChampionshipStatus, PaymentMethodOption, PaymentStatus } from '../types'
 import { activeCategories } from './CategoryManager'
 import { PanelEmpty, SectionCard } from './panel-ui'
 import { PendingRefundsPanel } from './PendingRefundsPanel'
@@ -72,7 +73,7 @@ export function RegistrationsPanel({
   const [cancelling, setCancelling] = useState<ChampionshipRegistration | null>(null)
   const [renaming, setRenaming] = useState<ChampionshipRegistration | null>(null)
 
-  const operable = championship.status === 'published' || championship.status === 'in_progress'
+  const operable = registrationsOperable(championship.status)
   const openCategories = useMemo(() => activeCategories(championship).filter(category => !categoryLocked(category)), [championship])
   const canRegister = championship.status === 'published' && openCategories.length > 0
   const categoryName = useMemo(() => new Map(championship.categories.map(category => [category.id, category.name])), [championship.categories])
@@ -189,7 +190,7 @@ export function RegistrationsPanel({
                         key={registration.id}
                         registration={registration}
                         categoryName={hasCategoryColumn ? (categoryName.get(registration.category_id) ?? '—') : null}
-                        operable={operable}
+                        championshipStatus={championship.status}
                         locked={lockedCategories.has(registration.category_id)}
                         onConfirmCash={() => setConfirming(registration)}
                         onCancel={() => setCancelling(registration)}
@@ -254,7 +255,7 @@ export function RegistrationsPanel({
 function RegistrationRow({
   registration,
   categoryName,
-  operable,
+  championshipStatus,
   locked,
   onConfirmCash,
   onCancel,
@@ -262,14 +263,15 @@ function RegistrationRow({
 }: {
   registration: ChampionshipRegistration
   categoryName: string | null
-  operable: boolean
+  championshipStatus: ChampionshipStatus
   locked: boolean
   onConfirmCash: () => void
   onCancel: () => void
   onRename: () => void
 }) {
   const status = effectiveStatus(registration)
-  const actions = registrationRowActions(registration, locked)
+  const operable = registrationsOperable(championshipStatus)
+  const actions = registrationRowActions(registration, championshipStatus, locked)
   const paid = registration.payment_status === 'paid'
 
   return (
