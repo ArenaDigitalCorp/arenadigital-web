@@ -159,6 +159,8 @@ test('entry errors show the database text for teams and keep the fixed dupla tex
   )
   assert.equal(team('register', 'invalid_team_name', 'O nome da equipe deve ter até 60 caracteres.'), 'O nome da equipe deve ter até 60 caracteres.')
   assert.equal(team('register', 'invalid_team_name'), 'Informe um nome de equipe válido.')
+  const invisible = 'O nome da equipe tem caracteres invisíveis ou emoji composto. Use letras, números e emojis simples.'
+  assert.equal(team('register', 'invalid_team_name', invisible), invisible)
   assert.equal(team('register', 'partner_unavailable', '   '), 'Não foi possível concluir a inscrição com este parceiro.')
   assert.equal(team('cancel', 'invalid_partners', 'texto interno'), 'Informe o parceiro da inscrição corretamente.')
   assert.equal(team('register', 'sold_out', 'texto interno'), 'As vagas desta categoria se esgotaram.')

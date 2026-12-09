@@ -246,10 +246,12 @@ test('the manager sees the database message for every 6c-1 refusal', () => {
 })
 
 test('the athlete sees the database message when the final refuses the entry', () => {
-  const single = 'O atleta não atende ao critério da grande final (os 8 primeiros do ranking de Simples A).'
+  const single = 'Bruno Lima não atende ao critério da grande final (os 8 primeiros do ranking de Simples A).'
+  const unnamed = 'O atleta não atende ao critério da grande final (os 8 primeiros do ranking de Simples A).'
   const double = 'Ana Souza não atende ao critério da grande final (pelo menos 1.500 pontos no ranking de Duplas B).'
-  assert.equal(athleteErrors.athleteEventsErrorMessage('register', { code: '23514', message: single, details: 'final_not_eligible' }), single)
-  assert.equal(athleteErrors.athleteEventsErrorMessage('register', { code: '23514', message: double, details: 'final_not_eligible' }), double)
+  for (const message of [single, unnamed, double]) {
+    assert.equal(athleteErrors.athleteEventsErrorMessage('register', { code: '23514', message, details: 'final_not_eligible' }), message)
+  }
   assert.equal(
     athleteErrors.athleteEventsErrorMessage('cancel', { code: '23514', message: single, details: 'final_not_eligible' }),
     'Não foi possível cancelar a inscrição. Tente novamente.',

@@ -11,6 +11,7 @@ import { saveCircuitScoringAction } from '../circuit-actions'
 import { CIRCUIT_TIEBREAKERS, scoringDraftFrom, validateScoringDraft, type ScoringDraft } from '../circuit-payload'
 import type { Circuit, CircuitTiebreaker } from '../circuit-types'
 import { TIEBREAKER_LABEL, bestResultsOptions, circuitReadOnlyReason, countedStagesTotal, scoringLocked } from '../circuit-view'
+import { reloadedFailureMessage } from '../errors'
 import { Field, selectClass } from './form'
 import { SectionCard } from './panel-ui'
 
@@ -72,7 +73,7 @@ export function CircuitScoringPanel({
     const result = await saveCircuitScoringAction(arenaId, { circuitId: circuit.id, expectedRevision: circuit.revision, scoring: checked.payload })
     setSaving(false)
     if (!result.success) {
-      setError(result.error)
+      setError(reloadedFailureMessage(result))
       if (result.code === 'stale') onReload()
       return
     }

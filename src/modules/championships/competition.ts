@@ -18,6 +18,21 @@ export const DRAW_STATUS_LABEL: Record<DrawStatus, string> = {
   completed: 'Concluída',
 }
 
+export const NO_CHAMPION_NOTE = 'Sem campeão: W.O. duplo na final.'
+
+type PodiumPlace = Pick<NonNullable<CategoryCompetition['podium']>[number], 'place'>
+
+export function podiumWithoutChampion(podium: readonly PodiumPlace[] | null | undefined): boolean {
+  if (!podium) return false
+  return podium.some(item => item.place === 2) && !podium.some(item => item.place === 1)
+}
+
+export function podiumPlaceLabel(place: number, withoutChampion: boolean): string {
+  if (place === 1) return 'Campeão'
+  if (place === 2) return withoutChampion ? '2º lugar' : 'Vice-campeão'
+  return '3º lugar'
+}
+
 export function categoryLocked(category: { draw_status: string }): boolean {
   return category.draw_status !== 'pending'
 }

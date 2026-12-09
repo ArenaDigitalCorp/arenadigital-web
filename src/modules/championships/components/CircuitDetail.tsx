@@ -25,6 +25,7 @@ import {
   seasonLabel,
   type CircuitTab,
 } from '../circuit-view'
+import { reloadedFailureMessage } from '../errors'
 import type { SportOption } from '../types'
 import { badgeClass } from './ChampionshipStatusBadge'
 import { CircuitDialog } from './CircuitDialog'
@@ -104,7 +105,7 @@ export function CircuitDetail({
     const result = await changeCircuitLifecycleAction(arenaId, { circuitId: circuit.id, expectedRevision: circuit.revision, action: pending })
     setBusy(false)
     if (!result.success) {
-      toast.error(result.error)
+      toast.error(reloadedFailureMessage(result))
       if (result.code === 'stale') void reloadCircuit()
       return
     }

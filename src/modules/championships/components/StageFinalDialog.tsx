@@ -8,6 +8,7 @@ import { StandardModal } from '@/components/ui/standard-modal'
 import { saveCircuitStageFinalAction } from '../circuit-actions'
 import { sameStageFinal, stageFinalDraftFrom, stageFinalFrom, validateStageFinalDraft, type CircuitStageFinal } from '../circuit-payload'
 import type { Circuit, CircuitStage } from '../circuit-types'
+import { reloadedFailureMessage } from '../errors'
 import { finalEligibilityLabel } from '../final-eligibility'
 import { StageFinalFields } from './StageFinalFields'
 
@@ -107,8 +108,8 @@ function StageFinalForm({
     })
     onSaving(false)
     if (!result.success) {
-      setError(result.error)
-      toast.error(result.error)
+      setError(reloadedFailureMessage(result))
+      toast.error(reloadedFailureMessage(result))
       if (result.code === 'stale') onReload()
       return
     }

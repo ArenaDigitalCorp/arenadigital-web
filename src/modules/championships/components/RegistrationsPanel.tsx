@@ -22,8 +22,8 @@ import { formatChampionshipDateTime } from '../datetime'
 import { finalEligibilityOf } from '../final-eligibility'
 import {
   ONLINE_PAYMENT_STATUS_TONE,
-  PAYMENT_STATUS_LABEL,
-  PAYMENT_STATUS_TONE,
+  PAYMENT_DISPLAY_LABEL,
+  PAYMENT_DISPLAY_TONE,
   REGISTRATION_STATUS_LABEL,
   REGISTRATION_STATUS_TONE,
   onlinePaymentStatusLabel,
@@ -34,6 +34,7 @@ import {
   filterRegistrations,
   pageCount,
   pageItems,
+  paymentDisplayStatus,
   REGISTRATION_PAGE_SIZES,
   REGISTRATION_PAYMENT_FILTERS,
   REGISTRATION_STATUS_FILTERS,
@@ -44,7 +45,7 @@ import {
   type RegistrationPageSize,
 } from '../registrations'
 import { SOURCE_LABEL } from '../reports'
-import type { Championship, ChampionshipRegistration, ChampionshipStatus, PaymentMethodOption, PaymentStatus } from '../types'
+import type { Championship, ChampionshipRegistration, ChampionshipStatus, PaymentDisplayStatus, PaymentMethodOption } from '../types'
 import { activeCategories } from './CategoryManager'
 import { PanelEmpty, SectionCard } from './panel-ui'
 import { PendingRefundsPanel } from './PendingRefundsPanel'
@@ -150,12 +151,12 @@ export function RegistrationsPanel({
             aria-label="Filtrar por pagamento"
             className={filterSelect}
             value={filters.payment ?? ''}
-            onChange={event => updateFilters({ payment: (event.target.value || null) as PaymentStatus | null })}
+            onChange={event => updateFilters({ payment: (event.target.value || null) as PaymentDisplayStatus | null })}
           >
             <option value="">Qualquer pagamento</option>
             {REGISTRATION_PAYMENT_FILTERS.map(value => (
               <option key={value} value={value}>
-                {PAYMENT_STATUS_LABEL[value]}
+                {PAYMENT_DISPLAY_LABEL[value]}
               </option>
             ))}
           </NativeSelect>
@@ -272,6 +273,7 @@ function RegistrationRow({
   onRename: () => void
 }) {
   const status = effectiveStatus(registration)
+  const payment = paymentDisplayStatus(registration)
   const operable = registrationsOperable(championshipStatus)
   const actions = registrationRowActions(registration, championshipStatus, locked)
   const paid = registration.payment_status === 'paid'
@@ -305,7 +307,7 @@ function RegistrationRow({
         )}
       </td>
       <td className={arenaDataTable.td}>
-        <span className={cn(badge, PAYMENT_STATUS_TONE[registration.payment_status])}>{PAYMENT_STATUS_LABEL[registration.payment_status]}</span>
+        <span className={cn(badge, PAYMENT_DISPLAY_TONE[payment])}>{PAYMENT_DISPLAY_LABEL[payment]}</span>
         {Number(registration.fee) > 0 && <p className="mt-0.5 text-xs text-arena-navy-800/50">{formatCurrency(Number(registration.fee))}</p>}
         {registration.pix && (
           <span

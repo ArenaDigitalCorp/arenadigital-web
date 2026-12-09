@@ -18,6 +18,9 @@ import {
   matchPhaseLabel,
   matchStatusLabel,
   maxKnockoutRound,
+  NO_CHAMPION_NOTE,
+  podiumPlaceLabel,
+  podiumWithoutChampion,
   slotLabel,
   thirdPlaceMatchIds,
 } from '../competition'
@@ -312,10 +315,10 @@ function SecondChanceBracket({
   )
 }
 
-const PODIUM_STYLE: Record<number, { label: string; tone: string }> = {
-  1: { label: 'Campeão', tone: 'border-amber-300 bg-amber-50 text-amber-800' },
-  2: { label: 'Vice-campeão', tone: 'border-slate-300 bg-slate-50 text-slate-700' },
-  3: { label: '3º lugar', tone: 'border-orange-200 bg-orange-50 text-orange-800' },
+const PODIUM_TONE: Record<number, string> = {
+  1: 'border-amber-300 bg-amber-50 text-amber-800',
+  2: 'border-slate-300 bg-slate-50 text-slate-700',
+  3: 'border-orange-200 bg-orange-50 text-orange-800',
 }
 
 export function Podium({ competition }: { competition: CategoryCompetition }) {
@@ -326,22 +329,25 @@ export function Podium({ competition }: { competition: CategoryCompetition }) {
       </p>
     )
   }
+  const withoutChampion = podiumWithoutChampion(competition.podium)
   return (
-    <ol className="grid gap-4 sm:grid-cols-3">
-      {competition.podium.map(item => {
-        const style = PODIUM_STYLE[item.place] ?? PODIUM_STYLE[3]
-        const Icon = item.place === 1 ? Trophy : Medal
-        return (
-          <li key={`${item.place}:${item.entry.id}`} className={cn('flex items-center gap-3 rounded-lg border p-4', style.tone)}>
-            <Icon className="h-7 w-7 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide opacity-80">{style.label}</p>
-              <p className="truncate text-base font-bold">{item.entry.label}</p>
-            </div>
-          </li>
-        )
-      })}
-    </ol>
+    <div className="space-y-3">
+      {withoutChampion && <p className="text-sm font-medium text-arena-navy-800/70">{NO_CHAMPION_NOTE}</p>}
+      <ol className="grid gap-4 sm:grid-cols-3">
+        {competition.podium.map(item => {
+          const Icon = item.place === 1 ? Trophy : Medal
+          return (
+            <li key={`${item.place}:${item.entry.id}`} className={cn('flex items-center gap-3 rounded-lg border p-4', PODIUM_TONE[item.place] ?? PODIUM_TONE[3])}>
+              <Icon className="h-7 w-7 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide opacity-80">{podiumPlaceLabel(item.place, withoutChampion)}</p>
+                <p className="truncate text-base font-bold">{item.entry.label}</p>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }
 

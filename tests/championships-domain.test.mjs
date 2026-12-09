@@ -10,6 +10,7 @@ const tabs = loadTypescriptModule('src/modules/championships/tabs.ts')
 
 const plain = value => JSON.parse(JSON.stringify(value))
 const SPORT = '0b1d6a2e-6f1a-4f43-9d55-0f6c2f9b7a10'
+const INVISIBLE_TEAM_NAME = 'O nome da equipe tem caracteres invisíveis ou emoji composto. Use letras, números e emojis simples.'
 
 function championship(overrides = {}) {
   return {
@@ -29,11 +30,25 @@ function categoryDraft(overrides = {}) {
   return { ...payload.emptyCategoryDraft('free'), sportId: SPORT, name: 'Masculino A', ...overrides }
 }
 
+test('screens that reload after a conflict say the data changed instead of asking to reload', () => {
+  const reloaded = 'Os dados mudaram em outra tela ou por outra pessoa. A tela foi atualizada; confira e tente de novo.'
+  assert.equal(errors.RELOADED_AFTER_CONFLICT_ERROR, reloaded)
+  const stale = errors.championshipFailure(errors.toChampionshipActionError({ code: '55000', message: 'O circuito foi alterado por outra pessoa. Recarregue e tente novamente.', details: 'stale_revision' }))
+  assert.equal(stale.code, 'stale')
+  assert.equal(stale.error, 'O circuito foi alterado por outra pessoa. Recarregue e tente novamente.')
+  assert.equal(errors.reloadedFailureMessage(stale), reloaded)
+  assert.equal(errors.reloadedFailureMessage({ error: 'Categoria esgotada.' }), 'Categoria esgotada.')
+  assert.equal(errors.reloadedFailureMessage({ error: 'Uma etapa já usa esta categoria.', code: 'circuit_category_in_use' }), 'Uma etapa já usa esta categoria.')
+})
+
 test('RPC errors only surface messages the backend owns', () => {
   assert.equal(errors.championshipErrorMessage({ code: 'P0002', message: 'Categoria esgotada.', details: 'sold_out' }), 'Categoria esgotada.')
   assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'O campeonato foi alterado por outra pessoa.', details: 'stale_revision' }), 'O campeonato foi alterado por outra pessoa.')
   assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'Publicação bloqueada pela plataforma.', details: 'platform_blocked' }), 'Publicação bloqueada pela plataforma.')
   assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'O jogo 7 não será disputado: um dos lados ficou sem participante.', details: 'schedule_match_without_opponent' }), 'O jogo 7 não será disputado: um dos lados ficou sem participante.')
+  assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'Não é possível alterar o esporte com inscrições, mesmo vencidas.', details: 'category_sport_locked' }), 'Não é possível alterar o esporte com inscrições, mesmo vencidas.')
+  assert.equal(errors.championshipErrorMessage({ code: '55000', message: 'Não é possível alterar a composição com inscrições ativas.' }), 'Não é possível alterar a composição com inscrições ativas.')
+  assert.equal(errors.championshipErrorMessage({ code: '22023', message: 'Com turno único, informe de 2 a 45 vagas.' }), 'Com turno único, informe de 2 a 45 vagas.')
   assert.equal(errors.championshipErrorMessage({ code: '40001', message: 'could not serialize access due to concurrent update' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
   assert.equal(errors.championshipErrorMessage({ message: 'Something went wrong' }), errors.CHAMPIONSHIP_GENERIC_ERROR)
   assert.equal(errors.championshipErrorMessage({ code: '42501', message: 'permission denied for function x' }), errors.CHAMPIONSHIP_ACCESS_ERROR)
@@ -276,18 +291,26 @@ test('league legs travel in the format config of round robin only', () => {
   }
 })
 
-test('a return leg needs 2 to 32 slots, a single leg keeps them optional', () => {
+test('a return leg needs 2 to 32 slots and a single leg needs 2 to 45', () => {
   const error = overrides => payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 2, ...overrides })).error
   assert.equal(error({ capacity: '' }), 'Com turno e returno, informe de 2 a 32 vagas.')
   assert.equal(error({ capacity: '33' }), 'Com turno e returno, informe de 2 a 32 vagas.')
   for (const capacity of ['2', '32']) {
     assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 2, capacity })).ok, true, capacity)
   }
-  assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 1, capacity: '' })).ok, true)
-  assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 1, capacity: '45' })).ok, true)
+  const single = overrides => payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 1, ...overrides }))
+  assert.equal(single({ capacity: '' }).error, 'Com turno único, informe de 2 a 45 vagas.')
+  assert.equal(single({ capacity: '46' }).error, 'Com turno único, informe de 2 a 45 vagas.')
+  assert.equal(single({ capacity: '1' }).ok, false)
+  for (const capacity of ['2', '45']) assert.equal(single({ capacity }).ok, true, capacity)
   assert.equal(payload.validateCategoryDraft(categoryDraft({ format: 'single_elimination', legs: 2, capacity: '' })).ok, true)
   const knockout = payload.validateCategoryDraft(categoryDraft({ format: 'single_elimination', capacity: '' })).payload
   assert.equal(payload.categoryPayloadSchema.safeParse({ ...knockout, format_config: { ...knockout.format_config, legs: 2 } }).success, true)
+  const league = payload.validateCategoryDraft(categoryDraft({ format: 'round_robin', legs: 1, capacity: '8' })).payload
+  for (const format_config of [{}, { ...league.format_config, legs: null }, { ...league.format_config, legs: undefined }]) {
+    const parsed = payload.categoryPayloadSchema.safeParse({ ...league, capacity: null, format_config })
+    assert.equal(parsed.error.issues[0].message, 'Com turno único, informe de 2 a 45 vagas.', JSON.stringify(format_config))
+  }
 })
 
 test('repechage and double elimination need 4 to 512 slots and drop third place', () => {
@@ -335,6 +358,11 @@ test('box office entries take up to 12 distinct athletes and an optional team na
   assert.equal(parse({ teamName: 'é'.repeat(61) }).error.issues[0].message, 'O nome da equipe deve ter até 60 caracteres.')
   assert.equal(parse({ teamName: '🏐'.repeat(60) }).success, true)
   assert.equal(parse({ teamName: undefined }).success, false)
+  assert.equal(parse({ teamName: '' }).success, true)
+  assert.equal(parse({ teamName: 'Os\u200BImbatíveis' }).error.issues[0].message, INVISIBLE_TEAM_NAME)
+  assert.equal(parse({ teamName: 'Os Imbatíveis \u{1F469}\u200D\u{1F4BB}' }).error.issues[0].message, INVISIBLE_TEAM_NAME)
+  assert.equal(parse({ teamName: 'Os\u0007Imbatíveis' }).error.issues[0].message, 'O nome da equipe tem caracteres inválidos.')
+  assert.equal(parse({ teamName: 'Os Imbatíveis 🇧🇷' }).success, true)
 })
 
 test('team name correction needs a revision and a non-blank name', () => {
@@ -343,6 +371,8 @@ test('team name correction needs a revision and a non-blank name', () => {
   assert.equal(parse(' Novo nome ').data.teamName, 'Novo nome')
   assert.equal(parse('   ').error.issues[0].message, 'Dê um nome à equipe.')
   assert.equal(parse('x'.repeat(61)).error.issues[0].message, 'O nome da equipe deve ter até 60 caracteres.')
+  assert.equal(parse('Novo\u3164nome').error.issues[0].message, INVISIBLE_TEAM_NAME)
+  assert.equal(parse(' \uFEFFNovo nome\uFEFF ').data.teamName, 'Novo nome')
   assert.equal(payload.renameTeamInputSchema.safeParse({ registrationId: id, expectedRevision: 0, teamName: 'A' }).success, false)
 })
 

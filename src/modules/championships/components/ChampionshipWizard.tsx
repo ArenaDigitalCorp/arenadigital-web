@@ -390,7 +390,7 @@ export function ChampionshipWizard({
                     disabled={disabled}
                   />
                 )}
-                <BasicFields draft={draft} onChange={change} disabled={disabled} bannerFile={bannerFile} onBannerFile={setBannerFile} />
+                <BasicFields draft={draft} onChange={change} disabled={disabled} bannerFile={bannerFile} onBannerFile={setBannerFile} descriptionRequired />
               </div>
             )}
             {step === CATEGORIES_STEP && championship && (
@@ -398,7 +398,7 @@ export function ChampionshipWizard({
                 <CategoryManager arenaId={arenaId} championship={championship} sports={catalog.sports} onChange={adoptCategories} />
               </Section>
             )}
-            {step === 2 && <ScheduleFields draft={draft} onChange={change} disabled={disabled} />}
+            {step === 2 && <ScheduleFields draft={draft} onChange={change} disabled={disabled} season={season} />}
             {step === PARTICIPATION_STEP && championship && (
               <div className="space-y-8">
                 <ParticipationFields

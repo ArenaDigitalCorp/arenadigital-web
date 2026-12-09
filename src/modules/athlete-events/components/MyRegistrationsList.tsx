@@ -10,13 +10,14 @@ import { ChampionshipStatusBadge } from '@/modules/championships/components/Cham
 import { formatChampionshipDateTime } from '@/modules/championships/datetime'
 import {
   ONLINE_PAYMENT_STATUS_TONE,
-  PAYMENT_STATUS_LABEL,
-  PAYMENT_STATUS_TONE,
+  PAYMENT_DISPLAY_LABEL,
+  PAYMENT_DISPLAY_TONE,
   REFUND_REASON_LABEL,
   REGISTRATION_STATUS_LABEL,
   REGISTRATION_STATUS_TONE,
   onlinePaymentStatusLabel,
 } from '@/modules/championships/labels'
+import { paymentDisplayStatus } from '@/modules/championships/registrations'
 import { formatCents } from '@/modules/championships/ticket-fee'
 import { cancelRegistrationAction } from '../actions'
 import { formatShortPeriod, splitRegistrations } from '../format'
@@ -115,6 +116,7 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
   const { championship, category } = registration
   const pending = registration.status === 'pending_payment' && active
   const status = registration.status === 'pending_payment' && !active ? 'expired' : registration.status
+  const payment = paymentDisplayStatus({ ...registration, status }, now)
   const place = [formatShortPeriod(championship.starts_at, championship.ends_at), championship.arena_name].filter(Boolean).join(' · ')
   const drawVisible = championship.status !== 'published' && championship.status !== 'draft'
 
@@ -144,7 +146,7 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
             {registration.members.map(member => member.name).join(' / ')}
           </span>
           <span className={cn(chipClass, REGISTRATION_STATUS_TONE[status])}>{REGISTRATION_STATUS_LABEL[status]}</span>
-          <span className={cn(chipClass, PAYMENT_STATUS_TONE[registration.payment_status])}>{PAYMENT_STATUS_LABEL[registration.payment_status]}</span>
+          <span className={cn(chipClass, PAYMENT_DISPLAY_TONE[payment])}>{PAYMENT_DISPLAY_LABEL[payment]}</span>
           {pending && onlinePaymentAvailable(registration) && (
             <Link href={paymentPath(registration.id)} className={linkAction}>
               Pagar agora

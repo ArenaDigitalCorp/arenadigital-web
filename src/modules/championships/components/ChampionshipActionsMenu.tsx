@@ -37,6 +37,7 @@ import {
   getChampionshipAction,
   publishChampionshipAction,
 } from '../actions'
+import { reloadedFailureMessage } from '../errors'
 import {
   DELETE_BLOCKED,
   DUPLICATED_NOTE,
@@ -100,7 +101,7 @@ export function ChampionshipActionsMenu({
   }
 
   function failed(result: ActionFailure) {
-    toast.error(result.error)
+    toast.error(reloadedFailureMessage(result))
     if (result.code === 'stale') changed(null)
   }
 

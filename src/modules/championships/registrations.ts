@@ -1,10 +1,11 @@
 import { normalizeString } from '@/lib/utils'
-import type { ChampionshipRegistration, ChampionshipStatus, PaymentStatus, RegistrationStatus } from './types'
+import type { ChampionshipRegistration, ChampionshipStatus, PaymentDisplayStatus, RegistrationStatus } from './types'
 
 type HoldSource = Pick<ChampionshipRegistration, 'status' | 'hold_expires_at'>
+type PaymentSource = HoldSource & Pick<ChampionshipRegistration, 'payment_status'>
 
 export const REGISTRATION_STATUS_FILTERS: RegistrationStatus[] = ['confirmed', 'pending_payment', 'expired', 'cancelled']
-export const REGISTRATION_PAYMENT_FILTERS: PaymentStatus[] = ['paid', 'pending', 'refund_pending', 'refunded', 'not_required']
+export const REGISTRATION_PAYMENT_FILTERS: PaymentDisplayStatus[] = ['paid', 'pending', 'unpaid', 'refund_pending', 'refunded', 'not_required']
 export const REGISTRATION_PAGE_SIZES = [10, 25, 50] as const
 export type RegistrationPageSize = (typeof REGISTRATION_PAGE_SIZES)[number]
 
@@ -12,7 +13,7 @@ export interface RegistrationFilters {
   term: string
   status: RegistrationStatus | null
   categoryId: string | null
-  payment: PaymentStatus | null
+  payment: PaymentDisplayStatus | null
 }
 
 export interface RegistrationRowActions {
@@ -34,6 +35,15 @@ export function effectiveStatus(registration: HoldSource, now = Date.now()): Reg
   return holdExpired(registration, now) ? 'expired' : registration.status
 }
 
+export function categorySportLocked(registrations: Pick<ChampionshipRegistration, 'category_id' | 'status'>[], categoryId: string): boolean {
+  return registrations.some(registration => registration.category_id === categoryId && registration.status !== 'cancelled')
+}
+
+export function paymentDisplayStatus(registration: PaymentSource, now = Date.now()): PaymentDisplayStatus {
+  if (registration.payment_status !== 'pending') return registration.payment_status
+  return isActiveRegistration(registration, now) ? 'pending' : 'unpaid'
+}
+
 export function matchesRegistrationSearch(registration: Pick<ChampionshipRegistration, 'code' | 'label' | 'members'>, term: string): boolean {
   const needle = normalizeString(term.trim())
   if (!needle) return true
@@ -47,7 +57,7 @@ export function filterRegistrations(registrations: ChampionshipRegistration[], f
   return registrations
     .filter(registration => !filters.categoryId || registration.category_id === filters.categoryId)
     .filter(registration => !filters.status || effectiveStatus(registration, now) === filters.status)
-    .filter(registration => !filters.payment || registration.payment_status === filters.payment)
+    .filter(registration => !filters.payment || paymentDisplayStatus(registration, now) === filters.payment)
     .filter(registration => matchesRegistrationSearch(registration, filters.term))
     .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.code.localeCompare(a.code))
 }
