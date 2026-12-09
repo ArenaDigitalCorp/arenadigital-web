@@ -32,7 +32,13 @@ test('erro na consulta ou recusa do banco não vira aceite', async () => {
     assert.ok((await acceptArenaTerms(arenaId, version, true)).error)
 })
 
-test('publicação do banner e da foto do espaço exige aceite da arena antes de chegar ao storage', async () => {
+test('publicação do banner e da foto do espaço exige aceite da arena antes de chegar ao storage', async (t) => {
+    const previousAsaasEnv = process.env.ASAAS_ENV
+    process.env.ASAAS_ENV = 'sandbox'
+    t.after(() => {
+        if (previousAsaasEnv === undefined) delete process.env.ASAAS_ENV
+        else process.env.ASAAS_ENV = previousAsaasEnv
+    })
     const writes = []
     const checks = []
     const resources = []

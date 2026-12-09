@@ -5,6 +5,7 @@ import { observeHttpRequest } from "@/lib/observability/server"
 import { ensureWebBackofficeAccessAction, provisionAfterSignUpAction } from "@/modules/auth/actions/authActions"
 import { completeAthleteEventsCallback } from "@/modules/athlete-events/callback"
 import { isEventsPath } from "@/modules/athlete-events/paths"
+import { championshipsAvailable } from "@/lib/championships-availability"
 
 function normalizeRedirectPath(value: string | null) {
     if (!value || !value.startsWith("/") || value.startsWith("//")) {
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
     })
     const url = new URL(request.url)
     const requestedNext = url.searchParams.get("next")
-    if (isEventsPath(requestedNext)) {
+    if (championshipsAvailable() && isEventsPath(requestedNext)) {
         return observation.respond(await completeAthleteEventsCallback(url, requestedNext, observation))
     }
 

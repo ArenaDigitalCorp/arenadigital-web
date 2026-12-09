@@ -1,8 +1,13 @@
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
+import { championshipsAvailable, isChampionshipsPath } from '@/lib/championships-availability'
 
 export async function proxy(request: NextRequest) {
+    if (!championshipsAvailable() && isChampionshipsPath(request.nextUrl.pathname)) {
+        return new NextResponse(null, { status: 404 })
+    }
+
     if (request.nextUrl.pathname === '/logfire-proxy/v1/traces') {
         const token = process.env.LOGFIRE_TOKEN?.trim()
         if (!token) return new NextResponse(null, { status: 204 })
@@ -29,5 +34,8 @@ export const config = {
         '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
         // Always run for API routes
         '/(api|trpc)(.*)',
+        '/eventos/:path*',
+        '/dashboard/campeonatos/:path*',
+        '/admin/campeonatos/:path*',
     ],
 }

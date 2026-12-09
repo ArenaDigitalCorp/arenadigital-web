@@ -10,6 +10,7 @@ import {
   Database,
   Flag,
   LayoutDashboard,
+  Lock,
   Menu,
   Megaphone,
   Settings2,
@@ -22,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { UserMenu } from "@/components/auth/UserMenu"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 type NavigationItem = {
@@ -29,6 +31,7 @@ type NavigationItem = {
   label: string
   description: string
   icon: LucideIcon
+  requiresChampionships?: true
 }
 
 const NAVIGATION: Array<{ label: string; items: NavigationItem[] }> = [
@@ -44,7 +47,7 @@ const NAVIGATION: Array<{ label: string; items: NavigationItem[] }> = [
       { href: "/admin/arenas", label: "Arenas", description: "Clientes e catálogo", icon: Building2 },
       { href: "/admin/imports", label: "Importação", description: "Descoberta em lote", icon: Database },
       { href: "/admin/athletes", label: "Atletas", description: "Comunidade do app", icon: UsersRound },
-      { href: "/admin/campeonatos", label: "Campeonatos", description: "Eventos de todas as arenas", icon: Trophy },
+      { href: "/admin/campeonatos", label: "Campeonatos", description: "Eventos de todas as arenas", icon: Trophy, requiresChampionships: true },
       { href: "/admin/moderation", label: "Denúncias", description: "Moderação de conteúdo do app", icon: Flag },
       { href: "/admin/users", label: "Usuários", description: "Identidade e acesso", icon: UserCog },
     ],
@@ -73,7 +76,7 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || (href !== "/admin/overview" && pathname.startsWith(`${href}/`))
 }
 
-function AdminNavigation({ onNavigate }: { onNavigate?: () => void }) {
+function AdminNavigation({ onNavigate, championshipsAvailable }: { onNavigate?: () => void; championshipsAvailable: boolean }) {
   const pathname = usePathname()
 
   return (
@@ -83,6 +86,28 @@ function AdminNavigation({ onNavigate }: { onNavigate?: () => void }) {
           <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{group.label}</p>
           <div className="space-y-1">
             {group.items.map((item) => {
+              if (item.requiresChampionships && !championshipsAvailable) {
+                return (
+                  <Tooltip key={item.href}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-disabled="true"
+                        aria-label={`${item.label}, em breve`}
+                        className="relative flex min-h-11 w-full cursor-not-allowed items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-left text-slate-500"
+                      >
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-600">
+                          <item.icon className="h-4 w-4" strokeWidth={2} />
+                        </span>
+                        <strong className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-4">{item.label}</strong>
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 lg:hidden">Em breve</span>
+                        <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="hidden lg:block">Em breve</TooltipContent>
+                  </Tooltip>
+                )
+              }
               const active = isActivePath(pathname, item.href)
               return (
                 <Link
@@ -134,9 +159,11 @@ function Brand() {
 export function SuperAdminShell({
   children,
   canReturnToArena,
+  championshipsAvailable,
 }: {
   children: React.ReactNode
   canReturnToArena: boolean
+  championshipsAvailable: boolean
 }) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -167,7 +194,7 @@ export function SuperAdminShell({
           <div className="mx-5 h-px bg-gradient-to-r from-orange-400/60 to-transparent" />
 
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,.16)_transparent]">
-            <AdminNavigation onNavigate={() => setMobileOpen(false)} />
+            <AdminNavigation onNavigate={() => setMobileOpen(false)} championshipsAvailable={championshipsAvailable} />
           </div>
 
           <div className="p-4 pt-0">

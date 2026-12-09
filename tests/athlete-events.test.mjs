@@ -471,7 +471,7 @@ test('athlete server actions export only async functions', () => {
 test('auth callback route delegates /eventos destinations to the athlete flow', () => {
   const source = read('src/app/auth/callback/route.ts')
   assert.match(source, /import \{ completeAthleteEventsCallback \} from "@\/modules\/athlete-events\/callback"/)
-  assert.match(source, /if \(isEventsPath\(requestedNext\)\) \{/)
+  assert.match(source, /if \(championshipsAvailable\(\) && isEventsPath\(requestedNext\)\) \{/)
   assert.ok(source.indexOf('isEventsPath(requestedNext)') < source.indexOf('exchangeCodeForSession'), 'athlete branch must run before the backoffice exchange')
 })
 

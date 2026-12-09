@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
     LayoutDashboard,
     Calendar,
@@ -20,6 +21,7 @@ import {
     GraduationCap,
     Megaphone,
     Trophy,
+    Lock,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -37,7 +39,7 @@ import { trackNavigation } from "@/lib/telemetry/client";
 /** Item ativo do menu — ligado a `--arena-accent` em globals.css */
 const navActiveText = "text-arena-accent";
 
-export function Sidebar({ className, onNavItemClick }: { className?: string, onNavItemClick?: () => void }) {
+export function Sidebar({ className, onNavItemClick, championshipsAvailable }: { className?: string, onNavItemClick?: () => void, championshipsAvailable: boolean }) {
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const { isCollapsed, toggleSidebar } = useSidebar();
@@ -131,6 +133,7 @@ export function Sidebar({ className, onNavItemClick }: { className?: string, onN
                 label: "Campeonatos",
                 tutorialKey: "championships",
                 resource: "championships",
+                locked: !championshipsAvailable,
                 href: campeonatosHref,
                 isActive: (p: string) => p.startsWith("/dashboard/campeonatos/"),
             },
@@ -174,7 +177,7 @@ export function Sidebar({ className, onNavItemClick }: { className?: string, onN
                 href: allowed("finance.overview") ? financeHref : financeHref + (allowed("finance.cash") ? "/caixa" : "/cadastros-auxiliares"),
                 isActive: (p: string) => p.startsWith("/dashboard/finance/"),
             },
-        ].filter(item => item.resource === "finance" ? ["finance.overview", "finance.cash", "finance.settings"].some(allowed) : allowed(item.resource));
+        ].filter(item => item.locked || (item.resource === "finance" ? ["finance.overview", "finance.cash", "finance.settings"].some(allowed) : allowed(item.resource)));
 
     const settingsUsersHref = selectedArena ? `/dashboard/settings/users/${selectedArena}` : "/dashboard/settings/users";
     const settingsSubscriptionHref = selectedArena ? `/dashboard/settings/subscription/${selectedArena}` : "/dashboard/settings/subscription";
@@ -237,6 +240,37 @@ export function Sidebar({ className, onNavItemClick }: { className?: string, onN
                         isCollapsed && "flex flex-col items-center gap-2 space-y-0",
                     )} data-tutorial="sidebar-navigation">
                         {mainNavItems.map((item) => {
+                            if (item.locked) {
+                                return (
+                                    <Tooltip key={item.label}>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                aria-disabled="true"
+                                                aria-label={`${item.label}, em breve`}
+                                                data-tutorial-menu={item.tutorialKey}
+                                                className={cn(
+                                                    "flex cursor-not-allowed items-center rounded-md text-white/45 hover:bg-transparent hover:text-white/45",
+                                                    isCollapsed ? "relative h-10 w-10 shrink-0 justify-center p-0" : "w-full gap-1.5 justify-start",
+                                                )}
+                                            >
+                                                <item.icon className={cn("h-5 w-5", !isCollapsed && "mr-2")} />
+                                                {isCollapsed ? (
+                                                    <Lock aria-hidden="true" className="absolute bottom-1 right-1 h-3 w-3" />
+                                                ) : (
+                                                    <>
+                                                        <span className="flex-1 text-left font-medium text-sm">{item.label}</span>
+                                                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-white/80 md:hidden">Em breve</span>
+                                                        <Lock aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                                    </>
+                                                )}
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="right" className="hidden md:block">Em breve</TooltipContent>
+                                    </Tooltip>
+                                );
+                            }
                             const isActive = item.isActive(pathname);
 
                             return (
