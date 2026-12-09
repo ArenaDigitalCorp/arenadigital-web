@@ -33,11 +33,11 @@ test('erro na consulta ou recusa do banco não vira aceite', async () => {
 })
 
 test('publicação do banner e da foto do espaço exige aceite da arena antes de chegar ao storage', async (t) => {
-    const previousAsaasEnv = process.env.ASAAS_ENV
-    process.env.ASAAS_ENV = 'sandbox'
+    const previousSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
     t.after(() => {
-        if (previousAsaasEnv === undefined) delete process.env.ASAAS_ENV
-        else process.env.ASAAS_ENV = previousAsaasEnv
+        if (previousSupabaseUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL
+        else process.env.NEXT_PUBLIC_SUPABASE_URL = previousSupabaseUrl
     })
     const writes = []
     const checks = []

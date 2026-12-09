@@ -99,9 +99,11 @@ function AdminNavigation({ onNavigate, championshipsAvailable }: { onNavigate?: 
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-600">
                           <item.icon className="h-4 w-4" strokeWidth={2} />
                         </span>
-                        <strong className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-4">{item.label}</strong>
-                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 lg:hidden">Em breve</span>
-                        <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <strong className="min-w-0 truncate text-[13px] font-semibold leading-4">{item.label}</strong>
+                          <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 lg:hidden">Em breve</span>
+                        </span>
+                        <Lock aria-hidden="true" className="hidden h-3.5 w-3.5 shrink-0 lg:block" />
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="right" className="hidden lg:block">Em breve</TooltipContent>

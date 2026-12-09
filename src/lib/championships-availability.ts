@@ -1,7 +1,11 @@
+import { supabaseEnvironment, type SupabaseEnvironment } from '@/lib/supabase-environment'
+
+const AVAILABLE_ENVIRONMENTS = new Set<SupabaseEnvironment>(['Homologação', 'Local'])
+
 export const CHAMPIONSHIPS_PATH_PREFIXES = ['/eventos', '/dashboard/campeonatos', '/admin/campeonatos'] as const
 
 export function championshipsAvailable(): boolean {
-  return process.env.ASAAS_ENV?.trim().toLowerCase() === 'sandbox'
+  return AVAILABLE_ENVIRONMENTS.has(supabaseEnvironment())
 }
 
 function decodedPathname(pathname: string): string {

@@ -1,12 +1,27 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import ts from 'typescript'
 import { loadTypescriptModule } from './helpers/load-typescript-module.mjs'
 
 const ARENA_ID = 'f9200000-0000-4000-8000-000000000001'
-const BLOCKING_VALUES = [undefined, 'production', 'PRODUCTION', 'homolog', '', ' ']
-const OPEN_VALUES = ['sandbox', ' Sandbox ', 'SANDBOX']
+const PRODUCTION_URL = 'https://vsehlxyowqqhakbjiznv.supabase.co'
+const HOMOLOG_URL = 'https://zojnnynuxlmcdsfzdnie.supabase.co'
+const LOCAL_URL = 'http://127.0.0.1:57421'
+const BLOCKING_VALUES = [
+  undefined,
+  '',
+  PRODUCTION_URL,
+  'https://ci-placeholder.invalid',
+  'http://192.168.0.10:57421',
+  'https://example.com/zojnnynuxlmcdsfzdnie.supabase.co',
+  'https://zojnnynuxlmcdsfzdnie.supabase.co.example.com',
+  'zojnnynuxlmcdsfzdnie.supabase.co',
+  'não é uma url',
+]
+const OPEN_VALUES = [HOMOLOG_URL, `${HOMOLOG_URL}/`, LOCAL_URL, 'http://localhost:54321', ' http://LOCALHOST:3000 ']
 const ALL_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 const CHAMPIONSHIP_PATHS = [
   '/eventos',
@@ -27,15 +42,15 @@ const CHAMPIONSHIP_PATHS = [
 ]
 const OTHER_PATHS = ['/', '/eventos-x', '/eventosx/abc', '/dashboard', '/dashboard/campeonatosx', '/dashboard/finance/abc', '/admin', '/admin/overview', '/api/upload', '/auth/callback']
 
-async function withAsaasEnv(value, run) {
-  const previous = process.env.ASAAS_ENV
-  if (value === undefined) delete process.env.ASAAS_ENV
-  else process.env.ASAAS_ENV = value
+async function withSupabaseUrl(value, run) {
+  const previous = process.env.NEXT_PUBLIC_SUPABASE_URL
+  if (value === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL
+  else process.env.NEXT_PUBLIC_SUPABASE_URL = value
   try {
     return await run()
   } finally {
-    if (previous === undefined) delete process.env.ASAAS_ENV
-    else process.env.ASAAS_ENV = previous
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = previous
   }
 }
 
@@ -51,13 +66,42 @@ const tooltipStub = {
   TooltipContent: ({ children, className }) => createElement('span', { 'data-tooltip-content': '', className }, children),
 }
 
-test('championshipsAvailable só libera com ASAAS_ENV sandbox', async () => {
+test('supabaseEnvironment classifica a URL do Supabase com os rótulos da manutenção', async () => {
+  const { supabaseEnvironment } = loadTypescriptModule('src/lib/supabase-environment.ts')
+  const cases = [
+    [PRODUCTION_URL, 'Produção'],
+    ['https://VSEHLXYOWQQHAKBJIZNV.supabase.co/', 'Produção'],
+    [HOMOLOG_URL, 'Homologação'],
+    [`${HOMOLOG_URL}/rest/v1`, 'Homologação'],
+    [LOCAL_URL, 'Local'],
+    ['http://localhost:54321', 'Local'],
+    ['http://localhost', 'Local'],
+    [' http://LOCALHOST:3000 ', 'Local'],
+    ['https://ci-placeholder.invalid', 'Conexão personalizada'],
+    ['http://192.168.0.10:57421', 'Conexão personalizada'],
+    ['http://[::1]:57421', 'Conexão personalizada'],
+    ['https://example.com/zojnnynuxlmcdsfzdnie.supabase.co', 'Conexão personalizada'],
+    ['https://zojnnynuxlmcdsfzdnie.supabase.co.example.com', 'Conexão personalizada'],
+    ['https://vsehlxyowqqhakbjiznv.example.com', 'Conexão personalizada'],
+    ['https://localhost.example.com', 'Conexão personalizada'],
+    ['ftp://127.0.0.1', 'Conexão personalizada'],
+    ['zojnnynuxlmcdsfzdnie.supabase.co', 'Conexão personalizada'],
+    ['não é uma url', 'Conexão personalizada'],
+    ['', 'Conexão personalizada'],
+  ]
+  for (const [connection, expected] of cases) assert.equal(supabaseEnvironment(connection), expected, connection)
+  await withSupabaseUrl(undefined, () => assert.equal(supabaseEnvironment(), 'Conexão personalizada'))
+  await withSupabaseUrl(HOMOLOG_URL, () => assert.equal(supabaseEnvironment(), 'Homologação'))
+  await withSupabaseUrl(PRODUCTION_URL, () => assert.equal(supabaseEnvironment(), 'Produção'))
+})
+
+test('championshipsAvailable só libera em Homologação e Local', async () => {
   const { championshipsAvailable } = loadTypescriptModule('src/lib/championships-availability.ts')
   for (const value of BLOCKING_VALUES) {
-    await withAsaasEnv(value, () => assert.equal(championshipsAvailable(), false, `ASAAS_ENV ${label(value)}`))
+    await withSupabaseUrl(value, () => assert.equal(championshipsAvailable(), false, `NEXT_PUBLIC_SUPABASE_URL ${label(value)}`))
   }
   for (const value of OPEN_VALUES) {
-    await withAsaasEnv(value, () => assert.equal(championshipsAvailable(), true, `ASAAS_ENV ${label(value)}`))
+    await withSupabaseUrl(value, () => assert.equal(championshipsAvailable(), true, `NEXT_PUBLIC_SUPABASE_URL ${label(value)}`))
   }
 })
 
@@ -88,7 +132,7 @@ function loadProxy() {
 
 test('proxy responde 404 em qualquer método nos caminhos de campeonatos antes do updateSession quando bloqueado', async () => {
   for (const value of BLOCKING_VALUES) {
-    await withAsaasEnv(value, async () => {
+    await withSupabaseUrl(value, async () => {
       const { call, sessions } = loadProxy()
       for (const method of ALL_METHODS) {
         for (const path of CHAMPIONSHIP_PATHS) {
@@ -104,9 +148,9 @@ test('proxy responde 404 em qualquer método nos caminhos de campeonatos antes d
   }
 })
 
-test('proxy segue para o updateSession nos caminhos de campeonatos com ASAAS_ENV sandbox', async () => {
+test('proxy segue para o updateSession nos caminhos de campeonatos em Homologação e Local', async () => {
   for (const value of OPEN_VALUES) {
-    await withAsaasEnv(value, async () => {
+    await withSupabaseUrl(value, async () => {
       const { call, sessions } = loadProxy()
       for (const method of ALL_METHODS) {
         for (const path of CHAMPIONSHIP_PATHS) assert.equal((await call(method, path)).status, 200, `${label(value)} ${method} ${path}`)
@@ -132,15 +176,15 @@ function loadDefaultRoute(resources) {
   })
 }
 
-test('rota padrão de campeonatos depende do ASAAS_ENV e do recurso', async () => {
+test('rota padrão de campeonatos depende do ambiente e do recurso', async () => {
   for (const value of BLOCKING_VALUES) {
-    await withAsaasEnv(value, async () => {
+    await withSupabaseUrl(value, async () => {
       const { resolveDashboardDefaultRoute } = loadDefaultRoute(['championships', 'dashboard'])
       assert.equal(await resolveDashboardDefaultRoute('campeonatos'), '/dashboard', label(value))
       assert.equal(await resolveDashboardDefaultRoute('athletes'), '/dashboard')
     })
   }
-  await withAsaasEnv('sandbox', async () => {
+  await withSupabaseUrl(LOCAL_URL, async () => {
     assert.equal(await loadDefaultRoute(['championships']).resolveDashboardDefaultRoute('campeonatos'), `/dashboard/campeonatos/${ARENA_ID}`)
     assert.equal(await loadDefaultRoute(['dashboard']).resolveDashboardDefaultRoute('campeonatos'), '/dashboard')
   })
@@ -181,7 +225,7 @@ function loadUpload() {
 
 test('upload recusa o tipo championship sem checar acesso nem gravar quando bloqueado', async () => {
   for (const value of BLOCKING_VALUES) {
-    await withAsaasEnv(value, async () => {
+    await withSupabaseUrl(value, async () => {
       const { upload, writes, accessChecks, termsChecks } = loadUpload()
       const refused = await upload('championship')
       assert.equal(refused.status, 400, label(value))
@@ -195,8 +239,8 @@ test('upload recusa o tipo championship sem checar acesso nem gravar quando bloq
   }
 })
 
-test('upload aceita o tipo championship com ASAAS_ENV sandbox', async () => {
-  await withAsaasEnv('sandbox', async () => {
+test('upload aceita o tipo championship em Homologação', async () => {
+  await withSupabaseUrl(HOMOLOG_URL, async () => {
     const { upload, writes, accessChecks } = loadUpload()
     assert.equal((await upload('championship')).status, 200)
     assert.deepEqual(writes, ['championship.jpg'])
@@ -234,7 +278,7 @@ function loadCallback() {
 
 test('callback não entra no fluxo do atleta de /eventos quando bloqueado', async () => {
   for (const value of BLOCKING_VALUES) {
-    await withAsaasEnv(value, async () => {
+    await withSupabaseUrl(value, async () => {
       const { call, athleteCalls, exchanges } = loadCallback()
       const response = await call('/eventos/minhas-inscricoes')
       assert.deepEqual(athleteCalls, [], label(value))
@@ -244,8 +288,8 @@ test('callback não entra no fluxo do atleta de /eventos quando bloqueado', asyn
   }
 })
 
-test('callback delega /eventos ao fluxo do atleta com ASAAS_ENV sandbox', async () => {
-  await withAsaasEnv('sandbox', async () => {
+test('callback delega /eventos ao fluxo do atleta em Local', async () => {
+  await withSupabaseUrl(LOCAL_URL, async () => {
     const { call, athleteCalls, exchanges } = loadCallback()
     const response = await call('/eventos/minhas-inscricoes')
     assert.deepEqual(athleteCalls, ['/eventos/minhas-inscricoes'])
@@ -268,11 +312,11 @@ test('catálogo de manutenção mostra Campeonatos só quando disponível', () =
   assert.ok(availableCleanupGroups(true).includes(championships.group))
 })
 
-test('schema da manutenção recusa championships quando bloqueado e aceita com sandbox', async () => {
+test('schema da manutenção recusa championships quando bloqueado e aceita em Homologação', async () => {
   const preview = modules => ({ arenaId: ARENA_ID, modules, reason: 'Testes finalizados', cutoff: null })
   const selection = modules => ({ arenaId: ARENA_ID, modules, cutoff: null })
   for (const value of BLOCKING_VALUES) {
-    await withAsaasEnv(value, () => {
+    await withSupabaseUrl(value, () => {
       const { cleanupPreviewSchema, cleanupSelectionInputSchema } = loadTypescriptModule('src/modules/data-maintenance/schema.ts')
       for (const [schema, input] of [[cleanupPreviewSchema, preview], [cleanupSelectionInputSchema, selection]]) {
         const refused = schema.safeParse(input(['manual_transactions', 'championships']))
@@ -282,28 +326,34 @@ test('schema da manutenção recusa championships quando bloqueado e aceita com 
       }
     })
   }
-  await withAsaasEnv('sandbox', () => {
+  await withSupabaseUrl(HOMOLOG_URL, () => {
     const { cleanupPreviewSchema, cleanupSelectionInputSchema } = loadTypescriptModule('src/modules/data-maintenance/schema.ts')
     assert.equal(cleanupPreviewSchema.safeParse(preview(['championships'])).success, true)
     assert.equal(cleanupSelectionInputSchema.safeParse(selection(['championships'])).success, true)
   })
 })
 
-test('página de manutenção passa a disponibilidade calculada no servidor', async () => {
+test('página de manutenção mostra o ambiente e passa a disponibilidade calculados no servidor', async () => {
   const load = () => loadTypescriptModule('src/app/admin/maintenance/page.tsx', {
     '@/lib/server-auth': { assertPlatformSuperAdminAccess: async () => ({}) },
     '@/modules/data-maintenance/actions': { getCleanupArenas: async () => ({ success: true, data: [] }) },
     '@/modules/data-maintenance/components/MaintenanceSection': { MaintenanceSection: 'MaintenanceSection' },
   }).default
-  for (const value of BLOCKING_VALUES) {
-    await withAsaasEnv(value, async () => {
+  const cases = [
+    [PRODUCTION_URL, 'Produção', false],
+    ['https://ci-placeholder.invalid', 'Conexão personalizada', false],
+    ['http://192.168.0.10:57421', 'Conexão personalizada', false],
+    [undefined, 'Conexão personalizada', false],
+    [HOMOLOG_URL, 'Homologação', true],
+    [LOCAL_URL, 'Local', true],
+  ]
+  for (const [value, environment, available] of cases) {
+    await withSupabaseUrl(value, async () => {
       const page = await load()({ searchParams: Promise.resolve({}) })
-      assert.equal(page.props.championshipsAvailable, false, label(value))
+      assert.equal(page.props.environment, environment, label(value))
+      assert.equal(page.props.championshipsAvailable, available, label(value))
     })
   }
-  await withAsaasEnv('sandbox', async () => {
-    assert.equal((await load()({ searchParams: Promise.resolve({}) })).props.championshipsAvailable, true)
-  })
 })
 
 function layoutImports() {
@@ -324,7 +374,7 @@ function layoutImports() {
 
 test('layouts do painel e do admin passam a disponibilidade calculada no servidor', async () => {
   for (const [value, expected] of [...BLOCKING_VALUES.map(item => [item, false]), ...OPEN_VALUES.map(item => [item, true])]) {
-    await withAsaasEnv(value, async () => {
+    await withSupabaseUrl(value, async () => {
       const { default: dashboard } = loadTypescriptModule('src/app/dashboard/layout.tsx', layoutImports())
       const { default: admin } = loadTypescriptModule('src/app/admin/layout.tsx', layoutImports())
       assert.equal((await dashboard({ children: null })).props.championshipsAvailable, expected, `painel ${label(value)}`)
@@ -417,6 +467,7 @@ test('admin mostra Campeonatos travado quando bloqueado e link quando disponíve
   assert.match(locked, /<button[^>]*aria-disabled="true"[^>]*aria-label="Campeonatos, em breve"/)
   assert.match(locked, /class="[^"]*lg:hidden[^"]*">Em breve</)
   assert.match(locked, /data-tooltip-content="" class="hidden lg:block">Em breve</)
+  assert.match(locked, /class="lucide lucide-lock[^"]*\bhidden\b[^"]*\blg:block\b/)
   assert.ok(locked.includes('href="/admin/moderation"'))
   const open = renderAdminShell(true)
   assert.ok(open.includes('href="/admin/campeonatos"'))
@@ -433,4 +484,88 @@ test('item travado renderiza com o tooltip real dentro do TooltipProvider', () =
   const html = renderToStaticMarkup(createElement(TooltipProvider, null, createElement(SuperAdminShell, { canReturnToArena: false, championshipsAvailable: false }, 'conteudo')))
   assert.match(html, /aria-label="Campeonatos, em breve"/)
   assert.ok(!html.includes('href="/admin/campeonatos"'))
+})
+
+const ATHLETE_ACTIONS = [
+  ['signUpAthleteAction', 'sign_up', [{ firstName: '', lastName: 'Silva', cpf: '', email: 'atleta@example.com', password: '' }]],
+  ['activateAthleteProfileAction', 'activate_profile', []],
+  ['findPartnerAction', 'find_partner', [ARENA_ID, 'parceiro@example.com']],
+  ['registerEntryAction', 'register_entry', [{ championshipId: ARENA_ID, categoryId: ARENA_ID, partnerIds: [] }]],
+  ['cancelRegistrationAction', 'cancel_registration', [ARENA_ID, null]],
+  ['readRegistrationPaymentAction', 'read_registration_payment', [ARENA_ID]],
+  ['markNotificationsReadAction', 'mark_notifications_read', [null]],
+  ['createRegistrationPaymentAction', 'create_registration_payment', [ARENA_ID, 'pix']],
+  ['refreshRegistrationPaymentAction', 'refresh_registration_payment', [ARENA_ID]],
+  ['purchaseTicketsAction', 'purchase_tickets', [{}]],
+  ['readTicketOrderPaymentAction', 'read_ticket_order_payment', [ARENA_ID]],
+  ['createTicketOrderPaymentAction', 'create_ticket_order_payment', [ARENA_ID, 'pix']],
+  ['refreshTicketOrderPaymentAction', 'refresh_ticket_order_payment', [ARENA_ID]],
+]
+
+function loadAthleteActions(observeServerAction) {
+  const calls = []
+  const recorder = name => new Proxy({}, {
+    get: (_target, property) => () => {
+      calls.push(`${name}.${String(property)}`)
+      throw new Error(`${name}.${String(property)} não deveria rodar`)
+    },
+  })
+  const actions = loadTypescriptModule('src/modules/athlete-events/actions.ts', {
+    'next/headers': recorder('next/headers'),
+    'next/cache': recorder('next/cache'),
+    '@/lib/supabase/server': recorder('supabase/server'),
+    '@/lib/supabase-server': recorder('supabase-server'),
+    '@/lib/account-identity': recorder('account-identity'),
+    '@/modules/championships/pix-edge': recorder('pix-edge'),
+    './server': recorder('athlete-events/server'),
+    '@/lib/observability/server': {
+      observeServerAction: async context => {
+        calls.push(`observe.${context.operation}`)
+        return observeServerAction(context)
+      },
+    },
+  })
+  return { actions, calls }
+}
+
+test('as 13 actions exportadas do atleta começam pela trava', () => {
+  const source = readFileSync(new URL('../src/modules/athlete-events/actions.ts', import.meta.url), 'utf8')
+  const file = ts.createSourceFile('actions.ts', source, ts.ScriptTarget.ES2022, true)
+  const exported = file.statements.filter(statement =>
+    ts.isFunctionDeclaration(statement) && statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword))
+  assert.deepEqual(exported.map(statement => statement.name.text), ATHLETE_ACTIONS.map(([name]) => name))
+  for (const statement of exported) {
+    assert.equal(statement.body.statements[0].getText(), 'if (!championshipsAvailable()) return championshipsUnavailable()', statement.name.text)
+  }
+})
+
+test('actions do atleta recusam com "Campeonatos estará disponível em breve." sem tocar em nada quando bloqueado', async () => {
+  for (const value of BLOCKING_VALUES) {
+    await withSupabaseUrl(value, async () => {
+      const { actions, calls } = loadAthleteActions(() => { throw new Error('observe não deveria rodar') })
+      for (const [name, , args] of ATHLETE_ACTIONS) {
+        assert.deepEqual({ ...(await actions[name](...args)) }, { success: false, error: 'Campeonatos estará disponível em breve.' }, `${label(value)} ${name}`)
+      }
+      assert.deepEqual(calls, [], label(value))
+    })
+  }
+})
+
+test('actions do atleta seguem o fluxo normal em Homologação e Local', async () => {
+  for (const value of OPEN_VALUES) {
+    await withSupabaseUrl(value, async () => {
+      const { actions, calls } = loadAthleteActions(() => { throw new Error('passou da trava') })
+      for (const [name, , args] of ATHLETE_ACTIONS) {
+        await assert.rejects(actions[name](...args), /passou da trava/, `${label(value)} ${name}`)
+      }
+      assert.deepEqual(calls, ATHLETE_ACTIONS.map(([, operation]) => `observe.${operation}`), label(value))
+    })
+  }
+  await withSupabaseUrl(LOCAL_URL, async () => {
+    const completions = []
+    const { actions, calls } = loadAthleteActions(() => ({ complete: outcome => completions.push(outcome), log() {} }))
+    assert.deepEqual({ ...(await actions.signUpAthleteAction(ATHLETE_ACTIONS[0][2][0])) }, { success: false, error: 'Informe seu nome.' })
+    assert.deepEqual(calls, ['observe.sign_up'])
+    assert.deepEqual(completions, ['rejected'])
+  })
 })
