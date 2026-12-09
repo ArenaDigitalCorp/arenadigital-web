@@ -105,7 +105,7 @@ export interface ExtratoResumoInput {
   formatHoras: (horas: number) => string
 }
 
-function linhaDoProfessor(
+function canceladasForaDoTotal(
   c: ExtratoResumoInput['conciliacoes'][number],
   formatHoras: (horas: number) => string
 ): string[] {
@@ -181,11 +181,12 @@ export function buildExtratoResumoLinhas(input: ExtratoResumoInput): string[][] 
   ]
 
   for (const c of input.conciliacoes) {
-    if (c.professor) {
-      const partes = c.cobradaPelaTabela ? linhaDoProfessor(c, formatHoras) : []
+    if (c.cobradaPelaTabela) {
+      const partes = canceladasForaDoTotal(c, formatHoras)
       if (partes.length > 0) linhas.push(partes)
       continue
     }
+    if (c.professor) continue
     if (!c.explicacao || Math.abs(c.diferenca) < 0.01) continue
     linhas.push([
       `Mensalidade: ${formatCurrency(c.mensalidade)}`,

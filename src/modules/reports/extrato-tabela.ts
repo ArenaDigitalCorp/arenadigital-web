@@ -54,8 +54,16 @@ export function tabelasDaReservaAvulsa(
 export interface SessaoDaMensalidade {
   horas: number
   cancelada: boolean
-  valor: number | null
   comCredito: boolean
+  valorPelaTabela: number | null
+  parteDaMensalidade: number | null
+}
+
+interface SessaoComValor {
+  horas: number
+  cancelada: boolean
+  comCredito: boolean
+  valor: number | null
 }
 
 export interface ConciliacaoDaMensalidade {
@@ -91,24 +99,71 @@ function explicarCanceladas(horasSemCredito: number, horasComCredito: number): s
   return partes.join(' e ')
 }
 
-const somaValor = (lista: SessaoDaMensalidade[]) => round2(lista.reduce((total, s) => total + (s.valor ?? 0), 0))
-const somaHoras = (lista: SessaoDaMensalidade[]) => round2(lista.reduce((total, s) => total + s.horas, 0))
-const todasComValor = (lista: SessaoDaMensalidade[]) => lista.every((s) => s.valor != null)
+const somaValor = (lista: SessaoComValor[]) => round2(lista.reduce((total, s) => total + (s.valor ?? 0), 0))
+const somaHoras = (lista: SessaoComValor[]) => round2(lista.reduce((total, s) => total + s.horas, 0))
+const todasComValor = (lista: SessaoComValor[]) => lista.every((s) => s.valor != null)
 
 export const PROFESSOR_FORA_DA_TABELA = 'mensalidade diferente da tabela de professor'
 export const PROFESSOR_SEM_PRECO = 'sem preço na tabela de professor do espaço'
+export const MENSALIDADE_FORA_DO_USO = 'ajuste da mensalidade em relação ao uso'
 
-export function conciliarMensalidade(
+function comValor(
+  sessoes: SessaoDaMensalidade[],
+  origem: 'valorPelaTabela' | 'parteDaMensalidade'
+): SessaoComValor[] {
+  return sessoes.map((s) => ({ horas: s.horas, cancelada: s.cancelada, comCredito: s.comCredito, valor: s[origem] }))
+}
+
+function separar(sessoes: SessaoComValor[]) {
+  return {
+    ativas: sessoes.filter((s) => !s.cancelada),
+    semCredito: sessoes.filter((s) => s.cancelada && !s.comCredito),
+    creditadas: sessoes.filter((s) => s.cancelada && s.comCredito),
+  }
+}
+
+function canceladasQueSomam(canceladas: SessaoComValor[], valor: number): SessaoComValor[] | null {
+  const meta = Math.round(valor * 100)
+  if (meta < 0) return null
+  const caminho = new Map<number, { anterior: number; indice: number } | null>([[0, null]])
+  canceladas.forEach((s, indice) => {
+    const centavos = Math.round((s.valor ?? 0) * 100)
+    for (const soma of [...caminho.keys()]) {
+      const nova = soma + centavos
+      if (nova <= meta && !caminho.has(nova)) caminho.set(nova, { anterior: soma, indice })
+    }
+  })
+  if (!caminho.has(meta)) return null
+  const escolhidas: SessaoComValor[] = []
+  for (let passo = caminho.get(meta); passo; passo = caminho.get(passo.anterior)) {
+    escolhidas.push(canceladas[passo.indice])
+  }
+  return escolhidas
+}
+
+export function mensalidadeSegueATabela(
   mensalidade: number,
   sessoes: SessaoDaMensalidade[],
-  professor = false
+  ajustadaNoMes = false
+): boolean {
+  const pelaTabela = comValor(sessoes, 'valorPelaTabela')
+  if (pelaTabela.length === 0 || !todasComValor(pelaTabela)) return false
+  if (Math.abs(somaValor(pelaTabela) - round2(mensalidade)) < 0.01) return true
+  if (!ajustadaNoMes) return false
+  const { ativas, semCredito, creditadas } = separar(pelaTabela)
+  const alemDasCobradas = round2(mensalidade - somaValor([...ativas, ...creditadas]))
+  return canceladasQueSomam(semCredito, alemDasCobradas) != null
+}
+
+function conciliarPelaTabela(
+  mensalidade: number,
+  sessoes: SessaoComValor[],
+  professor: boolean
 ): ConciliacaoDaMensalidade {
-  const ativas = sessoes.filter((s) => !s.cancelada)
-  const semCredito = sessoes.filter((s) => s.cancelada && !s.comCredito)
-  const creditadas = sessoes.filter((s) => s.cancelada && s.comCredito)
+  const { ativas, semCredito, creditadas } = separar(sessoes)
   const uso = somaValor(ativas)
-  const cobradas = professor ? [...ativas, ...creditadas] : ativas
-  const totalPelaTabela = professor && todasComValor(cobradas) ? round2(uso + somaValor(creditadas)) : null
+  const cobradas = [...ativas, ...creditadas]
+  const totalPelaTabela = todasComValor(cobradas) ? round2(uso + somaValor(creditadas)) : null
   const base = {
     mensalidade: round2(mensalidade),
     uso,
@@ -116,7 +171,7 @@ export function conciliarMensalidade(
     horasCanceladas: round2(somaHoras(semCredito) + somaHoras(creditadas)),
     horasCanceladasSemCredito: somaHoras(semCredito),
     horasCanceladasComCredito: somaHoras(creditadas),
-    horasSemPreco: professor ? somaHoras(cobradas.filter((s) => s.valor == null)) : 0,
+    horasSemPreco: somaHoras(cobradas.filter((s) => s.valor == null)),
     totalPelaTabela,
   }
   const diferenca = round2(mensalidade - (totalPelaTabela ?? uso))
@@ -125,20 +180,61 @@ export function conciliarMensalidade(
     return { ...base, diferenca: 0, explicacao: null, ajusteSugerido: null }
   }
 
-  if (professor) {
-    const explicada =
-      semCredito.length > 0 && todasComValor(semCredito) && Math.abs(somaValor(semCredito) - diferenca) < 0.01
-    return {
-      ...base,
-      diferenca,
-      explicacao:
-        totalPelaTabela == null
-          ? PROFESSOR_SEM_PRECO
-          : explicada
-            ? explicarCanceladas(base.horasCanceladasSemCredito, 0)
-            : PROFESSOR_FORA_DA_TABELA,
-      ajusteSugerido: totalPelaTabela,
-    }
+  return {
+    ...base,
+    diferenca,
+    explicacao:
+      totalPelaTabela == null
+        ? PROFESSOR_SEM_PRECO
+        : professor
+          ? explicarDiferencaDoProfessor(semCredito, diferenca, base.horasCanceladasSemCredito)
+          : explicarDiferencaDoMensalista(semCredito, diferenca),
+    ajusteSugerido: totalPelaTabela,
+  }
+}
+
+function explicarDiferencaDoProfessor(semCredito: SessaoComValor[], diferenca: number, horas: number): string {
+  const explicada =
+    semCredito.length > 0 && todasComValor(semCredito) && Math.abs(somaValor(semCredito) - diferenca) < 0.01
+  return explicada ? explicarCanceladas(horas, 0) : PROFESSOR_FORA_DA_TABELA
+}
+
+function explicarDiferencaDoMensalista(semCredito: SessaoComValor[], diferenca: number): string {
+  const canceladas = canceladasQueSomam(semCredito, diferenca)
+  return canceladas && canceladas.length > 0
+    ? explicarCanceladas(somaHoras(canceladas), 0)
+    : MENSALIDADE_FORA_DO_USO
+}
+
+export function conciliarMensalidade(
+  mensalidade: number,
+  sessoes: SessaoDaMensalidade[],
+  regra: { professor?: boolean; ajustadaNoMes?: boolean } = {}
+): ConciliacaoDaMensalidade {
+  const professor = Boolean(regra.professor)
+  if (professor || mensalidadeSegueATabela(mensalidade, sessoes, regra.ajustadaNoMes)) {
+    return conciliarPelaTabela(mensalidade, comValor(sessoes, 'valorPelaTabela'), professor)
+  }
+  return conciliarPelaParte(mensalidade, comValor(sessoes, 'parteDaMensalidade'))
+}
+
+function conciliarPelaParte(mensalidade: number, sessoes: SessaoComValor[]): ConciliacaoDaMensalidade {
+  const { ativas, semCredito, creditadas } = separar(sessoes)
+  const uso = somaValor(ativas)
+  const base = {
+    mensalidade: round2(mensalidade),
+    uso,
+    horasUso: somaHoras(ativas),
+    horasCanceladas: round2(somaHoras(semCredito) + somaHoras(creditadas)),
+    horasCanceladasSemCredito: somaHoras(semCredito),
+    horasCanceladasComCredito: somaHoras(creditadas),
+    horasSemPreco: 0,
+    totalPelaTabela: null,
+  }
+  const diferenca = round2(mensalidade - uso)
+
+  if (Math.abs(diferenca) < 0.01) {
+    return { ...base, diferenca: 0, explicacao: null, ajusteSugerido: null }
   }
 
   const todasCanceladas = [...semCredito, ...creditadas]
@@ -152,7 +248,7 @@ export function conciliarMensalidade(
     diferenca,
     explicacao: explicadaPelasCanceladas
       ? explicarCanceladas(base.horasCanceladasSemCredito, base.horasCanceladasComCredito)
-      : 'ajuste da mensalidade em relação ao uso',
+      : MENSALIDADE_FORA_DO_USO,
     ajusteSugerido: explicadaPelasCanceladas ? round2(mensalidade - somaValor(semCredito)) : null,
   }
 }
@@ -167,12 +263,11 @@ export interface ResumoDoMes {
 }
 
 export function totalDoExtratoPelaTabela(c: {
-  professor: boolean
   rateio: boolean
   mensalidadeEmAberto: boolean
   totalPelaTabela: number | null
 }): number | null {
-  return c.professor && !c.rateio && c.mensalidadeEmAberto ? c.totalPelaTabela : null
+  return !c.rateio && c.mensalidadeEmAberto ? c.totalPelaTabela : null
 }
 
 export function resumoPeloTotalDaTabela<R extends ResumoDoMes>(resumo: R, totalPelaTabela: number | null): R {
@@ -220,8 +315,9 @@ export function abaterCreditoNoExtrato(
   }
 }
 
-export function podeAjustarMensalidadeDoProfessor(c: {
+export function podeAjustarMensalidadePelaTabela(c: {
   professor: boolean
+  cobradaPelaTabela: boolean
   rateio: boolean
   planoAtivo: boolean
   mensalidadeStatus: string
@@ -230,7 +326,7 @@ export function podeAjustarMensalidadeDoProfessor(c: {
   ajusteSugerido: number | null
 }): boolean {
   return (
-    c.professor &&
+    (c.professor || c.cobradaPelaTabela) &&
     !c.rateio &&
     c.planoAtivo &&
     c.mensalidadeStatus === 'Pendente' &&
