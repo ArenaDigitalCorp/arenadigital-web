@@ -113,6 +113,7 @@ for (const linked of [true, false]) {
       'next/navigation': { redirect(path) { throw new Error(`Redirect:${path}`) } },
       '@/components/dashboard/DashboardLayoutWrapper': { DashboardLayoutWrapper: 'Dashboard' },
       '@/modules/super-admin/components/SuperAdminShell': { SuperAdminShell: 'Admin' },
+      '@/lib/championships-availability': { championshipsAvailable: () => false },
     }
     const { default: dashboard } = load('src/app/dashboard/layout.tsx', imports)
     const { default: admin } = load('src/app/admin/layout.tsx', imports)
