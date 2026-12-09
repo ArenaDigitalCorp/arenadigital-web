@@ -16,7 +16,7 @@ import { Menu } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import type { DashboardBootstrap } from '@/lib/dashboard-bootstrap.types';
 
-function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
+function DashboardLayoutContent({ children, championshipsAvailable }: { children: React.ReactNode; championshipsAvailable: boolean }) {
   const { isCollapsed } = useSidebar();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -28,6 +28,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           <Sidebar
             className="w-full"
             onNavItemClick={() => setIsMobileMenuOpen(false)}
+            championshipsAvailable={championshipsAvailable}
           />
         </SheetContent>
       </Sheet>
@@ -44,10 +45,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             'fixed h-full transition-all duration-300 ease-in-out',
             isCollapsed ? 'w-20' : 'w-64'
           )}
+          championshipsAvailable={championshipsAvailable}
         />
       </div>
 
-      <div className="flex-1 flex flex-col transition-all duration-300 ease-in-out bg-arena-app-surface">
+      <div className="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out bg-arena-app-surface">
         <Button
           type="button"
           variant="ghost"
@@ -77,9 +79,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 export function DashboardLayoutWrapper({
   children,
   initialData,
+  championshipsAvailable,
 }: {
   children: React.ReactNode;
   initialData?: DashboardBootstrap;
+  championshipsAvailable: boolean;
 }) {
   return (
     <UserProvider initialUser={initialData?.user}>
@@ -87,7 +91,7 @@ export function DashboardLayoutWrapper({
         <ArenaProvider initialArenas={initialData?.arenas}>
           <DashboardQueryProvider>
             <NotificationsProvider>
-              <DashboardLayoutContent>{children}</DashboardLayoutContent>
+              <DashboardLayoutContent championshipsAvailable={championshipsAvailable}>{children}</DashboardLayoutContent>
             </NotificationsProvider>
           </DashboardQueryProvider>
         </ArenaProvider>

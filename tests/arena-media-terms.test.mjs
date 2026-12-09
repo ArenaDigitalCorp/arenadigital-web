@@ -32,18 +32,25 @@ test('erro na consulta ou recusa do banco não vira aceite', async () => {
     assert.ok((await acceptArenaTerms(arenaId, version, true)).error)
 })
 
-test('publicação do banner e da foto do espaço exige aceite da arena antes de chegar ao storage', async () => {
+test('publicação do banner e da foto do espaço exige aceite da arena antes de chegar ao storage', async (t) => {
+    const previousSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+    t.after(() => {
+        if (previousSupabaseUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL
+        else process.env.NEXT_PUBLIC_SUPABASE_URL = previousSupabaseUrl
+    })
     const writes = []
     const checks = []
+    const resources = []
     let acceptedAt = null
     const { POST } = loadTypescriptModule('src/app/api/upload/route.ts', {
-        '@/lib/server-auth': { assertArenaResourceAccess: async () => {}, assertCourtAccess: async () => {}, AuthorizationError: Error },
+        '@/lib/server-auth': { assertArenaResourceAccess: async (_id, resource) => { resources.push(resource) }, assertCourtAccess: async () => {}, AuthorizationError: Error },
         '@/modules/terms/arena-terms-actions': { getArenaTermsStatus: async id => {
             checks.push(id)
             return { accepted_at: acceptedAt }
         } },
         '@/lib/r2Client': {
-            arenaBannerKey: () => 'banner.jpg', spaceImageKey: () => 'space.jpg',
+            arenaBannerKey: () => 'banner.jpg', spaceImageKey: () => 'space.jpg', championshipImageKey: () => 'championship.jpg',
             uploadToR2: async (_bytes, key) => { writes.push(key); return 'https://example.com/' + key },
         },
     })
@@ -55,12 +62,13 @@ test('publicação do banner e da foto do espaço exige aceite da arena antes de
         body.set('file', new File([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])], 'quadra.jpg', { type: 'image/jpeg' }))
         return POST(new Request('https://example.com/api/upload', { method: 'POST', body }))
     }
-    for (const type of ['space', 'banner']) assert.equal((await upload(type)).status, 403)
+    for (const type of ['space', 'banner', 'championship']) assert.equal((await upload(type)).status, 403)
     assert.deepEqual(writes, [])
     acceptedAt = '2026-11-20T12:00:00Z'
-    for (const type of ['banner', 'space']) assert.equal((await upload(type)).status, 200)
-    assert.deepEqual(writes, ['banner.jpg', 'space.jpg'])
-    assert.deepEqual(checks, [arenaId, arenaId, arenaId, arenaId])
+    for (const type of ['banner', 'space', 'championship']) assert.equal((await upload(type)).status, 200)
+    assert.deepEqual(writes, ['banner.jpg', 'space.jpg', 'championship.jpg'])
+    assert.deepEqual(checks, [arenaId, arenaId, arenaId, arenaId, arenaId, arenaId])
+    assert.deepEqual(resources, ['spaces', 'settings.arena', 'championships', 'settings.arena', 'spaces', 'championships'])
 })
 
 

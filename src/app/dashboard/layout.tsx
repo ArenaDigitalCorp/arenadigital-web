@@ -8,6 +8,7 @@ import {
     type PlatformAccessLevel,
 } from "@/lib/server-auth";
 import { redirect } from "next/navigation";
+import { championshipsAvailable } from "@/lib/championships-availability";
 
 export default async function DashboardLayout({
     children,
@@ -39,7 +40,7 @@ export default async function DashboardLayout({
     const initialData = await loadDashboardBootstrap();
 
     return (
-        <DashboardLayoutWrapper initialData={initialData}>
+        <DashboardLayoutWrapper initialData={initialData} championshipsAvailable={championshipsAvailable()}>
             {children}
         </DashboardLayoutWrapper>
     );

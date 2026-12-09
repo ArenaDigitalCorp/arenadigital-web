@@ -114,6 +114,12 @@ export const CLEANUP_MODULES = [
     "description": "Pacotes e valores de compra de créditos oferecidos pela arena."
   },
   {
+    "id": "championships",
+    "group": "Campeonatos",
+    "label": "Campeonatos",
+    "description": "Campeonatos inteiros com categorias, inscrições, chaves e resultados. Inscrições pagas no caixa levam junto os lançamentos financeiros; campeonatos com cobrança Pix ficam preservados."
+  },
+  {
     "id": "athlete_links",
     "group": "Pessoas",
     "label": "Atletas da arena",
@@ -231,5 +237,6 @@ export const CLEANUP_MODULES = [
 
 export type CleanupModule = typeof CLEANUP_MODULES[number]['id']
 export const CLEANUP_MODULE_IDS = CLEANUP_MODULES.map(item => item.id) as [CleanupModule, ...CleanupModule[]]
-export const CLEANUP_GROUPS = [...new Set(CLEANUP_MODULES.map(item => item.group))]
+export const availableCleanupModules = (championshipsAvailable: boolean) => championshipsAvailable ? [...CLEANUP_MODULES] : CLEANUP_MODULES.filter(item => item.id !== 'championships')
+export const availableCleanupGroups = (championshipsAvailable: boolean) => [...new Set(availableCleanupModules(championshipsAvailable).map(item => item.group))]
 export const cleanupModuleLabel = (id: string) => CLEANUP_MODULES.find(item => item.id === id)?.label ?? id

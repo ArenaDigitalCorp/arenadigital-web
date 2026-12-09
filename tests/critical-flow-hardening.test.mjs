@@ -106,7 +106,8 @@ test('upload and WhatsApp routes require area-specific arena scope', async () =>
     source('src/lib/r2Client.ts'),
   ])
 
-  assert.match(uploadRoute, /assertArenaResourceAccess\(fields\.arenaId, fields\.type === 'banner' \? 'settings.arena' : 'spaces'\)/)
+  assert.match(uploadRoute, /assertArenaResourceAccess\(fields\.arenaId, uploadResource\[fields\.type\]\)/)
+  assert.match(uploadRoute, /banner: "settings\.arena",\s*space: "spaces",\s*championship: "championships",/)
   assert.match(uploadRoute, /assertCourtAccess\(fields\.spaceId, fields\.arenaId\)/)
   assert.doesNotMatch(uploadRoute, /assertArenaAccess\(/)
   assert.match(uploadRoute, /error instanceof AuthorizationError[\s\S]{0,160}status: error\.status/)

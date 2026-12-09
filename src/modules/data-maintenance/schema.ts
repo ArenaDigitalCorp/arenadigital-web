@@ -1,9 +1,16 @@
 import { z } from 'zod'
-import { CLEANUP_MODULE_IDS, CLEANUP_MODULES } from './catalog'
+import { championshipsAvailable } from '@/lib/championships-availability'
+import { CLEANUP_MODULE_IDS, CLEANUP_MODULES, availableCleanupModules } from './catalog'
+
+const UNAVAILABLE_MODULE = 'Um dos grupos selecionados não está disponível.'
+const onlyAvailableModules = (modules: string[]) => {
+  const available = availableCleanupModules(championshipsAvailable())
+  return modules.every(id => available.some(item => item.id === id))
+}
 
 export const cleanupPreviewSchema = z.object({
   arenaId: z.string().uuid(),
-  modules: z.array(z.enum(CLEANUP_MODULE_IDS)).min(1, 'Selecione ao menos um grupo.').max(CLEANUP_MODULES.length),
+  modules: z.array(z.enum(CLEANUP_MODULE_IDS)).min(1, 'Selecione ao menos um grupo.').max(CLEANUP_MODULES.length).refine(onlyAvailableModules, UNAVAILABLE_MODULE),
   reason: z.string().trim().min(8, 'Informe um motivo com pelo menos 8 caracteres.').max(500),
   cutoff: z.string().datetime({ offset: true }).nullable(),
 }).strict()
@@ -49,7 +56,7 @@ export const cleanupHistoryCursorSchema = z.object({
 }).strict().nullable()
 
 export const cleanupSelectionInputSchema = cleanupPreviewSchema.omit({reason:true}).extend({
-  modules: z.array(z.enum(CLEANUP_MODULE_IDS)).max(CLEANUP_MODULES.length),
+  modules: z.array(z.enum(CLEANUP_MODULE_IDS)).max(CLEANUP_MODULES.length).refine(onlyAvailableModules, UNAVAILABLE_MODULE),
 }).strict()
 export const cleanupSelectionSchema = z.object({
   arenaId: z.string().uuid(), requestedModules: z.array(z.enum(CLEANUP_MODULE_IDS)),

@@ -651,6 +651,32 @@ function valorPelaTabela(arenaPricing: ArenaPricing, plano: PlanoComTabela, rese
   return round2(linhas.reduce((total, l) => total + (l.valor ?? 0), 0))
 }
 
+async function loadMesesAjustados(
+  loose: LooseClient,
+  arenaId: string,
+  planoIds: string[],
+  competencias: string[]
+): Promise<Set<string>> {
+  const ajustados = new Set<string>()
+  for (let i = 0; i < planoIds.length; i += 150) {
+    const { data, error } = await loose
+      .from('planos_mensalista_reajustes')
+      .select('plano_id, competencia_vigencia')
+      .eq('arena_id', arenaId)
+      .eq('escopo', 'somente_mes')
+      .in('plano_id', planoIds.slice(i, i + 150))
+      .in('competencia_vigencia', competencias)
+    if (error) {
+      console.error(`[getPaymentStatusReportAction] reajustes do mês: ${error.message}`)
+      continue
+    }
+    for (const r of (data ?? []) as { plano_id: string; competencia_vigencia: string }[]) {
+      ajustados.add(`${r.plano_id}:${r.competencia_vigencia.slice(0, 10)}`)
+    }
+  }
+  return ajustados
+}
+
 async function loadReservasComCredito(loose: LooseClient, arenaId: string, bookingIds: string[]): Promise<Set<string>> {
   const comCredito = new Set<string>()
   for (let i = 0; i < bookingIds.length; i += 150) {
@@ -769,7 +795,10 @@ async function loadMensalidadesDoExtrato(
   }
 
   const canceladas = [...reservasPorChave.values()].flat().filter((r) => r.status === 'cancelled').map((r) => r.id)
-  const comCredito = await loadReservasComCredito(loose, arenaId, canceladas)
+  const [comCredito, mesesAjustados] = await Promise.all([
+    loadReservasComCredito(loose, arenaId, canceladas),
+    loadMesesAjustados(loose, arenaId, [...new Set(mensalidades.map((m) => m.planoId))], competencias),
+  ])
 
   for (const m of mensalidades) {
     const chave = `${m.planoId}:${m.competencia}`
@@ -786,13 +815,13 @@ async function loadMensalidadesDoExtrato(
       reservas.map((r) => ({
         horas: r.horas,
         cancelada: r.status === 'cancelled',
-        valor: professor ? valorPelaTabela(arenaPricing, plano, r) : partes.get(r.id) ?? null,
         comCredito: comCredito.has(r.id),
+        valorPelaTabela: valorPelaTabela(arenaPricing, plano, r),
+        parteDaMensalidade: partes.get(r.id) ?? null,
       })),
-      professor
+      { professor, ajustadaNoMes: mesesAjustados.has(chave) }
     )
     const totalDoExtrato = totalDoExtratoPelaTabela({
-      professor,
       rateio: Boolean(m.rateio),
       mensalidadeEmAberto: m.status !== 'cancelado' && resumo.status === 'Pendente',
       totalPelaTabela: conciliacao.totalPelaTabela,

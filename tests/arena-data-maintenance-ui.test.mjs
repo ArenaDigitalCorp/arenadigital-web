@@ -13,7 +13,7 @@ function collect(node,predicate) {
 }
 function text(node) {if(Array.isArray(node))return node.map(text).join(' ');if(!node||typeof node!=='object')return String(node??'');return text(node.props?.children)}
 const {CLEANUP_MODULES:catalog}=loadTypescriptModule('src/modules/data-maintenance/catalog.ts')
-function harness({previewPromise,executeFailure=false,unavailable=false,initialHistory=[],previewFactory,initialArenaId=arenaA.id,selectionFactory,selectionResolver}={}) {
+function harness({championshipsAvailable=true,previewPromise,executeFailure=false,unavailable=false,initialHistory=[],previewFactory,initialArenaId=arenaA.id,selectionFactory,selectionResolver}={}) {
   const states=[],refs=[],effects=[],callbacks=[],pending=[],calls=[];let si,ri,ei,ci,history=initialHistory
   const imports={react:{...realReact,useState(initial){const i=si++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return [states[i],next=>{states[i]=typeof next==='function'?next(states[i]):next}]},useRef(initial){return refs[ri++]??={current:initial}},useEffect(fn,deps){const i=ei++,old=effects[i];if(!old||deps.some((v,n)=>v!==old.deps[n])){old?.cleanup?.();effects[i]={deps,fn,run:true}}},useTransition:()=>[false,fn=>{pending.push(fn())}]},
     '../actions':{resolveArenaCleanupSelection:async input=>{
@@ -28,7 +28,7 @@ function harness({previewPromise,executeFailure=false,unavailable=false,initialH
     }}
   imports.react.useCallback=(fn,deps)=>{const i=ci++,old=callbacks[i];if(!old||deps.some((v,n)=>v!==old.deps[n]))callbacks[i]={fn,deps};return callbacks[i].fn}
   const {MaintenanceSection}=loadTypescriptModule('src/modules/data-maintenance/components/MaintenanceSection.tsx',imports)
-  const api={calls,render(){si=ri=ei=ci=0;const node=MaintenanceSection({arenas:[arenaA,arenaB],environment:'Local',initialArenaId});for(const effect of effects)if(effect.run){effect.run=false;effect.cleanup=effect.fn()}return node},
+  const api={calls,render(){si=ri=ei=ci=0;const node=MaintenanceSection({arenas:[arenaA,arenaB],environment:'Local',championshipsAvailable,initialArenaId});for(const effect of effects)if(effect.run){effect.run=false;effect.cleanup=effect.fn()}return node},
     input(label){
       let node=collect(api.render(),n=>n.props?.['aria-label']===label)[0]
       if(!node){const entry=catalog.find(item=>item.label===label),area=collect(api.render(),n=>n.props?.['aria-label']==='Área de dados')[0];if(entry&&area){area.props.onChange({target:{value:entry.group}});node=collect(api.render(),n=>n.props?.['aria-label']===label)[0]}}
@@ -161,10 +161,18 @@ test('global search keeps manual roots limited to visible results',async()=>{
   const roots=h.calls.filter(call=>call.name==='resolve').at(-1).input.modules
   assert.ok(roots.includes('inventory'));assert.ok(!roots.includes('arena_users'));assert.ok(!roots.includes('financial_transactions'))
 })
-test('all 38 choices remain reachable and clearing removes automatic dependencies too',async()=>{
+test('all 39 choices remain reachable and clearing removes automatic dependencies too',async()=>{
   const h=harness();h.render();await h.flush();for(const entry of catalog)assert.ok(h.input(entry.label),entry.label)
-  h.button('Selecionar tudo').props.onClick();await h.flush();assert.match(text(h.render()),/38\s+grupos/)
+  h.button('Selecionar tudo').props.onClick();await h.flush();assert.match(text(h.render()),/39\s+grupos/)
   h.button('Limpar seleção').props.onClick();await h.flush();assert.equal(h.input('Lançamentos manuais').props.checked,false)
+})
+test('with championships unavailable the Campeonatos group is neither reachable nor selected by select all',async()=>{
+  const h=harness({championshipsAvailable:false});h.render();await h.flush()
+  assert.equal(h.input('Campeonatos'),undefined)
+  for(const entry of catalog.filter(item=>item.id!=='championships'))assert.ok(h.input(entry.label),entry.label)
+  h.button('Selecionar tudo').props.onClick();await h.flush();assert.match(text(h.render()),/38\s+grupos/)
+  const roots=h.calls.filter(call=>call.name==='resolve').at(-1).input.modules
+  assert.equal(roots.length,38);assert.ok(!roots.includes('championships'))
 })
 test('history and restoration retain separately confirmed arena and reason',async()=>{
   const h=harness({initialHistory:[{...op,status:'completed'}]});h.render();await h.flush();h.button('Histórico e restauração').props.onClick()
