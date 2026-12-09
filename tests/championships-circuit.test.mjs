@@ -129,6 +129,40 @@ test('saving a new category row adopts the created category without duplicating 
   assert.equal(payload.pendingCircuitCategoryRows(merged).length, 0)
 })
 
+test('a saved row only adopts a new category with its own name and composition', () => {
+  const rows = [payload.circuitCategoryRowFrom(category()), { ...payload.newCircuitCategoryRow('new-1'), name: ' Simples B ', composition: 'single' }]
+  const elsewhere = category({ id: 'cat-x', name: 'Outra pessoa', composition: 'double', position: 1 })
+  const mine = category({ id: 'cat-b', name: 'Simples B', composition: 'single', position: 2 })
+  const merged = payload.mergeCircuitCategoryRows(rows, circuit({ categories: [category(), elsewhere, mine] }), 'new-1')
+  assert.deepEqual(
+    plain(merged.map(row => [row.key, row.id, row.name])),
+    [
+      ['cat-a', 'cat-a', 'Dupla A'],
+      ['new-1', 'cat-b', 'Simples B'],
+      ['cat-x', 'cat-x', 'Outra pessoa'],
+    ],
+  )
+  const unmatched = payload.mergeCircuitCategoryRows(rows, circuit({ categories: [category(), elsewhere] }), 'new-1')
+  assert.deepEqual(
+    plain(unmatched.map(row => [row.key, row.id, row.name])),
+    [
+      ['cat-a', 'cat-a', 'Dupla A'],
+      ['cat-x', 'cat-x', 'Outra pessoa'],
+    ],
+  )
+})
+
+test('the stage category shows its ranking only when the name differs', () => {
+  const names = new Map([['circuit-a', 'Dupla A'], ['circuit-b', 'Dupla Mista']])
+  assert.equal(view.stageRankingName({ name: 'Dupla A', circuit_category_id: 'circuit-a' }, names), null)
+  assert.equal(view.stageRankingName({ name: ' Dupla A ', circuit_category_id: 'circuit-a' }, names), null)
+  assert.equal(view.stageRankingName({ name: 'Dupla A Pro', circuit_category_id: 'circuit-a' }, names), 'Dupla A')
+  assert.equal(view.stageRankingName({ name: 'Mista', circuit_category_id: 'circuit-b' }, names), 'Dupla Mista')
+  assert.equal(view.stageRankingName({ name: 'Mista', circuit_category_id: 'circuit-z' }, names), null)
+  assert.equal(view.stageRankingName({ name: 'Mista', circuit_category_id: null }, names), null)
+  assert.equal(view.stageRankingName({ name: 'Mista' }, names), null)
+})
+
 test('refreshing keeps unsaved edits, drops deleted rows and shows categories added elsewhere', () => {
   const edited = { ...payload.circuitCategoryRowFrom(category()), name: 'Dupla A Pro' }
   const gone = payload.circuitCategoryRowFrom(category({ id: 'cat-gone', name: 'Removida' }))

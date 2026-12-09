@@ -600,3 +600,17 @@ test('single elimination keeps its labels and third place when matches carry no 
   assert.deepEqual(tagged.map(item => competition.matchPhaseLabel(item, tagged)), ['Semifinal', 'Final', 'Disputa de 3º lugar'])
   assert.equal(competition.hasSecondChance(tagged), false)
 })
+
+test('a podium without a champion labels both finalists as second place', () => {
+  const doubleWalkover = [{ place: 2 }, { place: 2 }, { place: 3 }]
+  assert.equal(competition.podiumWithoutChampion(doubleWalkover), true)
+  assert.deepEqual(doubleWalkover.map(item => competition.podiumPlaceLabel(item.place, true)), ['2º lugar', '2º lugar', '3º lugar'])
+  assert.equal(competition.NO_CHAMPION_NOTE, 'Sem campeão: W.O. duplo na final.')
+  const decided = [{ place: 1 }, { place: 2 }, { place: 3 }]
+  assert.equal(competition.podiumWithoutChampion(decided), false)
+  assert.deepEqual(decided.map(item => competition.podiumPlaceLabel(item.place, false)), ['Campeão', 'Vice-campeão', '3º lugar'])
+  assert.equal(competition.podiumWithoutChampion([{ place: 3 }]), false)
+  assert.equal(competition.podiumWithoutChampion([{ place: 1 }]), false)
+  assert.equal(competition.podiumWithoutChampion([]), false)
+  assert.equal(competition.podiumWithoutChampion(null), false)
+})

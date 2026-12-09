@@ -29,6 +29,7 @@ import {
 } from '../circuit-payload'
 import type { Circuit, CircuitComposition } from '../circuit-types'
 import { COMPOSITION_CHOICE_LABEL, circuitSportLocked } from '../circuit-view'
+import { reloadedFailureMessage } from '../errors'
 import type { SportOption } from '../types'
 import { Field, inputClass, selectClass, textareaClass } from './form'
 
@@ -133,7 +134,7 @@ export function CircuitDialog({
     })
     setSavingCircuit(false)
     if (!result.success) {
-      setCircuitError(result.error)
+      setCircuitError(reloadedFailureMessage(result))
       if (result.code === 'stale' && circuit) void refresh(circuit.id)
       return
     }

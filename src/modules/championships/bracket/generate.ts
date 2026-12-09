@@ -5,6 +5,7 @@ import {
   isSecondChanceFormat,
   leagueLegs,
   MAX_RETURN_LEG_ENTRIES,
+  MAX_ROUND_ROBIN_ENTRIES,
   MAX_SECOND_CHANCE_ENTRIES,
   MIN_SECOND_CHANCE_ENTRIES,
   type ChampionshipFormat,
@@ -13,7 +14,6 @@ import {
 
 export const MAX_DRAW_MATCHES = 1024
 export const MAX_DRAW_GROUPS = 256
-export const MAX_ROUND_ROBIN_ENTRIES = 45
 
 export interface DrawEntry {
   id: string

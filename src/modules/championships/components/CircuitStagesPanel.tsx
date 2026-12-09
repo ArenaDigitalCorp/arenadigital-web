@@ -24,6 +24,7 @@ import {
   weightOptions,
 } from '../circuit-view'
 import { formatChampionshipDateTime } from '../datetime'
+import { reloadedFailureMessage } from '../errors'
 import { finalEligibilityLabel, finalEligibilityOf } from '../final-eligibility'
 import { STATUS_LABEL, STATUS_TONE } from '../labels'
 import { badgeClass } from './ChampionshipStatusBadge'
@@ -61,7 +62,7 @@ export function CircuitStagesPanel({
     })
     setSavingStage(null)
     if (!result.success) {
-      toast.error(result.error)
+      toast.error(reloadedFailureMessage(result))
       if (result.code === 'stale') onReload()
       return
     }

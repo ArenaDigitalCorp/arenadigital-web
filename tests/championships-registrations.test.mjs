@@ -62,6 +62,42 @@ test('filters combine category, payment and search and list newest first', () =>
   assert.equal(registrations.filterRegistrations(list, NO_FILTERS, NOW).length, 4)
 })
 
+test('a pending fee shows Não pago once the registration is cancelled or expired, the hold lapsing at its exact instant', () => {
+  const pending = overrides => registration({ status: 'pending_payment', payment_status: 'pending', ...overrides })
+  assert.equal(registrations.paymentDisplayStatus(pending({ hold_expires_at: '2026-12-06T15:00:00.001Z' }), NOW), 'pending')
+  assert.equal(registrations.paymentDisplayStatus(pending({ hold_expires_at: '2026-12-06T15:00:00.000Z' }), NOW), 'unpaid')
+  assert.equal(registrations.paymentDisplayStatus(pending({ hold_expires_at: '2026-12-06T14:59:59.999Z' }), NOW), 'unpaid')
+  assert.equal(registrations.paymentDisplayStatus(pending({ hold_expires_at: null }), NOW), 'pending')
+  assert.equal(registrations.paymentDisplayStatus(pending({ status: 'expired' }), NOW), 'unpaid')
+  assert.equal(registrations.paymentDisplayStatus(pending({ status: 'cancelled' }), NOW), 'unpaid')
+  assert.equal(registrations.paymentDisplayStatus(registration({ status: 'cancelled', payment_status: 'refunded' }), NOW), 'refunded')
+  assert.equal(registrations.paymentDisplayStatus(registration({ status: 'cancelled', payment_status: 'refund_pending' }), NOW), 'refund_pending')
+  assert.equal(registrations.paymentDisplayStatus(registration({ payment_status: 'paid' }), NOW), 'paid')
+  assert.equal(registrations.paymentDisplayStatus(registration(), NOW), 'not_required')
+})
+
+test('the payment filter splits pending fees into Aguardando pagamento, for active ones, and Não pago', () => {
+  const live = registration({ status: 'pending_payment', payment_status: 'pending', hold_expires_at: '2026-12-07T00:00:00Z' })
+  const lapsed = registration({ status: 'pending_payment', payment_status: 'pending', hold_expires_at: '2026-12-06T15:00:00Z' })
+  const expired = registration({ status: 'expired', payment_status: 'pending' })
+  const cancelled = registration({ status: 'cancelled', payment_status: 'pending' })
+  const list = [registration({ payment_status: 'paid' }), live, lapsed, expired, cancelled]
+  const ids = payment => registrations.filterRegistrations(list, { ...NO_FILTERS, payment }, NOW).map(row => row.id).sort()
+  assert.deepEqual(ids('pending'), [live.id])
+  assert.deepEqual(ids('unpaid'), [lapsed.id, expired.id, cancelled.id].sort())
+  assert.deepEqual([...registrations.REGISTRATION_PAYMENT_FILTERS], ['paid', 'pending', 'unpaid', 'refund_pending', 'refunded', 'not_required'])
+})
+
+test('the category sport locks with any registration that was not cancelled, even an expired one', () => {
+  const locked = list => registrations.categorySportLocked(list, 'cat-a')
+  assert.equal(locked([]), false)
+  assert.equal(locked([registration({ status: 'cancelled' })]), false)
+  assert.equal(locked([registration({ category_id: 'cat-b', status: 'confirmed' })]), false)
+  assert.equal(locked([registration({ status: 'cancelled' }), registration({ status: 'expired', payment_status: 'pending' })]), true)
+  assert.equal(locked([registration({ status: 'pending_payment', payment_status: 'pending', hold_expires_at: '2026-12-06T15:00:00Z' })]), true)
+  assert.equal(locked([registration({ status: 'confirmed' })]), true)
+})
+
 test('pagination keeps the page inside the available range', () => {
   const items = Array.from({ length: 53 }, (_, index) => index + 1)
   assert.equal(registrations.pageCount(0, 25), 1)
