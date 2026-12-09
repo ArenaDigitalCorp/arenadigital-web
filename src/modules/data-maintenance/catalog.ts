@@ -237,5 +237,6 @@ export const CLEANUP_MODULES = [
 
 export type CleanupModule = typeof CLEANUP_MODULES[number]['id']
 export const CLEANUP_MODULE_IDS = CLEANUP_MODULES.map(item => item.id) as [CleanupModule, ...CleanupModule[]]
-export const CLEANUP_GROUPS = [...new Set(CLEANUP_MODULES.map(item => item.group))]
+export const availableCleanupModules = (championshipsAvailable: boolean) => championshipsAvailable ? [...CLEANUP_MODULES] : CLEANUP_MODULES.filter(item => item.id !== 'championships')
+export const availableCleanupGroups = (championshipsAvailable: boolean) => [...new Set(availableCleanupModules(championshipsAvailable).map(item => item.group))]
 export const cleanupModuleLabel = (id: string) => CLEANUP_MODULES.find(item => item.id === id)?.label ?? id

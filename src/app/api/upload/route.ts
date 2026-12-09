@@ -9,6 +9,7 @@ import {
     validateUploadDescriptor,
 } from "@/lib/upload-policy";
 import { getArenaTermsStatus } from "@/modules/terms/arena-terms-actions";
+import { championshipsAvailable } from "@/lib/championships-availability";
 import * as z from "zod";
 
 const uploadFieldsSchema = z.discriminatedUnion("type", [
@@ -39,6 +40,9 @@ export async function POST(request: NextRequest) {
             arenaId: formData.get("arenaId"),
             spaceId: rawType === "space" ? formData.get("spaceId") : null,
         });
+        if (fields.type === "championship" && !championshipsAvailable()) {
+            return NextResponse.json({ error: "Invalid upload fields." }, { status: 400 });
+        }
         const accepted = validateUploadDescriptor(file);
 
         await assertArenaResourceAccess(fields.arenaId, uploadResource[fields.type]);

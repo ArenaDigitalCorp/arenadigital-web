@@ -32,7 +32,13 @@ test('erro na consulta ou recusa do banco não vira aceite', async () => {
     assert.ok((await acceptArenaTerms(arenaId, version, true)).error)
 })
 
-test('publicação do banner e da foto do espaço exige aceite da arena antes de chegar ao storage', async () => {
+test('publicação do banner e da foto do espaço exige aceite da arena antes de chegar ao storage', async (t) => {
+    const previousSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+    t.after(() => {
+        if (previousSupabaseUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL
+        else process.env.NEXT_PUBLIC_SUPABASE_URL = previousSupabaseUrl
+    })
     const writes = []
     const checks = []
     const resources = []

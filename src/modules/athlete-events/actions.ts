@@ -7,6 +7,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { findAthleteByCpf, findUserByCpf, findUserByEmail } from '@/lib/account-identity'
 import { onlyDigits } from '@/lib/brasil-document'
 import { observeServerAction } from '@/lib/observability/server'
+import { championshipsAvailable } from '@/lib/championships-availability'
 import { ARENA_TERMS_VERSION } from '@/modules/terms/arena-terms'
 import { ChampionshipPixError, invokeChampionshipPix, type ChampionshipPixRequest } from '@/modules/championships/pix-edge'
 import { ticketPurchaseInputSchema } from '@/modules/championships/ticketing-payload'
@@ -42,6 +43,11 @@ const ACCOUNT_EXISTS_MESSAGE = 'Não foi possível criar esta conta. Se você j�
 const CPF_IN_USE_MESSAGE = 'Este CPF já está vinculado a outro e-mail. Use o e-mail cadastrado ou recupere o acesso.'
 const SIGN_UP_FAILED_MESSAGE = 'Não foi possível criar sua conta agora. Tente novamente em instantes.'
 const INVALID_REQUEST_MESSAGE = 'Não foi possível validar a solicitação. Recarregue a página e tente novamente.'
+const CHAMPIONSHIPS_UNAVAILABLE_MESSAGE = 'Campeonatos estará disponível em breve.'
+
+function championshipsUnavailable<T>(): AthleteActionResult<T> {
+  return { success: false, error: CHAMPIONSHIPS_UNAVAILABLE_MESSAGE }
+}
 
 function finish<T>(observer: Observer, result: AthleteActionResult<T>): AthleteActionResult<T> {
   observer.complete(result.success ? 'completed' : 'rejected')
@@ -82,6 +88,7 @@ async function emailRedirectTo(next: string) {
 }
 
 export async function signUpAthleteAction(input: AthleteSignUpInput): Promise<AthleteActionResult<SignUpOutcome>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'sign_up' })
   try {
     const validationError = validateAthleteSignUp(input)
@@ -158,6 +165,7 @@ export async function signUpAthleteAction(input: AthleteSignUpInput): Promise<At
 }
 
 export async function activateAthleteProfileAction(): Promise<AthleteActionResult<{ athleteId: string }>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'activate_profile' })
   try {
     const supabase = await createSupabaseServerClient()
@@ -174,6 +182,7 @@ export async function activateAthleteProfileAction(): Promise<AthleteActionResul
 }
 
 export async function findPartnerAction(categoryId: string, email: string): Promise<AthleteActionResult<ChampionshipPartner>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'find_partner' })
   try {
     if (!isUuid(categoryId)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
@@ -193,6 +202,7 @@ export async function registerEntryAction(input: {
   teamName: string | null
   operationId: string
 }): Promise<AthleteActionResult<RegistrationWriteResult>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'register_entry' })
   try {
     if (!isUuid(input.championshipId) || !isUuid(input.categoryId) || !isUuid(input.operationId)) {
@@ -221,6 +231,7 @@ function validPartnerIds(partnerIds: unknown): partnerIds is string[] {
 }
 
 export async function cancelRegistrationAction(registrationId: string, reason: string | null): Promise<AthleteActionResult<MyRegistration>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'cancel_registration' })
   try {
     if (!isUuid(registrationId)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
@@ -236,6 +247,7 @@ export async function cancelRegistrationAction(registrationId: string, reason: s
 }
 
 export async function readRegistrationPaymentAction(registrationId: string): Promise<AthleteActionResult<RegistrationPaymentView>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'read_registration_payment' })
   try {
     if (!isUuid(registrationId)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
@@ -248,6 +260,7 @@ export async function readRegistrationPaymentAction(registrationId: string): Pro
 }
 
 export async function markNotificationsReadAction(notificationIds: string[] | null): Promise<AthleteActionResult<{ marked: number }>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'mark_notifications_read' })
   try {
     if (notificationIds !== null && (notificationIds.length === 0 || notificationIds.length > 50 || !notificationIds.every(isUuid))) {
@@ -291,11 +304,13 @@ async function runPaymentAction(
   }
 }
 
-export async function createRegistrationPaymentAction(registrationId: string, method: PaymentMethod) {
+export async function createRegistrationPaymentAction(registrationId: string, method: PaymentMethod): Promise<AthleteActionResult<RegistrationPaymentView>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   return runPaymentAction('create_registration_payment', registrationId, { action: 'create', method })
 }
 
-export async function refreshRegistrationPaymentAction(registrationId: string) {
+export async function refreshRegistrationPaymentAction(registrationId: string): Promise<AthleteActionResult<RegistrationPaymentView>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   return runPaymentAction('refresh_registration_payment', registrationId, { action: 'status' })
 }
 
@@ -308,6 +323,7 @@ function purchaseIssueMessage(issues: { message: string; path: PropertyKey[] }[]
 }
 
 export async function purchaseTicketsAction(input: unknown): Promise<AthleteActionResult<TicketPurchaseResult>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'purchase_tickets' })
   try {
     const parsed = ticketPurchaseInputSchema.safeParse(input)
@@ -322,6 +338,7 @@ export async function purchaseTicketsAction(input: unknown): Promise<AthleteActi
 }
 
 export async function readTicketOrderPaymentAction(orderId: string): Promise<AthleteActionResult<TicketOrderPaymentView>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'read_ticket_order_payment' })
   try {
     if (!isUuid(orderId)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
@@ -359,10 +376,12 @@ async function runOrderPaymentAction(
   }
 }
 
-export async function createTicketOrderPaymentAction(orderId: string, method: PaymentMethod) {
+export async function createTicketOrderPaymentAction(orderId: string, method: PaymentMethod): Promise<AthleteActionResult<TicketOrderPaymentView>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   return runOrderPaymentAction('create_ticket_order_payment', orderId, { action: 'create', method })
 }
 
-export async function refreshTicketOrderPaymentAction(orderId: string) {
+export async function refreshTicketOrderPaymentAction(orderId: string): Promise<AthleteActionResult<TicketOrderPaymentView>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
   return runOrderPaymentAction('refresh_ticket_order_payment', orderId, { action: 'status' })
 }

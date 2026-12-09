@@ -471,7 +471,7 @@ test('athlete server actions export only async functions', () => {
 test('auth callback route delegates /eventos destinations to the athlete flow', () => {
   const source = read('src/app/auth/callback/route.ts')
   assert.match(source, /import \{ completeAthleteEventsCallback \} from "@\/modules\/athlete-events\/callback"/)
-  assert.match(source, /if \(isEventsPath\(requestedNext\)\) \{/)
+  assert.match(source, /if \(championshipsAvailable\(\) && isEventsPath\(requestedNext\)\) \{/)
   assert.ok(source.indexOf('isEventsPath(requestedNext)') < source.indexOf('exchangeCodeForSession'), 'athlete branch must run before the backoffice exchange')
 })
 
@@ -620,8 +620,8 @@ test('online payment goes through the Edge function with the athlete session and
   assert.match(actions, /invokeChampionshipPix<[^>]+>\(\s*edgeRequest\(registrationId, request\),?\s*\)/)
   assert.match(actions, /if \(request\.action === 'create' && !isPaymentMethod\(request\.method\)\) return finish\(observer, \{ success: false, error: INVALID_REQUEST_MESSAGE \}\)/)
   assert.match(actions, /request\.method === 'card' \? \{ action: 'create', registrationId, method: 'card' \} : \{ action: 'create', registrationId \}/)
-  assert.match(actions, /export async function createRegistrationPaymentAction\(registrationId: string, method: PaymentMethod\) \{\s*return runPaymentAction\('create_registration_payment', registrationId, \{ action: 'create', method \}\)/)
-  assert.match(actions, /export async function refreshRegistrationPaymentAction\(registrationId: string\) \{\s*return runPaymentAction\('refresh_registration_payment', registrationId, \{ action: 'status' \}\)/)
+  assert.match(actions, /export async function createRegistrationPaymentAction\(registrationId: string, method: PaymentMethod\): Promise<AthleteActionResult<RegistrationPaymentView>> \{\s*if \(!championshipsAvailable\(\)\) return championshipsUnavailable\(\)\s*return runPaymentAction\('create_registration_payment', registrationId, \{ action: 'create', method \}\)/)
+  assert.match(actions, /export async function refreshRegistrationPaymentAction\(registrationId: string\): Promise<AthleteActionResult<RegistrationPaymentView>> \{\s*if \(!championshipsAvailable\(\)\) return championshipsUnavailable\(\)\s*return runPaymentAction\('refresh_registration_payment', registrationId, \{ action: 'status' \}\)/)
   const edge = read('src/modules/championships/pix-edge.ts')
   assert.match(edge, /^import 'server-only'/)
   assert.match(edge, /createSupabaseServerClient\(\)/)

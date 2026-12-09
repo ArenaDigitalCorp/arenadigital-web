@@ -5,6 +5,7 @@ import {
   hasExplicitArenaAccess,
 } from "@/lib/server-auth"
 import { SuperAdminShell } from "@/modules/super-admin/components/SuperAdminShell"
+import { championshipsAvailable } from "@/lib/championships-availability"
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   let canReturnToArena = false
@@ -21,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <SuperAdminShell canReturnToArena={canReturnToArena}>
+    <SuperAdminShell canReturnToArena={canReturnToArena} championshipsAvailable={championshipsAvailable()}>
       {children}
     </SuperAdminShell>
   )

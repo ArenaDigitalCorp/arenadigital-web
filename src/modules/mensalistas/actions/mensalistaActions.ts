@@ -25,6 +25,7 @@ import {
   montarSubcontas,
   type RecorrenciaParaRotulo,
 } from '@/modules/mensalistas/credito-recorrencia'
+import { somarCreditoGerado } from '@/modules/mensalistas/pagamento-rateio'
 import type {
   AtrasoCompetencia,
   HistoricoCompetencia,
@@ -486,6 +487,21 @@ export async function getMensalistaDetailAction(
       cobrancas = (cobrData ?? []) as CobrancaRow[]
     }
 
+    let creditoGeradoPorCobranca = new Map<string, number>()
+    if (cobrancas.length > 0) {
+      const { data: lancamentosData, error: lancamentosError } = await supabase
+        .from('mensalista_creditos')
+        .select('cobranca_id, valor')
+        .eq('arena_id', parsedArena)
+        .eq('tipo', 'lancamento')
+        .in(
+          'cobranca_id',
+          cobrancas.map((c) => c.id)
+        )
+      if (lancamentosError) throw new Error(lancamentosError.message)
+      creditoGeradoPorCobranca = somarCreditoGerado(lancamentosData ?? [])
+    }
+
     const { data: pagamentosData, error: pagError } = await supabase
       .from('mensalista_pagamentos')
       .select(
@@ -653,12 +669,19 @@ export async function getMensalistaDetailAction(
 
     const recorrencias: RecorrenciaResumo[] = planos.map((plano) => {
       const mensalidade = mensalidadeByPlano.get(plano.id) ?? null
+      const cobrancasDoMes = mensalidade
+        ? cobrancasByMensalidade.get(mensalidade.id) ?? []
+        : []
       return {
         plano,
         mensalidade,
-        cobrancas: mensalidade
-          ? cobrancasByMensalidade.get(mensalidade.id) ?? []
-          : [],
+        cobrancas: cobrancasDoMes,
+        creditoGeradoPorCobranca: Object.fromEntries(
+          cobrancasDoMes.flatMap((c) => {
+            const gerado = creditoGeradoPorCobranca.get(c.id)
+            return gerado ? [[c.id, gerado]] : []
+          })
+        ),
         reajustes: reajustesByPlano.get(plano.id) ?? [],
         pausas: pausasByPlano.get(plano.id) ?? [],
         participantesSugeridos: participantesSugeridosByPlano.get(plano.id) ?? [],

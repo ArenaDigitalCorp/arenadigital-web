@@ -9,23 +9,25 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { executeArenaCleanup, listArenaCleanups, previewArenaCleanup, restoreArenaCleanup, resolveArenaCleanupSelection } from '../actions'
 import type { CleanupArena, CleanupModule, CleanupOperation, CleanupSelection } from '../types'
-import { CLEANUP_MODULES, CLEANUP_GROUPS, cleanupModuleLabel } from '../catalog'
+import { CLEANUP_MODULES, availableCleanupGroups, availableCleanupModules, cleanupModuleLabel } from '../catalog'
 import { DependencyReview } from './DependencyReview'
 import { selectionOwnership } from '../dependencies'
 
-type Props = { arenas: CleanupArena[]; environment: string; initialArenaId?: string; loadError?: string }
+type Props = { arenas: CleanupArena[]; environment: string; championshipsAvailable: boolean; initialArenaId?: string; loadError?: string }
 const money = (value: string) => new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:3}).format(Number(value))
 const date = (value: string) => new Date(value).toLocaleString('pt-BR')
 const GROUP_ICONS:Record<string,typeof WalletCards>={'Financeiro':WalletCards,'Reservas e agenda':CalendarDays,'Mensalistas e turmas':GraduationCap,'Comandas e atendimento':ReceiptText,'Rotativos':RefreshCcw,'Pessoas':UsersRound,'Catálogo e estoque':Package,'Estrutura e regras':LayoutGrid,'Relacionamento e conteúdo':HeartHandshake,'Comunicação':MessagesSquare}
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase()
 
-export function MaintenanceSection({ arenas, environment, initialArenaId, loadError }: Props) {
+export function MaintenanceSection({ arenas, environment, championshipsAvailable, initialArenaId, loadError }: Props) {
   const [arenaId,setArenaId] = useState(arenas.some(arena => arena.id===initialArenaId) ? initialArenaId! : '')
   const [rootModules,setRootModules] = useState<CleanupModule[]>([])
   const [selection,setSelection] = useState<{data:CleanupSelection;inputCutoff:string}|null>(null)
   const [resolving,setResolving] = useState(false)
   const [moduleSearch,setModuleSearch] = useState('')
-  const [activeGroup,setActiveGroup] = useState<string>(CLEANUP_GROUPS[0])
+  const selectableModules = availableCleanupModules(championshipsAvailable)
+  const selectableGroups = availableCleanupGroups(championshipsAvailable)
+  const [activeGroup,setActiveGroup] = useState<string>(selectableGroups[0])
   const [step,setStep] = useState<1|2|3>(1)
   const [tab,setTab] = useState<'cleanup'|'history'>('cleanup')
   const [reason,setReason] = useState('')
@@ -157,7 +159,7 @@ export function MaintenanceSection({ arenas, environment, initialArenaId, loadEr
     })
   }
 
-  const matches = CLEANUP_MODULES.filter(item=>moduleSearch ? normalize(`${item.label} ${item.description} ${item.group}`).includes(normalize(moduleSearch)) : item.group===activeGroup)
+  const matches = selectableModules.filter(item=>moduleSearch ? normalize(`${item.label} ${item.description} ${item.group}`).includes(normalize(moduleSearch)) : item.group===activeGroup)
   const ready = selectionReady && !!visiblePreview && visiblePreview.status==='preview' && visiblePreview.summary.canExecute && visiblePreview.summary.blockers.length===0
   const recordCount = visiblePreview ? visiblePreview.summary.recordCount ?? visiblePreview.summary.transactionCount+visiblePreview.summary.sessionCount : 0
   const moduleCount = (id: CleanupModule) => visiblePreview?.summary.moduleCounts?.find(item=>item.module===id)?.count ?? (id==='manual_transactions'||id==='financial_transactions' ? visiblePreview?.summary.transactionCount : id==='cash_sessions' ? visiblePreview?.summary.sessionCount : undefined)
@@ -199,12 +201,12 @@ export function MaintenanceSection({ arenas, environment, initialArenaId, loadEr
       </nav>
       {step===1 && <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-label="Seleção dos dados" className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4"><div><h2 className="text-base font-bold">O que deseja limpar?</h2><p className="mt-1 text-xs text-slate-500">Ao marcar um grupo, os vínculos necessários já entram na seleção.</p></div><button type="button" disabled={!arena || pending} onClick={()=>selectRoots([...rootsRef.current,...CLEANUP_MODULES.filter(item=>!selectedModules.includes(item.id)).map(item=>item.id)])} className="text-xs font-semibold text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline disabled:opacity-40">Selecionar tudo</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4"><div><h2 className="text-base font-bold">O que deseja limpar?</h2><p className="mt-1 text-xs text-slate-500">Ao marcar um grupo, os vínculos necessários já entram na seleção.</p></div><button type="button" disabled={!arena || pending} onClick={()=>selectRoots([...rootsRef.current,...selectableModules.filter(item=>!selectedModules.includes(item.id)).map(item=>item.id)])} className="text-xs font-semibold text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline disabled:opacity-40">Selecionar tudo</button></div>
           <fieldset disabled={!arena || pending || resolving} className="min-w-0 disabled:opacity-50">
             <div className="border-b border-slate-100 p-4"><div className="relative"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400"/><Input aria-label="Buscar grupo de dados" value={moduleSearch} placeholder="Buscar em todas as áreas…" onChange={event=>setModuleSearch(event.target.value)} className="h-10 border-slate-200 bg-slate-50 pl-9"/></div></div>
             <div className="grid md:grid-cols-[180px_minmax(0,1fr)]">
-              <div className="border-b border-slate-100 bg-slate-50/70 p-4 md:hidden"><label className="mb-1.5 block text-xs font-medium text-slate-500" htmlFor="maintenance-area">Área de dados</label><NativeSelect id="maintenance-area" aria-label="Área de dados" value={activeGroup} onChange={event=>{setActiveGroup(event.target.value);setModuleSearch('')}} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">{CLEANUP_GROUPS.map(group=><option key={group} value={group}>{group}</option>)}</NativeSelect></div>
-              <nav aria-label="Categorias dos dados" className="hidden border-r border-slate-100 bg-slate-50/70 p-2 md:block">{CLEANUP_GROUPS.map(group=>{const count=CLEANUP_MODULES.filter(item=>item.group===group && selectedModules.includes(item.id)).length;const GroupIcon=GROUP_ICONS[group]??Layers3;return <button key={group} type="button" onClick={()=>{setActiveGroup(group);setModuleSearch('')}} aria-pressed={activeGroup===group && !moduleSearch} className={`mb-1 flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-xs leading-5 ${activeGroup===group && !moduleSearch?'bg-white font-bold text-arena-navy-950 shadow-xs ring-1 ring-slate-200':'text-slate-500 hover:bg-white/70 hover:text-slate-900'}`}><GroupIcon className="h-3.5 w-3.5 shrink-0 opacity-60"/><span className="flex-1">{group}</span>{count>0 && <span className="rounded bg-orange-100 px-1.5 text-[10px] font-bold text-orange-800">{count}</span>}</button>})}</nav>
+              <div className="border-b border-slate-100 bg-slate-50/70 p-4 md:hidden"><label className="mb-1.5 block text-xs font-medium text-slate-500" htmlFor="maintenance-area">Área de dados</label><NativeSelect id="maintenance-area" aria-label="Área de dados" value={activeGroup} onChange={event=>{setActiveGroup(event.target.value);setModuleSearch('')}} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">{selectableGroups.map(group=><option key={group} value={group}>{group}</option>)}</NativeSelect></div>
+              <nav aria-label="Categorias dos dados" className="hidden border-r border-slate-100 bg-slate-50/70 p-2 md:block">{selectableGroups.map(group=>{const count=selectableModules.filter(item=>item.group===group && selectedModules.includes(item.id)).length;const GroupIcon=GROUP_ICONS[group]??Layers3;return <button key={group} type="button" onClick={()=>{setActiveGroup(group);setModuleSearch('')}} aria-pressed={activeGroup===group && !moduleSearch} className={`mb-1 flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-xs leading-5 ${activeGroup===group && !moduleSearch?'bg-white font-bold text-arena-navy-950 shadow-xs ring-1 ring-slate-200':'text-slate-500 hover:bg-white/70 hover:text-slate-900'}`}><GroupIcon className="h-3.5 w-3.5 shrink-0 opacity-60"/><span className="flex-1">{group}</span>{count>0 && <span className="rounded bg-orange-100 px-1.5 text-[10px] font-bold text-orange-800">{count}</span>}</button>})}</nav>
               <div className="min-w-0 p-4 sm:p-5"><div className="mb-4 flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">{moduleSearch?'Resultados da busca':activeGroup}</h3><button type="button" onClick={selectVisible} disabled={!matches.length} className="text-[11px] font-semibold text-orange-700 hover:underline">{moduleSearch?'Selecionar resultados':'Selecionar área'}</button></div><div className="space-y-2">{matches.map(item=>{
                 const requiredBy=ownership.requiredBy(item.id),locked=requiredBy.length>0,checked=selectedModules.includes(item.id)
                 const children=rootModules.includes(item.id) && !locked ? ownership.descendants.get(item.id)??[] : []

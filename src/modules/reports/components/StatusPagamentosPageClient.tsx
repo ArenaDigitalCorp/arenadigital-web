@@ -56,7 +56,7 @@ import {
 import { buildAppliedFiltersDescription } from '@/modules/reports/payment-status-pdf-data'
 import {
   abaterCreditoNoExtrato,
-  podeAjustarMensalidadeDoProfessor,
+  podeAjustarMensalidadePelaTabela,
   type AbatimentoDoCredito,
 } from '@/modules/reports/extrato-tabela'
 import { reajustarValorPlanoAction } from '@/modules/mensalistas/actions/mensalistaActions'
@@ -575,7 +575,7 @@ function motivoSemAjuste(c: PaymentStatusConciliacao): string {
   return 'ajuste em Mensalistas'
 }
 
-function MensalidadeDeProfessorAviso({
+function MensalidadeDiferenteDoExtratoAviso({
   arenaId,
   competencia,
   monthLabel,
@@ -592,7 +592,7 @@ function MensalidadeDeProfessorAviso({
 }) {
   const [ajustando, setAjustando] = useState<string | null>(null)
   const divergentes = conciliacoes.filter(
-    (c) => c.professor && c.mensalidadeStatus === 'Pendente' && Math.abs(c.diferenca) >= 0.01
+    (c) => (c.professor || c.cobradaPelaTabela) && c.mensalidadeStatus === 'Pendente' && Math.abs(c.diferenca) >= 0.01
   )
   if (divergentes.length === 0) return null
 
@@ -607,7 +607,7 @@ function MensalidadeDeProfessorAviso({
         novoValor: c.ajusteSugerido,
         escopo: 'somente_mes',
         competencia: c.competencia,
-        observacao: `Ajuste pela tabela de professor${c.explicacao ? ` (${c.explicacao})` : ''}`,
+        observacao: `${c.professor ? 'Ajuste pela tabela de professor' : 'Ajuste pelas horas usadas'}${c.explicacao ? ` (${c.explicacao})` : ''}`,
         creditoAplicado: 0,
         creditoOperationId: null,
       })
@@ -635,14 +635,15 @@ function MensalidadeDeProfessorAviso({
       <div className="flex items-start gap-3">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="font-bold">Mensalidade de professor diferente da tabela</p>
+          <p className="font-bold">Mensalidade diferente do extrato</p>
           <p>
-            A hora do professor vale a tabela de professor do espaço, só nas horas usadas. Ajuste a mensalidade de{' '}
-            {monthLabel} para que Mensalistas, o extrato e os pagamentos usem o mesmo valor.
+            O extrato cobra só as horas usadas, pelo valor da hora na tabela do espaço (a de professor, para
+            professores). Ajuste a mensalidade de {monthLabel} para que Mensalistas, o extrato e os pagamentos usem o
+            mesmo valor.
           </p>
           <ul className="space-y-2">
             {divergentes.map((c) => {
-              const podeAjustar = podeAjustarMensalidadeDoProfessor(c)
+              const podeAjustar = podeAjustarMensalidadePelaTabela(c)
               return (
                 <li key={c.mensalidadeId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-semibold">{c.atleta ?? 'Atleta'}</span>
@@ -1744,7 +1745,7 @@ export function StatusPagamentosPageClient({
       </Card>
 
       {detalharPorHora && !isPending && (
-        <MensalidadeDeProfessorAviso
+        <MensalidadeDiferenteDoExtratoAviso
           arenaId={arenaId}
           competencia={selectedMonth}
           monthLabel={monthLabel}
