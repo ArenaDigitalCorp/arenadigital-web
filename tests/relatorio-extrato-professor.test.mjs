@@ -8,7 +8,7 @@ import {
   conciliarMensalidade,
   ehSessaoDePlanoCancelado,
   papelDoPlano,
-  podeAjustarMensalidadeDoProfessor,
+  podeAjustarMensalidadePelaTabela,
   reservasDoRateioDaMensalidade,
   resumoPeloTotalDaTabela,
   totalDoExtratoPelaTabela,
@@ -131,13 +131,21 @@ test('a hora do professor sai da tabela professor do espaço da reserva, não da
   assert.equal(precoEm(noite, new Date(2026, 10, 4, 19)), 75)
 })
 
+const sessao = ({ horas = 1, cancelada = false, comCredito = false, valor, parte = valor }) => ({
+  horas,
+  cancelada,
+  comCredito,
+  valorPelaTabela: valor,
+  parteDaMensalidade: parte,
+})
+
 const sessoes = (ativas, canceladas, valor, comCredito = 0) => [
-  ...Array.from({ length: ativas }, () => ({ horas: 1, cancelada: false, valor, comCredito: false })),
-  ...Array.from({ length: canceladas }, (_, i) => ({ horas: 1, cancelada: true, valor, comCredito: i < comCredito })),
+  ...Array.from({ length: ativas }, () => sessao({ valor })),
+  ...Array.from({ length: canceladas }, (_, i) => sessao({ cancelada: true, valor, comCredito: i < comCredito })),
 ]
 
 test('Fernanda: 52h lançadas, 36h usadas; pela tabela o mês do professor vale 2.340', () => {
-  const c = conciliarMensalidade(3380, sessoes(36, 16, 65), true)
+  const c = conciliarMensalidade(3380, sessoes(36, 16, 65), { professor: true })
   assert.equal(c.uso, 2340)
   assert.equal(c.totalPelaTabela, 2340)
   assert.equal(c.horasUso, 36)
@@ -148,7 +156,7 @@ test('Fernanda: 52h lançadas, 36h usadas; pela tabela o mês do professor vale 
 })
 
 test('Alencastro: 57h lançadas, 50h usadas; pela tabela 3.250', () => {
-  const c = conciliarMensalidade(3705, sessoes(50, 7, 65), true)
+  const c = conciliarMensalidade(3705, sessoes(50, 7, 65), { professor: true })
   assert.equal(c.totalPelaTabela, 3250)
   assert.equal(c.diferenca, 455)
   assert.equal(c.explicacao, '7h canceladas sem crédito')
@@ -156,11 +164,11 @@ test('Alencastro: 57h lançadas, 50h usadas; pela tabela 3.250', () => {
 })
 
 test('uma hora cancelada fica no singular', () => {
-  assert.equal(conciliarMensalidade(260, sessoes(3, 1, 65), true).explicacao, '1h cancelada sem crédito')
+  assert.equal(conciliarMensalidade(260, sessoes(3, 1, 65), { professor: true }).explicacao, '1h cancelada sem crédito')
 })
 
 test('professor: cancelada com crédito lançado continua no total, porque o crédito já a compensa', () => {
-  const c = conciliarMensalidade(325, sessoes(2, 3, 65, 1), true)
+  const c = conciliarMensalidade(325, sessoes(2, 3, 65, 1), { professor: true })
   assert.equal(c.totalPelaTabela, 195)
   assert.equal(c.horasCanceladasComCredito, 1)
   assert.equal(c.horasCanceladasSemCredito, 2)
@@ -170,7 +178,7 @@ test('professor: cancelada com crédito lançado continua no total, porque o cr�
 })
 
 test('professor depois de um ajuste: nova cancelada volta a pedir o valor da tabela', () => {
-  const c = conciliarMensalidade(2340, sessoes(35, 17, 65), true)
+  const c = conciliarMensalidade(2340, sessoes(35, 17, 65), { professor: true })
   assert.equal(c.totalPelaTabela, 2275)
   assert.equal(c.diferenca, 65)
   assert.equal(c.explicacao, PROFESSOR_FORA_DA_TABELA)
@@ -178,7 +186,7 @@ test('professor depois de um ajuste: nova cancelada volta a pedir o valor da tab
 })
 
 test('professor com mensalidade abaixo da tabela: o total segue a tabela', () => {
-  const c = conciliarMensalidade(243.23, [...sessoes(20, 0, 65), ...sessoes(5, 0, 69)], true)
+  const c = conciliarMensalidade(243.23, [...sessoes(20, 0, 65), ...sessoes(5, 0, 69)], { professor: true })
   assert.equal(c.totalPelaTabela, 1645)
   assert.equal(c.diferenca, -1401.77)
   assert.equal(c.explicacao, PROFESSOR_FORA_DA_TABELA)
@@ -186,7 +194,7 @@ test('professor com mensalidade abaixo da tabela: o total segue a tabela', () =>
 })
 
 test('professor com hora sem preço na tabela não tem total pela tabela nem ajuste', () => {
-  const c = conciliarMensalidade(260, [...sessoes(3, 0, 65), { horas: 1, cancelada: false, valor: null, comCredito: false }], true)
+  const c = conciliarMensalidade(260, [...sessoes(3, 0, 65), sessao({ valor: null })], { professor: true })
   assert.equal(c.totalPelaTabela, null)
   assert.equal(c.horasSemPreco, 1)
   assert.equal(c.explicacao, PROFESSOR_SEM_PRECO)
@@ -194,37 +202,139 @@ test('professor com hora sem preço na tabela não tem total pela tabela nem aju
 })
 
 test('professor com mensalidade igual à tabela não gera explicação', () => {
-  const c = conciliarMensalidade(260, sessoes(4, 0, 65), true)
+  const c = conciliarMensalidade(260, sessoes(4, 0, 65), { professor: true })
   assert.equal(c.totalPelaTabela, 260)
   assert.equal(c.diferenca, 0)
   assert.equal(c.explicacao, null)
   assert.equal(c.ajusteSugerido, null)
 })
 
-test('mensalista comum: o mês continua devido e as canceladas explicam a diferença', () => {
-  const c = conciliarMensalidade(320, sessoes(3, 1, 80))
-  assert.equal(c.totalPelaTabela, null)
-  assert.equal(c.uso, 240)
-  assert.equal(c.diferenca, 80)
-  assert.equal(c.explicacao, '1h cancelada sem crédito')
+test('mensalista com cancelamento: mensalidade de 10h a 140 pela tabela, 6h canceladas sem crédito; o mês vale 4 × 140 = 560', () => {
+  const c = conciliarMensalidade(1400, sessoes(4, 6, 140))
+  assert.equal(c.totalPelaTabela, 560)
+  assert.equal(c.uso, 560)
+  assert.equal(c.horasUso, 4)
+  assert.equal(c.diferenca, 840)
+  assert.equal(c.explicacao, '6h canceladas sem crédito')
+  assert.equal(c.ajusteSugerido, 560)
 })
 
-test('mensalista comum: cancelada com crédito entra na explicação e fica fora do ajuste', () => {
+test('mensalista com crédito: 8h a 120, 2h canceladas; o mês vale 720 e o crédito de 240 deixa 480 a pagar', () => {
+  const c = conciliarMensalidade(960, sessoes(6, 2, 120))
+  assert.equal(c.totalPelaTabela, 720)
+  const a = abaterCreditoNoExtrato(240, { devido: c.totalPelaTabela, pago: 0 })
+  assert.equal(a.aPagar, 480)
+  assert.equal(a.restante, 0)
+})
+
+test('mensalista pela tabela: cancelada com crédito lançado continua no total, como no professor', () => {
   const c = conciliarMensalidade(325, sessoes(2, 3, 65, 1))
-  assert.equal(c.diferenca, 195)
-  assert.equal(c.explicacao, '2h canceladas sem crédito e 1h cancelada com crédito lançado')
+  assert.equal(c.totalPelaTabela, 195)
+  assert.equal(c.diferenca, 130)
+  assert.equal(c.explicacao, '2h canceladas sem crédito')
   assert.equal(c.ajusteSugerido, 195)
 })
 
-test('mensalista comum: diferença que as canceladas não explicam ganha rótulo genérico', () => {
+test('mensalista pela tabela sem cancelada não tem diferença nem ajuste', () => {
+  const c = conciliarMensalidade(560, sessoes(4, 0, 140))
+  assert.equal(c.totalPelaTabela, 560)
+  assert.equal(c.diferenca, 0)
+  assert.equal(c.explicacao, null)
+  assert.equal(c.ajusteSugerido, null)
+})
+
+test('mensalista com valor combinado fora da tabela segue a mensalidade, rateada nas horas usadas', () => {
+  const c = conciliarMensalidade(1000, [
+    ...Array.from({ length: 4 }, () => sessao({ valor: 140, parte: 250 })),
+    ...Array.from({ length: 6 }, () => sessao({ cancelada: true, valor: 140, parte: null })),
+  ])
+  assert.equal(c.totalPelaTabela, null)
+  assert.equal(c.uso, 1000)
+  assert.equal(c.diferenca, 0)
+  assert.equal(c.ajusteSugerido, null)
+})
+
+test('mensalista já ajustado para as horas usadas não desconta as canceladas de novo', () => {
+  const c = conciliarMensalidade(560, [
+    ...Array.from({ length: 4 }, () => sessao({ valor: 140, parte: 140 })),
+    ...Array.from({ length: 6 }, () => sessao({ cancelada: true, valor: 140, parte: null })),
+  ])
+  assert.equal(c.totalPelaTabela, null)
+  assert.equal(c.uso, 560)
+  assert.equal(c.diferenca, 0)
+})
+
+const quartaDoMensalista = (status, comCredito = false) =>
+  sessao({ horas: 2, valor: 280, cancelada: status !== 'ativa', comCredito, parte: null })
+
+test('mês ajustado para 560 e com mais uma quarta cancelada depois: segue a tabela, vale 280 e oferece novo ajuste', () => {
+  const sessoesDoMes = [
+    quartaDoMensalista('ativa'),
+    quartaDoMensalista('cancelada'),
+    quartaDoMensalista('cancelada'),
+    quartaDoMensalista('cancelada'),
+    quartaDoMensalista('cancelada'),
+  ]
+  const c = conciliarMensalidade(560, sessoesDoMes, { ajustadaNoMes: true })
+  assert.equal(c.totalPelaTabela, 280)
+  assert.equal(c.uso, 280)
+  assert.equal(c.diferenca, 280)
+  assert.equal(c.explicacao, '2h canceladas sem crédito')
+  assert.equal(c.ajusteSugerido, 280)
+  assert.equal(conciliarMensalidade(560, sessoesDoMes).totalPelaTabela, null)
+})
+
+test('mês ajustado com cancelada que ganhou crédito: o ajuste inclui a creditada e a hora continua a da tabela', () => {
+  const c = conciliarMensalidade(
+    840,
+    [
+      quartaDoMensalista('ativa'),
+      quartaDoMensalista('ativa'),
+      quartaDoMensalista('cancelada', true),
+      quartaDoMensalista('cancelada'),
+      quartaDoMensalista('cancelada'),
+    ],
+    { ajustadaNoMes: true }
+  )
+  assert.equal(c.totalPelaTabela, 840)
+  assert.equal(c.diferenca, 0)
+  assert.equal(c.explicacao, null)
+})
+
+test('mês ajustado para um desconto que a tabela não explica continua com a mensalidade rateada', () => {
+  const c = conciliarMensalidade(
+    1000,
+    [quartaDoMensalista('ativa'), quartaDoMensalista('ativa'), quartaDoMensalista('cancelada'), quartaDoMensalista('cancelada'), quartaDoMensalista('cancelada')],
+    { ajustadaNoMes: true }
+  )
+  assert.equal(c.totalPelaTabela, null)
+})
+
+test('mês ajustado que voltou a ter mais horas do que o ajuste não cobra acima do valor ajustado', () => {
+  const c = conciliarMensalidade(
+    560,
+    [quartaDoMensalista('ativa'), quartaDoMensalista('ativa'), quartaDoMensalista('ativa'), quartaDoMensalista('cancelada'), quartaDoMensalista('cancelada')],
+    { ajustadaNoMes: true }
+  )
+  assert.equal(c.totalPelaTabela, null)
+})
+
+test('mensalista com hora sem preço na tabela segue a mensalidade', () => {
+  const c = conciliarMensalidade(420, [...sessoes(2, 0, 140), sessao({ cancelada: true, valor: null, parte: null })])
+  assert.equal(c.totalPelaTabela, null)
+  assert.equal(c.horasSemPreco, 0)
+})
+
+test('mensalidade fora da tabela: diferença que as canceladas não explicam ganha rótulo genérico', () => {
   const c = conciliarMensalidade(400, sessoes(4, 1, 65))
+  assert.equal(c.totalPelaTabela, null)
   assert.equal(c.diferenca, 140)
   assert.equal(c.explicacao, 'ajuste da mensalidade em relação ao uso')
   assert.equal(c.ajusteSugerido, null)
 })
 
-test('mensalista comum: cancelada sem valor não explica a diferença', () => {
-  const c = conciliarMensalidade(260, [...sessoes(3, 0, 65), { horas: 1, cancelada: true, valor: null, comCredito: false }])
+test('mensalidade fora da tabela: cancelada sem valor não explica a diferença', () => {
+  const c = conciliarMensalidade(260, [...sessoes(3, 0, 65), sessao({ cancelada: true, valor: null })])
   assert.equal(c.explicacao, 'ajuste da mensalidade em relação ao uso')
 })
 
@@ -263,12 +373,11 @@ test('resumo sem total pela tabela fica como está', () => {
   assert.equal(resumoPeloTotalDaTabela(original, null), original)
 })
 
-test('só mensalidade de professor em aberto e sem rateio passa a cobrar pela tabela; quitada ou cancelada fica como foi', () => {
-  const base = { professor: true, rateio: false, mensalidadeEmAberto: true, totalPelaTabela: 2340 }
+test('só mensalidade em aberto, sem rateio e com total pela tabela passa a cobrar pela tabela; quitada ou cancelada fica como foi', () => {
+  const base = { rateio: false, mensalidadeEmAberto: true, totalPelaTabela: 2340 }
   assert.equal(totalDoExtratoPelaTabela(base), 2340)
   assert.equal(totalDoExtratoPelaTabela({ ...base, rateio: true }), null)
   assert.equal(totalDoExtratoPelaTabela({ ...base, mensalidadeEmAberto: false }), null)
-  assert.equal(totalDoExtratoPelaTabela({ ...base, professor: false }), null)
   assert.equal(totalDoExtratoPelaTabela({ ...base, totalPelaTabela: null }), null)
 })
 
@@ -316,6 +425,7 @@ test('sem atleta filtrado não há abatimento; saldo negativo não abate nada', 
 
 const conciliacaoProfessor = {
   professor: true,
+  cobradaPelaTabela: true,
   rateio: false,
   planoAtivo: true,
   mensalidadeStatus: 'Pendente',
@@ -325,15 +435,21 @@ const conciliacaoProfessor = {
 }
 
 test('ajuste da mensalidade só é oferecido quando o reajuste do mês consegue gravar', () => {
-  assert.equal(podeAjustarMensalidadeDoProfessor(conciliacaoProfessor), true)
-  assert.equal(podeAjustarMensalidadeDoProfessor({ ...conciliacaoProfessor, mensalidade: 243.23, ajusteSugerido: 1645 }), true)
-  assert.equal(podeAjustarMensalidadeDoProfessor({ ...conciliacaoProfessor, pago: 100 }), false)
-  assert.equal(podeAjustarMensalidadeDoProfessor({ ...conciliacaoProfessor, rateio: true }), false)
-  assert.equal(podeAjustarMensalidadeDoProfessor({ ...conciliacaoProfessor, planoAtivo: false }), false)
-  assert.equal(podeAjustarMensalidadeDoProfessor({ ...conciliacaoProfessor, mensalidadeStatus: 'Pago' }), false)
-  assert.equal(podeAjustarMensalidadeDoProfessor({ ...conciliacaoProfessor, ajusteSugerido: null }), false)
-  assert.equal(podeAjustarMensalidadeDoProfessor({ ...conciliacaoProfessor, ajusteSugerido: 3380 }), false)
-  assert.equal(podeAjustarMensalidadeDoProfessor({ ...conciliacaoProfessor, professor: false }), false)
+  assert.equal(podeAjustarMensalidadePelaTabela(conciliacaoProfessor), true)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...conciliacaoProfessor, mensalidade: 243.23, ajusteSugerido: 1645 }), true)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...conciliacaoProfessor, cobradaPelaTabela: false }), true)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...conciliacaoProfessor, pago: 100 }), false)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...conciliacaoProfessor, rateio: true }), false)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...conciliacaoProfessor, planoAtivo: false }), false)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...conciliacaoProfessor, mensalidadeStatus: 'Pago' }), false)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...conciliacaoProfessor, ajusteSugerido: null }), false)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...conciliacaoProfessor, ajusteSugerido: 3380 }), false)
+})
+
+test('mensalista cobrado pela tabela pode ajustar a mensalidade para as horas usadas; o que segue a mensalidade não', () => {
+  const mensalista = { ...conciliacaoProfessor, professor: false, mensalidade: 1400, ajusteSugerido: 560 }
+  assert.equal(podeAjustarMensalidadePelaTabela(mensalista), true)
+  assert.equal(podeAjustarMensalidadePelaTabela({ ...mensalista, cobradaPelaTabela: false }), false)
 })
 
 test('sessão cancelada só some do extrato quando o plano foi cancelado', () => {
@@ -554,7 +670,7 @@ test('professor com rateio continua cobrando a mensalidade e não diz que as can
   assert.ok(linhas[0].includes('Total do mês: R$ 3380.00'))
 })
 
-test('extrato de mensalista comum mostra a diferença explicada pelas canceladas', () => {
+test('extrato de mensalista fora da tabela mostra a diferença explicada pelas canceladas', () => {
   const linhas = buildExtratoResumoLinhas({
     resumo: { horas: 3, devido: 320, pago: 0, emAberto: 320, status: 'Pendente' },
     conciliacoes: [
@@ -578,6 +694,38 @@ test('extrato de mensalista comum mostra a diferença explicada pelas canceladas
     formatHoras: horas,
   })
   assert.deepEqual(linhas[1], ['Mensalidade: R$ 320.00', 'Uso no mês (3h): R$ 240.00', 'Diferença: R$ 80.00 (1h cancelada sem crédito)'])
+})
+
+const extratoDoMensalista = ({ mensalidade, sessoesDoMes, saldo }) => {
+  const conciliacao = conciliarMensalidade(mensalidade, sessoesDoMes)
+  const total = totalDoExtratoPelaTabela({ rateio: false, mensalidadeEmAberto: true, totalPelaTabela: conciliacao.totalPelaTabela })
+  const r = resumoPeloTotalDaTabela(resumo(mensalidade, 0), total)
+  return buildExtratoResumoLinhas({
+    resumo: { horas: conciliacao.horasUso, devido: r.devido, pago: r.pago, emAberto: r.emAberto, status: r.status },
+    conciliacoes: [{ ...conciliacao, professor: false, cobradaPelaTabela: total != null }],
+    abatimento: abaterCreditoNoExtrato(saldo, { devido: r.devido, pago: r.pago }),
+    porRecorrencia: false,
+    dataDoSaldo: '09/12',
+    formatCurrency: brl,
+    formatHoras: horas,
+  })
+}
+
+test('extrato do mensalista com cancelamento: 4h usadas a 140 somam 560 e as 6h canceladas ficam fora do total', () => {
+  const linhas = extratoDoMensalista({ mensalidade: 1400, sessoesDoMes: sessoes(4, 6, 140), saldo: 0 })
+  assert.deepEqual(linhas, [
+    ['Horas no mês: 4h', 'Total do mês: R$ 560.00', 'Pago: R$ 0.00', 'Em aberto: R$ 560.00', 'Situação: Pendente'],
+    ['Horas canceladas, fora do total: 6h'],
+  ])
+})
+
+test('extrato do mensalista com crédito: 6h a 120 somam 720 e o crédito de 240 deixa 480 a pagar', () => {
+  const linhas = extratoDoMensalista({ mensalidade: 960, sessoesDoMes: sessoes(6, 2, 120), saldo: 240 })
+  assert.deepEqual(linhas, [
+    ['Horas no mês: 6h', 'Total do mês: R$ 720.00', 'Pago: R$ 0.00', 'Em aberto: R$ 720.00', 'Situação: Pendente'],
+    ['Horas canceladas, fora do total: 2h'],
+    ['Saldo de crédito em 09/12: R$ 240.00', 'Crédito abatido: R$ 240.00', 'A pagar: R$ 480.00', 'Crédito restante: R$ 0.00'],
+  ])
 })
 
 test('extrato com crédito já aplicado mantém os 540 restantes', () => {
@@ -656,7 +804,7 @@ test('a mensalidade se divide só entre as reservas não canceladas, e as linhas
   assert.equal(partes.get('a') + partes.get('c'), 840)
   const c = conciliarMensalidade(
     840,
-    reservas.map((r) => ({ horas: r.horas, cancelada: r.status === 'cancelled', valor: partes.get(r.id) ?? null, comCredito: false }))
+    reservas.map((r) => sessao({ horas: r.horas, cancelada: r.status === 'cancelled', valor: null, parte: partes.get(r.id) ?? null }))
   )
   assert.equal(c.diferenca, 0)
   assert.equal(c.explicacao, null)
@@ -676,23 +824,24 @@ test('mês com todas as reservas canceladas: as linhas ficam sem valor e o PDF d
   }
   const c = conciliarMensalidade(
     480,
-    reservas.map((r) => ({ horas: r.horas, cancelada: true, valor: partes.get(r.id) ?? null, comCredito: false }))
+    reservas.map((r) => sessao({ horas: r.horas, cancelada: true, valor: null, parte: partes.get(r.id) ?? null }))
   )
   assert.equal(c.uso, 0)
   assert.equal(c.diferenca, 480)
   assert.equal(c.explicacao, '2h canceladas sem crédito')
 })
 
-test('mensalista comum com o mês todo cancelado não ganha ajuste de mensalidade', () => {
+test('mensalista fora da tabela com o mês todo cancelado não ganha ajuste de mensalidade', () => {
   const c = conciliarMensalidade(480, [
-    { horas: 2, cancelada: true, valor: 240, comCredito: false },
-    { horas: 2, cancelada: true, valor: 240, comCredito: false },
+    sessao({ horas: 2, cancelada: true, valor: null, parte: 240 }),
+    sessao({ horas: 2, cancelada: true, valor: null, parte: 240 }),
   ])
   assert.equal(c.ajusteSugerido, 0)
   assert.equal(
-    podeAjustarMensalidadeDoProfessor({
+    podeAjustarMensalidadePelaTabela({
       ...c,
       professor: false,
+      cobradaPelaTabela: false,
       rateio: false,
       planoAtivo: true,
       mensalidadeStatus: 'Pendente',

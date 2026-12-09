@@ -56,6 +56,11 @@ import { ReajustarValorModal } from './ReajustarValorModal'
 import { PausarPlanoModal } from './PausarPlanoModal'
 import { HistoricoCompetencias } from './HistoricoCompetencias'
 import {
+  podeRegistrarPagamento,
+  quemRecebeOCredito,
+  recebidoDoParticipante,
+} from '@/modules/mensalistas/pagamento-rateio'
+import {
   CREDITO_TIPO_LABEL,
   SUBCONTA_GERAL_LABEL,
   formatRecorrenciaLabel,
@@ -942,9 +947,12 @@ export function MensalistaDetailClient({
                               // ainda é significativo. Com rateio, só a mensalidade
                               // como um todo tem um "quitado" que faça sentido.
                               const st = cobrancaStatus(c)
-                              const quitada = m.rateio
-                                ? restanteMensalidadeAtual <= 0.01
-                                : isQuitada(c)
+                              const liberado = podeRegistrarPagamento({
+                                rateio: m.rateio,
+                                mensalidadeStatus: m.status,
+                                cobrancaQuitada: isQuitada(c),
+                              })
+                              const creditoGerado = rec.creditoGeradoPorCobranca[c.id] ?? 0
                               return (
                                 <tr key={c.id} className={arenaDataTable.tbodyRow}>
                                   <td className={arenaDataTable.tdBold}>
@@ -959,7 +967,15 @@ export function MensalistaDetailClient({
                                     {m.rateio ? '—' : formatCurrency(c.valor_devido)}
                                   </td>
                                   <td className={cn(arenaDataTable.td, 'text-emerald-600 font-bold')}>
-                                    {formatCurrency(c.valor_pago)}
+                                    {formatCurrency(
+                                      recebidoDoParticipante(Number(c.valor_pago), creditoGerado)
+                                    )}
+                                    {creditoGerado > 0 && (
+                                      <span className="block text-[10px] font-medium text-arena-navy-800/50">
+                                        {formatCurrency(creditoGerado)} virou crédito (
+                                        {quemRecebeOCredito(c, resumo.nome)})
+                                      </span>
+                                    )}
                                   </td>
                                   <td className={arenaDataTable.td}>
                                     {Number(c.credito_aplicado) > 0
@@ -987,7 +1003,7 @@ export function MensalistaDetailClient({
                                     <div className="flex items-center justify-end gap-1.5">
                                       <Button
                                         size="sm"
-                                        disabled={quitada}
+                                        disabled={!liberado}
                                         onClick={() =>
                                           setPagamentoTarget({
                                             cobranca: c,

@@ -26,6 +26,12 @@ import { toast } from 'sonner'
 import { formatCurrency } from '@/lib/format'
 import { registrarPagamentoAction } from '@/modules/mensalistas/actions/mensalistaActions'
 import type { CobrancaRow } from '@/modules/mensalistas/types/mensalista.types'
+import {
+  creditoQueDaParaAplicar,
+  lancarExcedenteComoCredito,
+  mesJaPago,
+  quemRecebeOCredito,
+} from '@/modules/mensalistas/pagamento-rateio'
 
 interface Props {
   open: boolean
@@ -66,9 +72,11 @@ export function RegistrarPagamentoModal({
       ))
     : 0
 
-  const creditoDisponivel = cobranca?.atleta_id
-    ? Math.min(creditoSaldo, restante)
-    : 0
+  const creditoDisponivel = creditoQueDaParaAplicar({
+    temCadastro: Boolean(cobranca?.atleta_id),
+    saldo: creditoSaldo,
+    restanteMensalidade: restante,
+  })
 
   const [valor, setValor] = useState('')
   const [credito, setCredito] = useState('')
@@ -80,7 +88,7 @@ export function RegistrarPagamentoModal({
 
   useEffect(() => {
     if (open && cobranca) {
-      setValor(restante.toFixed(2))
+      setValor(mesJaPago(restante) ? '' : restante.toFixed(2))
       setCredito('')
       setData(format(new Date(), 'yyyy-MM-dd'))
       setModoId('')
@@ -98,6 +106,8 @@ export function RegistrarPagamentoModal({
   const excedente = Math.max(0, Math.round((total - restante) * 100) / 100)
   // O crédito é sempre possível: se a parcela for de um avulso, vai para o responsável.
   const isAvulso = !cobranca?.atleta_id
+  const jaPago = Boolean(cobranca) && mesJaPago(restante)
+  const destinatarioDoCredito = cobranca ? quemRecebeOCredito(cobranca, responsavelNome) : ''
   const creditoExcede = creditoNum > creditoDisponivel + 0.01
 
   const handleSave = async () => {
@@ -121,7 +131,11 @@ export function RegistrarPagamentoModal({
         data,
         modoPagamentoId: modoId || null,
         observacao: observacao.trim() || null,
-        lancarExcedenteCredito: excedente > 0.005 && lancarCredito,
+        lancarExcedenteCredito: lancarExcedenteComoCredito({
+          excedente,
+          restanteMensalidade: restante,
+          marcado: lancarCredito,
+        }),
       })
       if (res.success) {
         const d = res.data
@@ -166,6 +180,13 @@ export function RegistrarPagamentoModal({
                   {formatCurrency(restante)}
                 </span>
               </p>
+              {jaPago && (
+                <p className="mt-1.5 text-arena-navy-800/70">
+                  Este mês já está pago. O valor registrado aqui vira{' '}
+                  <b>crédito para {destinatarioDoCredito}</b>, para abater os
+                  próximos meses.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -265,7 +286,19 @@ export function RegistrarPagamentoModal({
               </span>
             </p>
 
-            {excedente > 0.005 && (
+            {excedente > 0.005 && jaPago && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-1">
+                <p className="text-sm font-semibold text-emerald-800">
+                  {formatCurrency(excedente)} vira crédito para {destinatarioDoCredito}.
+                </p>
+                <p className="text-[11px] text-emerald-800/70">
+                  O valor em dinheiro ({formatCurrency(valorNum)}) entra no
+                  Financeiro da arena.
+                </p>
+              </div>
+            )}
+
+            {excedente > 0.005 && !jaPago && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
                 <p className="text-sm font-semibold text-amber-800">
                   O pagamento excede o valor devido em {formatCurrency(excedente)}.
