@@ -8,6 +8,7 @@ import { arenaDataTable } from '@/lib/arena-data-table'
 import { cn } from '@/lib/utils'
 import { setRegistrationSeedAction } from '../actions'
 import { compositionLabel } from '../composition'
+import { reloadedFailureMessage } from '../errors'
 import { REGISTRATION_STATUS_LABEL, REGISTRATION_STATUS_TONE } from '../labels'
 import {
   categoryParticipants,
@@ -55,7 +56,7 @@ export function ParticipantsPanel({
       toast.success(value ? `Cabeça de chave ${value}º salvo.` : 'Cabeça de chave removido.')
       return
     }
-    toast.error(result.error)
+    toast.error(reloadedFailureMessage(result))
     if (result.code === 'stale') onReload()
   }
 

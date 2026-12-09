@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { ImageUpload } from '@/components/ui/image-upload'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import type { Circuit } from '../circuit-types'
+import { seasonLabel } from '../circuit-view'
 import type { ChampionshipDraft } from '../payload'
 import { PARTICIPATION_CHOICE_LABEL, type ParticipationChoice } from '../labels'
 import type { LocationKind } from '../types'
@@ -24,7 +26,8 @@ export function BasicFields({
   disabled,
   bannerFile,
   onBannerFile,
-}: FieldsProps & { bannerFile: File | null; onBannerFile: (file: File | null) => void }) {
+  descriptionRequired = false,
+}: FieldsProps & { bannerFile: File | null; onBannerFile: (file: File | null) => void; descriptionRequired?: boolean }) {
   const hasBanner = Boolean(bannerFile || draft.bannerUrl)
   return (
     <div className="space-y-8">
@@ -42,7 +45,13 @@ export function BasicFields({
                 className={inputClass}
               />
             </Field>
-            <Field label="Descrição" htmlFor="championship-description" hint="Opcional. Conte o que o atleta precisa saber antes de se inscrever.">
+            <Field
+              label="Descrição"
+              htmlFor="championship-description"
+              hint={descriptionRequired
+                ? 'Obrigatória, com pelo menos 10 caracteres. Conte o que o atleta precisa saber antes de se inscrever.'
+                : 'Opcional. Conte o que o atleta precisa saber antes de se inscrever.'}
+            >
               <Textarea
                 id="championship-description"
                 value={draft.description}
@@ -150,16 +159,23 @@ const LOCATION_OPTIONS: { value: LocationKind; label: string; description: strin
   { value: 'to_confirm', label: 'A confirmar', description: 'Publica sem endereço definido.' },
 ]
 
-export function ScheduleFields({ draft, onChange, disabled }: FieldsProps) {
+export function ScheduleFields({
+  draft,
+  onChange,
+  disabled,
+  season = null,
+}: FieldsProps & { season?: Pick<Circuit, 'season_starts_on' | 'season_ends_on'> | null }) {
   return (
     <div className="space-y-8">
       <Section title="Data e horário" description="Horário de Brasília. A data de início é obrigatória para publicar.">
         <div className="grid gap-5 sm:grid-cols-2 lg:max-w-2xl">
-          <Field label="Início" htmlFor="championship-starts">
+          <Field label="Início" htmlFor="championship-starts" hint={season ? `Dentro da temporada: ${seasonLabel(season)}.` : undefined}>
             <Input
               id="championship-starts"
               type="datetime-local"
               value={draft.startsAt}
+              min={season ? `${season.season_starts_on}T00:00` : undefined}
+              max={season ? `${season.season_ends_on}T23:59` : undefined}
               disabled={disabled}
               onChange={event => onChange({ startsAt: event.target.value })}
               className={inputClass}

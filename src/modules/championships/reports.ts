@@ -1,9 +1,9 @@
 import { toCsv } from './bracket/csv'
-import { PAYMENT_STATUS_LABEL, REGISTRATION_STATUS_LABEL } from './labels'
+import { PAYMENT_DISPLAY_LABEL, REGISTRATION_STATUS_LABEL } from './labels'
 import { overviewMetrics } from './overview'
-import { effectiveStatus, isActiveRegistration } from './registrations'
+import { effectiveStatus, isActiveRegistration, paymentDisplayStatus } from './registrations'
 import { addDays, formatClock, localDay, localMinutes } from './schedule'
-import type { Championship, ChampionshipRegistration, PaymentStatus, RegistrationSource, RegistrationStatus } from './types'
+import type { Championship, ChampionshipRegistration, PaymentDisplayStatus, RegistrationSource, RegistrationStatus } from './types'
 
 export const REPORT_DAYS = 14
 
@@ -14,7 +14,7 @@ export const SOURCE_LABEL: Record<RegistrationSource, string> = {
 }
 
 const STATUS_ORDER: RegistrationStatus[] = ['confirmed', 'pending_payment', 'expired', 'cancelled']
-const PAYMENT_ORDER: PaymentStatus[] = ['paid', 'pending', 'refund_pending', 'refunded', 'not_required']
+const PAYMENT_ORDER: PaymentDisplayStatus[] = ['paid', 'pending', 'unpaid', 'refund_pending', 'refunded', 'not_required']
 const SOURCE_ORDER: RegistrationSource[] = ['backoffice', 'web', 'app']
 
 export interface ReportBar {
@@ -72,11 +72,13 @@ export function registrationsByStatus(registrations: ChampionshipRegistration[],
   })).filter(bar => bar.value > 0)
 }
 
-export function paymentsByStatus(registrations: ChampionshipRegistration[]): ReportBar[] {
+export function paymentsByStatus(registrations: ChampionshipRegistration[], now = Date.now()): ReportBar[] {
   return PAYMENT_ORDER.filter(status => status !== 'not_required')
     .map(status => ({
-      label: PAYMENT_STATUS_LABEL[status],
-      value: registrations.filter(registration => registration.payment_status === status).reduce((sum, registration) => sum + Number(registration.fee), 0),
+      label: PAYMENT_DISPLAY_LABEL[status],
+      value: registrations
+        .filter(registration => paymentDisplayStatus(registration, now) === status)
+        .reduce((sum, registration) => sum + Number(registration.fee), 0),
     }))
     .filter(bar => bar.value > 0)
 }
@@ -118,7 +120,7 @@ export function registrationsCsv(championship: Pick<Championship, 'categories' |
         member.email ?? '',
         member.phone ?? '',
         REGISTRATION_STATUS_LABEL[effectiveStatus(registration, now)],
-        PAYMENT_STATUS_LABEL[registration.payment_status],
+        PAYMENT_DISPLAY_LABEL[paymentDisplayStatus(registration, now)],
         csvMoney(Number(registration.fee)),
         SOURCE_LABEL[registration.source],
         csvDateTime(registration.created_at),

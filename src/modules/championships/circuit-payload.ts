@@ -367,9 +367,7 @@ export function validateScoringDraft(draft: ScoringDraft): Validation<CircuitSco
 
 function adoptedCategory(row: CircuitCategoryRow, circuit: Circuit, knownIds: Set<string>): CircuitCategory | undefined {
   const fresh = circuit.categories.filter(category => !knownIds.has(category.id))
-  return (
-    fresh.find(category => category.name === row.name.trim() && category.composition === row.composition) ?? fresh[0]
-  )
+  return fresh.find(category => category.name === row.name.trim() && category.composition === row.composition)
 }
 
 export function mergeCircuitCategoryRows(rows: CircuitCategoryRow[], circuit: Circuit, savedKey: string | null): CircuitCategoryRow[] {

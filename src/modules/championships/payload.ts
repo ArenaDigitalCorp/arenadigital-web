@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { parseBrazilianDecimal, formatDecimalInput } from '@/lib/format'
-import { isSecondChanceFormat, leagueLegs, MAX_RETURN_LEG_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type LeagueLegs, type ScoringPreset } from './bracket/rules'
-import { TEAM_NAME_MAX, TEAM_SIZE_DEFAULT, TEAM_SIZE_MAX, TEAM_SIZE_MIN } from './composition'
+import { isSecondChanceFormat, leagueLegs, MAX_RETURN_LEG_ENTRIES, MAX_ROUND_ROBIN_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type LeagueLegs, type ScoringPreset } from './bracket/rules'
+import { teamNameCharacterError, TEAM_SIZE_DEFAULT, TEAM_SIZE_MAX, TEAM_SIZE_MIN } from './composition'
 import { instantToLocalInput, localInputToInstant } from './datetime'
 import type {
   Championship,
@@ -152,6 +152,10 @@ export const categoryPayloadSchema = z
   .refine(value => value.format !== 'round_robin' || leagueLegs(value.format_config) !== 2
     || (value.capacity !== null && value.capacity <= MAX_RETURN_LEG_ENTRIES), {
     message: `Com turno e returno, informe de 2 a ${MAX_RETURN_LEG_ENTRIES} vagas.`,
+  })
+  .refine(value => value.format !== 'round_robin' || leagueLegs(value.format_config) !== 1
+    || (value.capacity !== null && value.capacity <= MAX_ROUND_ROBIN_ENTRIES), {
+    message: `Com turno único, informe de 2 a ${MAX_ROUND_ROBIN_ENTRIES} vagas.`,
   })
   .refine(value => Number(value.fee) <= 100000, { message: 'Valor de inscrição inválido.' })
   .refine(value => validGamesPerSet(value.format_config), { message: 'Os games por set devem estar entre 1 e 9.' })
@@ -369,7 +373,10 @@ export function validateCategoryDraft(draft: CategoryDraft): Validation<Category
 const teamNameText = z
   .string()
   .trim()
-  .refine(value => [...value].length <= TEAM_NAME_MAX, `O nome da equipe deve ter até ${TEAM_NAME_MAX} caracteres.`)
+  .superRefine((value, context) => {
+    const error = teamNameCharacterError(value)
+    if (error) context.addIssue({ code: 'custom', message: error })
+  })
 
 export const entryInputSchema = z.object({
   categoryId: z.guid('Escolha a categoria.'),

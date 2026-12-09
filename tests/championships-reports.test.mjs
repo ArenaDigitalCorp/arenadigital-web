@@ -103,6 +103,32 @@ test('payment bars sum fees by payment status', () => {
   ])
 })
 
+test('payment bars put pending fees of cancelled, expired or lapsed registrations under Não pago', () => {
+  const list = [
+    registration({ status: 'pending_payment', payment_status: 'pending', fee: 80, hold_expires_at: '2026-12-06T15:00:00.001Z' }),
+    registration({ status: 'pending_payment', payment_status: 'pending', fee: 70, hold_expires_at: '2026-12-06T15:00:00.000Z' }),
+    registration({ status: 'expired', payment_status: 'pending', fee: 60 }),
+    registration({ status: 'cancelled', payment_status: 'pending', fee: 50 }),
+  ]
+  assert.deepEqual(plain(reports.paymentsByStatus(list, NOW)), [
+    { label: 'Aguardando pagamento', value: 80 },
+    { label: 'Não pago', value: 180 },
+  ])
+})
+
+test('the CSV payment column says Não pago for a pending fee that will not come in', () => {
+  const list = [
+    registration({ code: 'INS-A', status: 'pending_payment', payment_status: 'pending', fee: 80, hold_expires_at: '2026-12-07T00:00:00Z' }),
+    registration({ code: 'INS-B', status: 'pending_payment', payment_status: 'pending', fee: 80, hold_expires_at: '2026-12-06T15:00:00Z' }),
+    registration({ code: 'INS-C', status: 'cancelled', payment_status: 'pending', fee: 80 }),
+  ]
+  const lines = reports.registrationsCsv({ categories: [{ id: 'cat-a', name: 'Simples A' }], registrations: list }, NOW).slice(1).trimEnd().split('\r\n')
+  const payment = code => lines.find(line => line.startsWith(`${code};`)).split(';')[7]
+  assert.equal(payment('INS-A'), 'Aguardando pagamento')
+  assert.equal(payment('INS-B'), 'Não pago')
+  assert.equal(payment('INS-C'), 'Não pago')
+})
+
 test('source bars use the prototype channel labels', () => {
   const list = [registration(), registration({ source: 'app' }), registration({ source: 'app' }), registration({ source: 'web' })]
   assert.deepEqual(plain(reports.registrationsBySource(list)), [

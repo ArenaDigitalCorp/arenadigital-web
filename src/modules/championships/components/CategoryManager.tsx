@@ -10,6 +10,7 @@ import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { archiveChampionshipCategoryAction } from '../actions'
 import { leagueLegs } from '../bracket/rules'
+import { stageRankingName } from '../circuit-view'
 import { categoryLocked } from '../competition'
 import { formatChampionshipDate } from '../datetime'
 import { compositionLabel } from '../composition'
@@ -38,8 +39,6 @@ export function CategoryManager({ arenaId, championship, sports, onChange, showO
   const [archivePending, setArchivePending] = useState(false)
   const categories = activeCategories(championship)
   const circuitCategories = new Map((championship.circuit_stage?.categories ?? []).map(item => [item.id, item.name]))
-  const circuitCategoryName = (category: ChampionshipCategory) =>
-    category.circuit_category_id ? (circuitCategories.get(category.circuit_category_id) ?? null) : null
   const editable = championship.status === 'draft' || championship.status === 'published'
   const paid = championship.participation_mode === 'paid'
 
@@ -110,8 +109,8 @@ export function CategoryManager({ arenaId, championship, sports, onChange, showO
                         .filter(Boolean)
                         .join(' · ')}
                     </div>
-                    {circuitCategoryName(category) && (
-                      <div className="mt-0.5 text-xs font-semibold text-amber-800">Ranking: {circuitCategoryName(category)}</div>
+                    {stageRankingName(category, circuitCategories) && (
+                      <div className="mt-0.5 text-xs font-semibold text-amber-800">Ranking: {stageRankingName(category, circuitCategories)}</div>
                     )}
                   </td>
                   <td className={arenaDataTable.td}>{category.sport_name ?? '—'}</td>

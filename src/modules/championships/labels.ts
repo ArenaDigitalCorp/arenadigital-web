@@ -7,6 +7,7 @@ import type {
   LocationKind,
   OnlineBillingType,
   ParticipationMode,
+  PaymentDisplayStatus,
   PaymentStatus,
   PixPaymentStatus,
   RefundReason,
@@ -161,6 +162,10 @@ export const PAYMENT_STATUS_TONE: Record<PaymentStatus, string> = {
   refund_pending: 'bg-amber-50 text-amber-700',
   refunded: 'bg-slate-200/70 text-slate-600',
 }
+
+export const PAYMENT_DISPLAY_LABEL: Record<PaymentDisplayStatus, string> = { ...PAYMENT_STATUS_LABEL, unpaid: 'Não pago' }
+
+export const PAYMENT_DISPLAY_TONE: Record<PaymentDisplayStatus, string> = { ...PAYMENT_STATUS_TONE, unpaid: 'bg-slate-100 text-slate-500' }
 
 export const PIX_STATUS_LABEL: Record<PixPaymentStatus, string> = {
   creating: 'Gerando Pix',

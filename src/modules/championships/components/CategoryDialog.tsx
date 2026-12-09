@@ -10,10 +10,11 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { StandardModal } from '@/components/ui/standard-modal'
 import { saveChampionshipCategoryAction } from '../actions'
-import { isSecondChanceFormat, MAX_RETURN_LEG_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, SCORING_PRESETS, type LeagueLegs, type ScoringPreset } from '../bracket/rules'
+import { isSecondChanceFormat, MAX_RETURN_LEG_ENTRIES, MAX_ROUND_ROBIN_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, SCORING_PRESETS, type LeagueLegs, type ScoringPreset } from '../bracket/rules'
 import { TEAM_SIZE_MAX, TEAM_SIZE_MIN } from '../composition'
 import { DIVISION_LABEL, formatLabel } from '../labels'
 import { categoryDraftFrom, emptyCategoryDraft, validateCategoryDraft, type CategoryDraft } from '../payload'
+import { categorySportLocked } from '../registrations'
 import type { Championship, ChampionshipCategory, ChampionshipFormat, Division, SportOption } from '../types'
 import { ChoiceCards, Field, inputClass, selectClass } from './form'
 
@@ -94,8 +95,10 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
   const paid = championship.participation_mode === 'paid'
   const secondChance = isSecondChanceFormat(draft.format)
   const returnLeg = formatChoiceValue(draft) === 'round_robin:2'
+  const singleLeg = draft.format === 'round_robin' && !returnLeg
   const sport = sports.find(item => item.id === draft.sportId)
   const lockedByEntries = Boolean(category && category.occupied > 0)
+  const sportLocked = Boolean(category && categorySportLocked(championship.registrations, category.id))
   const [circuitRefused, setCircuitRefused] = useState(false)
   const circuitLocked = circuitRefused || categoryHasRegistrations(championship, category)
   const stage = championship.circuit_stage ?? null
@@ -179,12 +182,12 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
         <Field
           label="Esporte"
           htmlFor="category-sport"
-          hint={stage ? 'Toda etapa usa a modalidade do circuito.' : lockedByEntries ? 'Não muda com inscrições ativas.' : undefined}
+          hint={stage ? 'Toda etapa usa a modalidade do circuito.' : sportLocked ? 'Não muda com inscrições, mesmo vencidas.' : undefined}
         >
           <NativeSelect
             id="category-sport"
             value={draft.sportId}
-            disabled={saving || lockedByEntries || stage !== null}
+            disabled={saving || sportLocked || stage !== null}
             onChange={event => change({ sportId: event.target.value, levelId: '' })}
             className={selectClass}
           >
@@ -288,15 +291,16 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
           htmlFor="category-capacity"
           hint={secondChance
             ? `Obrigatório neste formato: de ${MIN_SECOND_CHANCE_ENTRIES} a ${MAX_SECOND_CHANCE_ENTRIES}.`
-            : returnLeg ? `Obrigatório com turno e returno: de 2 a ${MAX_RETURN_LEG_ENTRIES}.` : 'Em branco: sem limite.'}
+            : returnLeg ? `Obrigatório com turno e returno: de 2 a ${MAX_RETURN_LEG_ENTRIES}.`
+              : singleLeg ? `Obrigatório com turno único: de 2 a ${MAX_ROUND_ROBIN_ENTRIES}.` : 'Em branco: sem limite.'}
         >
           <Input
             id="category-capacity"
             type="number"
             inputMode="numeric"
             min={secondChance ? MIN_SECOND_CHANCE_ENTRIES : 2}
-            max={secondChance ? MAX_SECOND_CHANCE_ENTRIES : returnLeg ? MAX_RETURN_LEG_ENTRIES : 1024}
-            required={secondChance || returnLeg}
+            max={secondChance ? MAX_SECOND_CHANCE_ENTRIES : returnLeg ? MAX_RETURN_LEG_ENTRIES : singleLeg ? MAX_ROUND_ROBIN_ENTRIES : 1024}
+            required={secondChance || returnLeg || singleLeg}
             value={draft.capacity} disabled={saving} onChange={event => change({ capacity: event.target.value })} className={inputClass} />
         </Field>
         <Field label="Mínimo de inscrições" htmlFor="category-min-entries" hint="Opcional.">

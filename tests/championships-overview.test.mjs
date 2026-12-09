@@ -111,6 +111,22 @@ test('metrics count registrations only in live categories', () => {
   })
 })
 
+test('pending revenue leaves out a hold that lapsed, from its exact instant', () => {
+  const now = Date.parse('2027-01-03T15:00:00Z')
+  const metrics = overview.overviewMetrics(
+    championship({
+      categories: [category()],
+      registrations: [
+        registration({ status: 'pending_payment', payment_status: 'pending', fee: '50.00', hold_expires_at: '2027-01-03T15:00:00.001Z' }),
+        registration({ status: 'pending_payment', payment_status: 'pending', fee: '40.00', hold_expires_at: '2027-01-03T15:00:00.000Z' }),
+        registration({ status: 'expired', payment_status: 'pending', fee: '30.00' }),
+      ],
+    }),
+    now,
+  )
+  assert.equal(metrics.pendingRevenue, 50)
+})
+
 test('an unlimited category hides the capacity totals', () => {
   const metrics = overview.overviewMetrics(championship({ categories: [category(), category({ id: 'cat-b', capacity: null })] }))
   assert.equal(metrics.capacity, null)

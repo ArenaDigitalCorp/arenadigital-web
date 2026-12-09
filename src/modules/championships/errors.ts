@@ -1,5 +1,6 @@
 export const CHAMPIONSHIP_GENERIC_ERROR = 'Não foi possível concluir a operação. Tente novamente.'
 export const CHAMPIONSHIP_ACCESS_ERROR = 'Seu perfil não tem acesso aos campeonatos desta arena.'
+export const RELOADED_AFTER_CONFLICT_ERROR = 'Os dados mudaram em outra tela ou por outra pessoa. A tela foi atualizada; confira e tente de novo.'
 
 const OWN_CODES = new Set(['42501', 'P0002', '22023', '23503', '23505', '23514', '23P01', '55000'])
 
@@ -13,6 +14,7 @@ const OWN_DETAILS = new Set([
   'category_archived',
   'category_composition_changed',
   'category_drawn',
+  'category_sport_locked',
   'championship_archived',
   'championship_finished',
   'championship_has_registrations',
@@ -161,6 +163,10 @@ export interface RpcErrorLike {
 }
 
 export type ChampionshipFailure = { success: false; error: string; code?: string; blockingMatchId?: string }
+
+export function reloadedFailureMessage(failure: { error: string; code?: string }): string {
+  return failure.code === 'stale' ? RELOADED_AFTER_CONFLICT_ERROR : failure.error
+}
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

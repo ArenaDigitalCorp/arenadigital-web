@@ -65,6 +65,15 @@ export function formatSeasonDay(value: string): string {
   return match ? `${match[3]}/${match[2]}/${match[1]}` : '—'
 }
 
+export function stageRankingName(
+  category: { name: string; circuit_category_id?: string | null },
+  circuitNames: ReadonlyMap<string, string>,
+): string | null {
+  const name = category.circuit_category_id ? circuitNames.get(category.circuit_category_id) : undefined
+  if (!name || name.trim() === category.name.trim()) return null
+  return name
+}
+
 export function seasonLabel(circuit: Pick<Circuit, 'season_starts_on' | 'season_ends_on'>): string {
   return `${formatSeasonDay(circuit.season_starts_on)} a ${formatSeasonDay(circuit.season_ends_on)}`
 }

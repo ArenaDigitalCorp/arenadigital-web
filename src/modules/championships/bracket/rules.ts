@@ -38,6 +38,7 @@ export interface FormatRules {
 export type LeagueLegs = 1 | 2
 
 export const MAX_RETURN_LEG_ENTRIES = 32
+export const MAX_ROUND_ROBIN_ENTRIES = 45
 
 export function leagueLegs(source: { legs?: unknown } | null | undefined): LeagueLegs {
   return source?.legs === 2 ? 2 : 1
