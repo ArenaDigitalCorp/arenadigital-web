@@ -75,6 +75,7 @@ export interface RecorrenciaResumo {
    * (`mensalista_credito_saldo_recorrencia`).
    */
   creditoVinculado: { atletaId: string; nome: string; valor: number }[]
+  creditoGeradoPorCobranca: Record<string, number>
 }
 
 /** Aggregated view of one responsible athlete for a competência. */
