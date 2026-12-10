@@ -109,7 +109,7 @@ export function MatchCard({
     <div
       id={`match-${match.id}`}
       className={cn(
-        'scroll-mt-24 rounded-lg border bg-white px-3 py-2.5 shadow-sm transition',
+        'min-w-0 scroll-mt-24 rounded-lg border bg-white px-3 py-2.5 shadow-sm transition',
         highlighted ? 'border-amber-400 ring-2 ring-amber-300' : 'border-slate-200',
       )}
     >
@@ -206,7 +206,7 @@ export function GroupBlock({
       {sections.map(section => section.matches.length > 0 && (
         <div key={section.title ?? 'all'} className="space-y-3">
           {section.title && <h4 className="text-sm font-semibold text-arena-navy-800">{section.title}</h4>}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {section.matches.map(match => (
               <MatchCard key={match.id} competition={competition} match={match} highlighted={highlightId === match.id} actions={actions} showPhase />
             ))}
@@ -333,7 +333,7 @@ export function Podium({ competition }: { competition: CategoryCompetition }) {
   return (
     <div className="space-y-3">
       {withoutChampion && <p className="text-sm font-medium text-arena-navy-800/70">{NO_CHAMPION_NOTE}</p>}
-      <ol className="grid gap-4 sm:grid-cols-3">
+      <ol className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {competition.podium.map(item => {
           const Icon = item.place === 1 ? Trophy : Medal
           return (

@@ -419,7 +419,7 @@ function MatchList({
       {matches.length === 0 ? (
         <p className="text-sm text-arena-navy-800/60">{empty}</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {matches.map(match => (
             <MatchCard key={match.id} competition={competition} match={match} highlighted={highlightId === match.id} actions={actions} showPhase />
           ))}
@@ -442,9 +442,9 @@ function OverallView({ competition }: { competition: CategoryCompetition }) {
       </Section>
       {competition.groups.length > 0 && (
         <Section title={competition.category.format === 'round_robin' ? 'Classificação final' : 'Classificação dos grupos'}>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {competition.groups.map(group => (
-              <div key={group.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+              <div key={group.id} className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-4">
                 <h3 className="text-base font-bold text-arena-navy-800">{groupTitle(competition, group)}</h3>
                 <StandingsTable group={group} />
               </div>
