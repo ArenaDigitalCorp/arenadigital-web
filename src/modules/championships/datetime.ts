@@ -38,6 +38,31 @@ export function instantToLocalInput(value: string | null | undefined): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
 }
 
+export function splitLocalInput(value: string | null | undefined): { date: string; time: string } {
+  const [date = '', time = ''] = (value ?? '').split('T')
+  return { date, time }
+}
+
+export function joinLocalInput(date: string, time: string): string {
+  return date || time ? `${date}T${time}` : ''
+}
+
+export function localInputIssue(value: string | null | undefined, subject: string): string | null {
+  const { date, time } = splitLocalInput(value)
+  if (!date && !time) return null
+  if (!date) return `Informe a data ${subject}.`
+  if (!time) return `Informe o horário ${subject}.`
+  return localInputToInstant(value) ? null : `Data ${subject} inválida.`
+}
+
+export function localDayStart(day: string | null | undefined): string | null {
+  return localInputToInstant(`${day ?? ''}T00:00`)
+}
+
+export function localDayEnd(day: string | null | undefined): string | null {
+  return localInputToInstant(`${day ?? ''}T23:59`) ? `${day}T23:59:59${OFFSET}` : null
+}
+
 export function formatChampionshipDate(value: string | null | undefined): string {
   if (!value) return '—'
   const date = new Date(value)
@@ -48,6 +73,14 @@ export function formatChampionshipDateTime(value: string | null | undefined): st
   if (!value) return '—'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '—' : dateTimeFormatter.format(date).replace(',', ' às')
+}
+
+export function formatRegistrationOpening(value: string | null | undefined): string {
+  return instantToLocalInput(value).endsWith('T00:00') ? formatChampionshipDate(value) : formatChampionshipDateTime(value)
+}
+
+export function formatRegistrationClosing(value: string | null | undefined): string {
+  return instantToLocalInput(value).endsWith('T23:59') ? formatChampionshipDate(value) : formatChampionshipDateTime(value)
 }
 
 export function formatChampionshipPeriod(start: string | null | undefined, end: string | null | undefined): string {

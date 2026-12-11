@@ -122,10 +122,56 @@ test('dates are formatted in Brasília time', () => {
   assert.equal(datetime.formatChampionshipPeriod(null, '2027-02-22T22:00:00Z'), 'Até 22/02/2027')
 })
 
+test('date and time travel in separate inputs through one converter', () => {
+  assert.deepEqual(plain(datetime.splitLocalInput('2027-02-20T09:00')), { date: '2027-02-20', time: '09:00' })
+  assert.deepEqual(plain(datetime.splitLocalInput('')), { date: '', time: '' })
+  assert.deepEqual(plain(datetime.splitLocalInput(null)), { date: '', time: '' })
+  assert.equal(datetime.joinLocalInput('2027-02-20', '09:00'), '2027-02-20T09:00')
+  assert.equal(datetime.joinLocalInput('', ''), '')
+  assert.equal(datetime.joinLocalInput('2027-02-20', ''), '2027-02-20T')
+  assert.equal(datetime.joinLocalInput('', '09:00'), 'T09:00')
+
+  const saved = datetime.instantToLocalInput('2027-02-20T12:00:00+00:00')
+  const { date, time } = datetime.splitLocalInput(saved)
+  assert.equal(datetime.localInputToInstant(datetime.joinLocalInput(date, time)), '2027-02-20T09:00:00-03:00')
+  assert.equal(datetime.localInputToInstant(datetime.joinLocalInput(date, '10:30')), '2027-02-20T10:30:00-03:00')
+  assert.equal(datetime.localInputToInstant(datetime.joinLocalInput('2027-02-22', time)), '2027-02-22T09:00:00-03:00')
+
+  assert.equal(datetime.localInputIssue('', 'de início'), null)
+  assert.equal(datetime.localInputIssue('2027-02-20T09:00', 'de início'), null)
+  assert.equal(datetime.localInputIssue('2027-02-20T', 'de início'), 'Informe o horário de início.')
+  assert.equal(datetime.localInputIssue('T09:00', 'de término'), 'Informe a data de término.')
+  assert.equal(datetime.localInputIssue('2027-02-30T09:00', 'de início'), 'Data de início inválida.')
+})
+
+test('registration days cover the whole day in Brasília', () => {
+  const opens = datetime.localDayStart('2027-02-10')
+  const closes = datetime.localDayEnd('2027-02-10')
+  assert.equal(opens, '2027-02-10T00:00:00-03:00')
+  assert.equal(closes, '2027-02-10T23:59:59-03:00')
+  assert.equal(datetime.localDayStart(''), null)
+  assert.equal(datetime.localDayEnd(''), null)
+  assert.equal(datetime.localDayEnd(null), null)
+  assert.equal(datetime.localDayStart('2027-02-30'), null)
+  assert.equal(datetime.localDayEnd('2027-02-30'), null)
+  assert.equal(datetime.localDayEnd('10/02/2027'), null)
+
+  assert.equal(datetime.instantToLocalDate(closes), '2027-02-10')
+  assert.equal(datetime.formatChampionshipDate(closes), '10/02/2027')
+  assert.equal(datetime.formatChampionshipPeriod(opens, closes), '10/02/2027')
+  assert.equal(datetime.formatChampionshipPeriod(opens, datetime.localDayEnd('2027-02-12')), '10/02/2027 a 12/02/2027')
+  assert.equal(datetime.formatRegistrationOpening(opens), '10/02/2027')
+  assert.equal(datetime.formatRegistrationClosing(closes), '10/02/2027')
+  assert.equal(datetime.formatRegistrationOpening('2027-02-10T12:00:00+00:00'), '10/02/2027 às 09:00')
+  assert.equal(datetime.formatRegistrationClosing('2027-01-05T00:00:00+00:00'), '04/01/2027 às 21:00')
+  assert.equal(datetime.formatRegistrationClosing(null), '—')
+})
+
 test('championship drafts normalize blanks to null and validate ranges', () => {
   const draft = { ...payload.emptyChampionshipDraft('Arena X'), name: '  Etapa Verão  ', startsAt: '2027-02-20T09:00', locationKind: 'to_confirm', locationDetails: 'Quadra 3' }
   const result = payload.validateChampionshipDraft(draft)
   assert.equal(result.ok, true)
+  assert.equal(result.payload.ends_at, null)
   assert.equal(result.payload.name, 'Etapa Verão')
   assert.equal(result.payload.description, null)
   assert.equal(result.payload.organizer_display_name, 'Arena X')
@@ -135,6 +181,11 @@ test('championship drafts normalize blanks to null and validate ranges', () => {
 
   assert.deepEqual(plain(payload.validateChampionshipDraft({ ...draft, name: ' ' })), { ok: false, error: 'Informe o nome do campeonato.' })
   assert.equal(payload.validateChampionshipDraft({ ...draft, endsAt: '2027-02-19T09:00' }).error, 'A data de término deve ser posterior ao início.')
+  assert.equal(payload.validateChampionshipDraft({ ...draft, startsAt: '2027-02-20T' }).error, 'Informe o horário de início.')
+  assert.equal(payload.validateChampionshipDraft({ ...draft, startsAt: 'T09:00' }).error, 'Informe a data de início.')
+  assert.equal(payload.validateChampionshipDraft({ ...draft, endsAt: '2027-02-21T' }).error, 'Informe o horário de término.')
+  assert.equal(payload.validateChampionshipDraft({ ...draft, endsAt: 'T18:00' }).error, 'Informe a data de término.')
+  assert.equal(payload.validateChampionshipDraft({ ...draft, endsAt: '2027-02-20T18:00' }).payload.ends_at, '2027-02-20T18:00:00-03:00')
   assert.equal(payload.validateChampionshipDraft({ ...draft, maxEntriesPerAthlete: '21' }).ok, false)
   assert.equal(payload.validateChampionshipDraft({ ...draft, maxEntriesPerAthlete: 'dois' }).ok, false)
   assert.equal(payload.validateChampionshipDraft({ ...draft, contactEmail: 'sem-arroba' }).error, 'E-mail de contato inválido.')
@@ -202,10 +253,69 @@ test('category drafts reject inconsistent rules', () => {
   assert.equal(error({ gamesPerSet: '10' }), 'Os games por set devem estar entre 1 e 9.')
   assert.equal(error({ groupSize: '2' }), 'Cada grupo precisa de 3 a 16 inscrições e de menos classificados que inscrições.')
   assert.equal(error({ groupSize: '4', qualifiersPerGroup: '4' }), 'Cada grupo precisa de 3 a 16 inscrições e de menos classificados que inscrições.')
+  assert.equal(error({ registrationOpensOn: '2027-02-11', registrationClosesOn: '2027-02-10' }), 'O encerramento das inscrições não pode ser antes da abertura.')
+})
+
+test('registration opens at the start of its day and closes at the end of its day', () => {
+  const sameDay = payload.validateCategoryDraft(categoryDraft({ registrationOpensOn: '2027-02-10', registrationClosesOn: '2027-02-10' }))
+  assert.equal(sameDay.ok, true)
+  assert.equal(sameDay.payload.registration_opens_at, '2027-02-10T00:00:00-03:00')
+  assert.equal(sameDay.payload.registration_closes_at, '2027-02-10T23:59:59-03:00')
+
+  const blank = payload.validateCategoryDraft(categoryDraft())
+  assert.equal(blank.payload.registration_opens_at, null)
+  assert.equal(blank.payload.registration_closes_at, null)
+  const invalid = payload.validateCategoryDraft(categoryDraft({ registrationOpensOn: '2027-02-30', registrationClosesOn: 'amanhã' }))
+  assert.equal(invalid.payload.registration_opens_at, null)
+  assert.equal(invalid.payload.registration_closes_at, null)
+  assert.deepEqual(plain(payload.keptRegistrationClocks(categoryDraft({ registrationOpensOn: '2027-02-10' }))), { opens: null, closes: null })
+})
+
+test('saved registration instants stay as they are while their day is unchanged', () => {
+  const saved = {
+    ...savedTeamCategory(),
+    registration_opens_at: '2026-12-07T02:24:06.468867+00:00',
+    registration_closes_at: '2027-01-05T00:00:00+00:00',
+  }
+  const draft = payload.categoryDraftFrom(saved)
+  assert.equal(draft.registrationOpensOn, '2026-12-06')
+  assert.equal(draft.registrationClosesOn, '2027-01-04')
+  const untouched = payload.validateCategoryDraft(draft)
+  assert.equal(untouched.ok, true)
+  assert.equal(untouched.payload.registration_opens_at, saved.registration_opens_at)
+  assert.equal(untouched.payload.registration_closes_at, saved.registration_closes_at)
+  assert.deepEqual(plain(payload.keptRegistrationClocks(draft)), { opens: '23:24', closes: '21:00' })
+
+  const moved = { ...draft, registrationClosesOn: '2027-01-10' }
+  assert.equal(payload.categoryPayload(moved).registration_opens_at, saved.registration_opens_at)
+  assert.equal(payload.categoryPayload(moved).registration_closes_at, '2027-01-10T23:59:59-03:00')
+  assert.deepEqual(plain(payload.keptRegistrationClocks(moved)), { opens: '23:24', closes: null })
+  const movedBack = { ...moved, registrationClosesOn: '2027-01-04' }
+  assert.equal(payload.categoryPayload(movedBack).registration_closes_at, saved.registration_closes_at)
+  const cleared = { ...draft, registrationOpensOn: '' }
+  assert.equal(payload.categoryPayload(cleared).registration_opens_at, null)
+
+  const lateOpening = payload.categoryDraftFrom({ ...savedTeamCategory(), registration_opens_at: '2027-02-21T02:30:00+00:00' })
+  assert.equal(lateOpening.registrationOpensOn, '2027-02-20')
+  const sameDay = payload.validateCategoryDraft({ ...lateOpening, registrationClosesOn: '2027-02-20' })
+  assert.equal(sameDay.ok, true)
+  assert.equal(sameDay.payload.registration_opens_at, '2027-02-21T02:30:00+00:00')
+  assert.equal(sameDay.payload.registration_closes_at, '2027-02-20T23:59:59-03:00')
   assert.equal(
-    error({ registrationOpensAt: '2027-02-10T10:00', registrationClosesAt: '2027-02-10T10:00' }),
-    'O encerramento das inscrições deve ser posterior à abertura.',
+    payload.validateCategoryDraft({ ...lateOpening, registrationClosesOn: '2027-02-19' }).error,
+    'O encerramento das inscrições não pode ser antes da abertura.',
   )
+
+  const wholeDays = payload.categoryDraftFrom({
+    ...savedTeamCategory(),
+    registration_opens_at: '2027-02-10T00:00:00-03:00',
+    registration_closes_at: '2027-02-12T23:59:59-03:00',
+  })
+  assert.equal(wholeDays.registrationOpensOn, '2027-02-10')
+  assert.equal(wholeDays.registrationClosesOn, '2027-02-12')
+  assert.equal(payload.categoryPayload(wholeDays).registration_opens_at, '2027-02-10T00:00:00-03:00')
+  assert.equal(payload.categoryPayload(wholeDays).registration_closes_at, '2027-02-12T23:59:59-03:00')
+  assert.deepEqual(plain(payload.keptRegistrationClocks(wholeDays)), { opens: null, closes: null })
 })
 
 test('team categories carry a size from 3 to 12 and other compositions send none', () => {
@@ -255,7 +365,7 @@ test('saved categories hydrate back into the same payload', () => {
   assert.equal(result.ok, true)
   assert.equal(result.payload.fee, '45.00')
   assert.equal(result.payload.cash_hold_hours, 24)
-  assert.equal(result.payload.registration_closes_at, '2027-02-18T20:00:00-03:00')
+  assert.equal(result.payload.registration_closes_at, '2027-02-18T23:00:00+00:00')
   assert.deepEqual(plain(result.payload.format_config), {
     third_place: true,
     sets_to_win: 2,

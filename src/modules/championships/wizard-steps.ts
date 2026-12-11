@@ -1,5 +1,6 @@
 import type { Circuit } from './circuit-types'
 import { stageStartIssue } from './circuit-view'
+import { localInputIssue, localInputToInstant } from './datetime'
 import type { ChampionshipDraft } from './payload'
 import { draftLastDay, publishTicketingIssues, type TicketingDraft } from './ticketing-draft'
 import type { Championship } from './types'
@@ -52,9 +53,14 @@ export function stepIssues(
     issues.push('Crie ao menos uma categoria competitiva.')
   }
   if (id === 'schedule') {
-    if (!draft.startsAt) issues.push('Informe a data e o horário de início.')
-    if (draft.startsAt && draft.endsAt && draft.endsAt < draft.startsAt) issues.push('A data de término deve ser posterior ao início.')
-    const stageIssue = season && draft.startsAt ? stageStartIssue(draft.startsAt, season) : null
+    const startsAt = localInputToInstant(draft.startsAt)
+    const endsAt = localInputToInstant(draft.endsAt)
+    const startIssue = draft.startsAt ? localInputIssue(draft.startsAt, 'de início') : 'Informe a data e o horário de início.'
+    const endIssue = localInputIssue(draft.endsAt, 'de término')
+    if (startIssue) issues.push(startIssue)
+    if (endIssue) issues.push(endIssue)
+    if (startsAt && endsAt && endsAt < startsAt) issues.push('A data de término deve ser posterior ao início.')
+    const stageIssue = season && startsAt ? stageStartIssue(draft.startsAt, season) : null
     if (stageIssue) issues.push(stageIssue)
     if (draft.locationKind === 'other' && !draft.locationDetails.trim()) issues.push('Informe o endereço do local.')
   }

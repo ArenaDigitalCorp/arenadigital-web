@@ -13,7 +13,7 @@ import { saveChampionshipCategoryAction } from '../actions'
 import { isSecondChanceFormat, MAX_RETURN_LEG_ENTRIES, MAX_ROUND_ROBIN_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, SCORING_PRESETS, type LeagueLegs, type ScoringPreset } from '../bracket/rules'
 import { TEAM_SIZE_MAX, TEAM_SIZE_MIN } from '../composition'
 import { DIVISION_LABEL, formatLabel } from '../labels'
-import { categoryDraftFrom, emptyCategoryDraft, validateCategoryDraft, type CategoryDraft } from '../payload'
+import { categoryDraftFrom, emptyCategoryDraft, keptRegistrationClocks, validateCategoryDraft, type CategoryDraft } from '../payload'
 import { categorySportLocked } from '../registrations'
 import type { Championship, ChampionshipCategory, ChampionshipFormat, Division, SportOption } from '../types'
 import { ChoiceCards, Field, inputClass, selectClass } from './form'
@@ -105,6 +105,7 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
   const formatChoices = stage ? FORMAT_CHOICES.filter(item => STAGE_FORMATS.includes(item.format)) : FORMAT_CHOICES
   const compositionChoices = stage ? COMPOSITION_CHOICES.filter(item => item.value !== 'team') : COMPOSITION_CHOICES
   const change = (patch: Partial<CategoryDraft>) => setDraft(current => ({ ...current, ...patch }))
+  const keptClocks = keptRegistrationClocks(draft)
 
   function chooseCircuitCategory(id: string) {
     const chosen = stage?.categories.find(item => item.id === id)
@@ -320,11 +321,19 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
       )}
 
       <div className="grid gap-5 sm:grid-cols-2 lg:max-w-2xl">
-        <Field label="Abertura das inscrições" htmlFor="category-opens" hint="Em branco: abre na publicação.">
-          <Input id="category-opens" type="datetime-local" value={draft.registrationOpensAt} disabled={saving} onChange={event => change({ registrationOpensAt: event.target.value })} className={inputClass} />
+        <Field
+          label="Abertura das inscrições"
+          htmlFor="category-opens"
+          hint={keptClocks.opens ? `Mantém o horário salvo: abre às ${keptClocks.opens}. Trocando a data, abre no começo do dia.` : 'Abre no começo do dia. Em branco: abre na publicação.'}
+        >
+          <Input id="category-opens" type="date" value={draft.registrationOpensOn} disabled={saving} onChange={event => change({ registrationOpensOn: event.target.value })} className={inputClass} />
         </Field>
-        <Field label="Encerramento das inscrições" htmlFor="category-closes" hint="Em branco: sem prazo final.">
-          <Input id="category-closes" type="datetime-local" value={draft.registrationClosesAt} min={draft.registrationOpensAt || undefined} disabled={saving} onChange={event => change({ registrationClosesAt: event.target.value })} className={inputClass} />
+        <Field
+          label="Encerramento das inscrições"
+          htmlFor="category-closes"
+          hint={keptClocks.closes ? `Mantém o horário salvo: encerra às ${keptClocks.closes}. Trocando a data, vai até o fim do dia.` : 'Aceita inscrições até o fim do dia. Em branco: sem prazo final.'}
+        >
+          <Input id="category-closes" type="date" value={draft.registrationClosesOn} min={draft.registrationOpensOn || undefined} disabled={saving} onChange={event => change({ registrationClosesOn: event.target.value })} className={inputClass} />
         </Field>
       </div>
 
