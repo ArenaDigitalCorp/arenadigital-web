@@ -87,7 +87,7 @@ export function CompetitionPanel({
     if (!selectedId) return
     const startedIn = selectedId
     const hits = new Map<string, Loaded>()
-    const order = categorySearchOrder(categories.map(category => category.id), startedIn)
+    const order = categorySearchOrder(categories, startedIn)
     void findCategoryWithMatch(
       order,
       async id => {
@@ -132,6 +132,7 @@ export function CompetitionPanel({
 
   function stopLinkSearch() {
     linkSearchRef.current?.abort()
+    focusMatchRef.current = null
   }
 
   function openConfirm(kind: 'regenerate' | 'discard') {
@@ -141,6 +142,7 @@ export function CompetitionPanel({
 
   function selectCategory(id: string) {
     stopLinkSearch()
+    setHighlightId(null)
     onCategoryChange(id)
   }
 

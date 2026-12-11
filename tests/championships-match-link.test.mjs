@@ -23,9 +23,17 @@ test('a match link is read only from #match-<uuid>, in lower case', () => {
   assert.equal(link.linkedMatchId(`match-${MATCH}`), null)
 })
 
+const category = (id, draw_status = 'drawn') => ({ id, draw_status })
+
 test('the search starts in the selected category and keeps the order of the others', () => {
-  assert.deepEqual([...link.categorySearchOrder(['a', 'b', 'c'], 'b')], ['b', 'a', 'c'])
-  assert.deepEqual([...link.categorySearchOrder(['a', 'b', 'c'], 'a')], ['a', 'b', 'c'])
+  assert.deepEqual([...link.categorySearchOrder([category('a'), category('b'), category('c')], 'b')], ['b', 'a', 'c'])
+  assert.deepEqual([...link.categorySearchOrder([category('a'), category('b', 'completed'), category('c')], 'a')], ['a', 'b', 'c'])
+})
+
+test('the search skips categories without a draw, including the selected one', () => {
+  assert.deepEqual([...link.categorySearchOrder([category('a'), category('b', 'pending'), category('c')], 'c')], ['c', 'a'])
+  assert.deepEqual([...link.categorySearchOrder([category('a', 'pending'), category('b'), category('c', 'completed')], 'a')], ['b', 'c'])
+  assert.deepEqual([...link.categorySearchOrder([category('a', 'pending'), category('b', 'pending')], 'a')], [])
 })
 
 function lookup(hits, onCall = () => {}) {
@@ -50,6 +58,40 @@ test('a match that is in no category goes through all of them and finds nothing'
   const { calls, hasMatch } = lookup([])
   assert.equal(await link.findCategoryWithMatch(['a', 'b', 'c'], hasMatch, new AbortController().signal), null)
   assert.deepEqual(calls, ['a', 'b', 'c'])
+})
+
+test('a category that fails to load is skipped and the search goes on', async () => {
+  const failures = [
+    async categoryId => {
+      if (categoryId === 'a') throw new Error('rede caiu')
+      return categoryId === 'b'
+    },
+    categoryId => {
+      if (categoryId === 'a') throw new Error('rede caiu')
+      return Promise.resolve(categoryId === 'b')
+    },
+  ]
+  for (const failing of failures) {
+    const calls = []
+    const hasMatch = categoryId => {
+      calls.push(categoryId)
+      return failing(categoryId)
+    }
+    assert.equal(await link.findCategoryWithMatch(['a', 'b', 'c'], hasMatch, new AbortController().signal), 'b')
+    assert.deepEqual(calls, ['a', 'b'])
+  }
+})
+
+test('a failure after cancelling still ends the search with nothing', async () => {
+  const controller = new AbortController()
+  const calls = []
+  const hasMatch = async categoryId => {
+    calls.push(categoryId)
+    controller.abort()
+    throw new Error('rede caiu')
+  }
+  assert.equal(await link.findCategoryWithMatch(['a', 'b'], hasMatch, controller.signal), null)
+  assert.deepEqual(calls, ['a'])
 })
 
 test('a search cancelled before it starts asks nothing', async () => {
