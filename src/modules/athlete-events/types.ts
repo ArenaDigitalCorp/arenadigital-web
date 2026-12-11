@@ -228,6 +228,7 @@ export interface MyRegistration {
     division: Division | null
     sport_name: string | null
     registration_state: CategoryRegistrationState
+    bracket_visible: boolean
   }
   championship: {
     id: string
