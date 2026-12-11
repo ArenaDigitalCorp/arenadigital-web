@@ -23,7 +23,7 @@ export function FinanceTabsNav({ arenaId, resources }: Props) {
 
     return (
         <DashboardTabs
-            className="gap-5 overflow-x-auto pt-12 sm:gap-8 md:pt-0 [&>button]:shrink-0"
+            className="gap-5 overflow-x-auto sm:gap-8 [&>button]:shrink-0"
             value={active}
             onChange={(value) => {
                 const tab = TABS.find((t) => t.key === value);
