@@ -5,7 +5,7 @@ import { DashboardPage, DashboardPageHeader } from '@/components/dashboard/Dashb
 import { Button } from '@/components/ui/button'
 
 export function PublicationsLoading() {
-  return <DashboardPage className="pt-12 md:pt-0">
+  return <DashboardPage>
     <DashboardPageHeader title="Publicações" icon={Megaphone} description="Novidades, horários e jogos da sua arena no aplicativo." />
     <div role="status" aria-label="Carregando publicações" className="space-y-3 motion-safe:animate-pulse">
       <span className="sr-only">Carregando publicações…</span>
@@ -16,7 +16,7 @@ export function PublicationsLoading() {
 }
 
 export function PublicationsError({ reset }: { reset: () => void }) {
-  return <DashboardPage className="pt-12 md:pt-0">
+  return <DashboardPage>
     <DashboardPageHeader title="Publicações" icon={Megaphone} />
     <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-slate-200 bg-white px-5 py-12 text-center">
       <AlertCircle className="size-6 text-slate-400" />

@@ -446,7 +446,7 @@ export function PublicationsManager({
     { value: "go_to_perfil", label: "Ir para perfil" },
   ];
   return (
-    <DashboardPage className="pt-12 md:pt-0">
+    <DashboardPage>
       <DashboardPageHeader
         icon={Megaphone}
         title="Publicações"
