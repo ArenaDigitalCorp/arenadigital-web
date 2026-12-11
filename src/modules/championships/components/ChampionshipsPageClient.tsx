@@ -40,7 +40,10 @@ import { ChampionshipActionsMenu } from './ChampionshipActionsMenu'
 import { ChampionshipStatusBadge, badgeClass } from './ChampionshipStatusBadge'
 import { CircuitStageBadge } from './CircuitStageBadge'
 
-const stickyActions = 'sticky right-0 z-10 pl-4 shadow-[-12px_0_12px_-12px_rgba(15,23,42,0.18)]'
+const pinnedActions =
+  '@min-[44rem]:sticky @min-[44rem]:right-0 @min-[44rem]:z-10 @min-[44rem]:bg-(--actions-bg) @min-[44rem]:shadow-[inset_1px_0_0_var(--color-slate-200),-16px_0_16px_-16px_rgba(15,23,42,0.28)]'
+const cancelledRowBackground = '[--actions-bg:color-mix(in_srgb,var(--color-slate-50)_70%,var(--color-white))]'
+const hoveredRowBackground = 'group-hover:[--actions-bg:color-mix(in_srgb,var(--color-slate-50)_60%,var(--color-white))]'
 const primaryButton = 'bg-arena-button hover:bg-arena-button-hover text-white font-semibold shadow-sm'
 const selectTrigger = 'h-10 w-full border-slate-300'
 
@@ -111,7 +114,7 @@ export function ChampionshipsPageClient({
       id: 'nome',
       title: 'Nome',
       render: item => (
-        <div className="min-w-[240px] leading-tight">
+        <div className="w-64 min-w-full leading-tight">
           <Link
             href={item.status === 'draft' ? `${base}/novo?campeonato=${item.id}` : `${base}/${item.id}`}
             className="line-clamp-2 font-bold text-arena-navy-800 hover:text-arena-button hover:underline"
@@ -121,6 +124,27 @@ export function ChampionshipsPageClient({
           <p className="mt-0.5 text-xs text-arena-navy-800/50">{PLACE_LABEL[item.location_kind]}</p>
           {item.circuit_stage && <CircuitStageBadge arenaId={arenaId} stage={item.circuit_stage} className="mt-1" />}
         </div>
+      ),
+    },
+    {
+      id: 'status',
+      title: 'Status',
+      render: item => (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <ChampionshipStatusBadge
+            status={item.status}
+            startsAt={item.starts_at}
+            registrationState={item.registration_state}
+            archivedAt={item.archived_at}
+            now={now}
+          />
+          {item.blocked_at && (
+            <span title={item.blocked_reason ?? undefined} className={cn(badgeClass, 'gap-1 bg-red-600 text-white')}>
+              <Lock className="h-3 w-3" />
+              Bloqueado
+            </span>
+          )}
+        </span>
       ),
     },
     {
@@ -156,27 +180,6 @@ export function ChampionshipsPageClient({
             </p>
           )}
         </div>
-      ),
-    },
-    {
-      id: 'status',
-      title: 'Status',
-      render: item => (
-        <span className="inline-flex flex-wrap items-center gap-1">
-          <ChampionshipStatusBadge
-            status={item.status}
-            startsAt={item.starts_at}
-            registrationState={item.registration_state}
-            archivedAt={item.archived_at}
-            now={now}
-          />
-          {item.blocked_at && (
-            <span title={item.blocked_reason ?? undefined} className={cn(badgeClass, 'gap-1 bg-red-600 text-white')}>
-              <Lock className="h-3 w-3" />
-              Bloqueado
-            </span>
-          )}
-        </span>
       ),
     },
     {
@@ -271,7 +274,7 @@ export function ChampionshipsPageClient({
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="@container overflow-x-auto">
                 <table className={arenaDataTable.table}>
                   <thead>
                     <tr className={arenaDataTable.theadRow}>
@@ -286,7 +289,7 @@ export function ChampionshipsPageClient({
                           />
                         </th>
                       ))}
-                      <th className={cn(arenaDataTable.thRight, stickyActions, 'bg-white')}>Ações</th>
+                      <th className={cn(arenaDataTable.thRight, pinnedActions, '[--actions-bg:var(--color-white)]')}>Ações</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -313,8 +316,9 @@ export function ChampionshipsPageClient({
                           <td
                             className={cn(
                               arenaDataTable.tdRight,
-                              stickyActions,
-                              item.status === 'cancelled' ? 'bg-slate-50' : 'bg-white group-hover:bg-slate-50',
+                              pinnedActions,
+                              item.status === 'cancelled' ? cancelledRowBackground : '[--actions-bg:var(--color-white)]',
+                              hoveredRowBackground,
                             )}
                           >
                             <div className="flex items-center justify-end gap-1">
