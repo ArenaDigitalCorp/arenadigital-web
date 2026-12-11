@@ -108,6 +108,7 @@ export function MatchCard({
   return (
     <div
       id={`match-${match.id}`}
+      tabIndex={highlighted ? -1 : undefined}
       className={cn(
         'min-w-0 scroll-mt-24 rounded-lg border bg-white px-3 py-2.5 shadow-sm transition',
         highlighted ? 'border-amber-400 ring-2 ring-amber-300' : 'border-slate-200',
