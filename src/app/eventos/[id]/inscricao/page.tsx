@@ -49,8 +49,11 @@ export default async function RegistrationPage({ params, searchParams }: PagePro
   const activeRegistration = category ? registrations.find(item => item.category.id === category.id && isActiveRegistration(item)) : undefined
   const openCategories = championship.status === 'published' ? championship.categories.filter(item => item.registration_state === 'open') : []
 
+  const cancelled = championship.status === 'cancelled'
   let content: ReactNode
-  if (!category) {
+  if (cancelled) {
+    content = <Notice championshipId={championship.id}>Este campeonato foi cancelado.</Notice>
+  } else if (!category) {
     content = openCategories.length ? (
       <div className={cn(cardClass, 'space-y-4 p-6')}>
         <p className="text-sm font-semibold text-arena-navy-800">Escolha a categoria</p>
@@ -96,7 +99,7 @@ export default async function RegistrationPage({ params, searchParams }: PagePro
         <h1 className="font-heading text-2xl font-bold text-arena-navy-800 sm:text-3xl">Inscrição</h1>
         <p className={mutedText}>Confira a categoria e confirme sua participação.</p>
       </div>
-      {championship.final_eligibility && !activeRegistration && (
+      {championship.final_eligibility && !activeRegistration && !cancelled && (
         <FinalEligibilityNotice
           eligibility={championship.final_eligibility}
           hasDouble={hasDoubleCategory(championship.categories)}

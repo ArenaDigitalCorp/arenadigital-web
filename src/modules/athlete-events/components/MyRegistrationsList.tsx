@@ -21,7 +21,7 @@ import { paymentDisplayStatus } from '@/modules/championships/registrations'
 import { formatCents } from '@/modules/championships/ticket-fee'
 import { cancelRegistrationAction } from '../actions'
 import { formatShortPeriod, splitRegistrations } from '../format'
-import { EVENTS_HOME, bracketPath, championshipPath, paymentPath, registrationBracketLinkVisible, ticketOrderPaymentPath } from '../paths'
+import { EVENTS_HOME, championshipPath, paymentPath, registrationBracketPath, ticketOrderPaymentPath } from '../paths'
 import { onlinePaymentAvailable } from '../payment-phase'
 import {
   TICKET_ORDER_STATUS_CLASS,
@@ -118,7 +118,7 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
   const status = registration.status === 'pending_payment' && !active ? 'expired' : registration.status
   const payment = paymentDisplayStatus({ ...registration, status }, now)
   const place = [formatShortPeriod(championship.starts_at, championship.ends_at), championship.arena_name].filter(Boolean).join(' · ')
-  const drawVisible = registrationBracketLinkVisible(championship.status)
+  const bracketHref = registrationBracketPath(registration)
 
   return (
     <li className="flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm sm:flex-row">
@@ -181,8 +181,8 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
           <CancelPanel registration={registration} onClose={() => setCancelling(false)} />
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {drawVisible && (
-              <Link href={bracketPath(championship.id, category.id)} className={linkAction}>
+            {bracketHref && (
+              <Link href={bracketHref} className={linkAction}>
                 Ver chave
               </Link>
             )}
