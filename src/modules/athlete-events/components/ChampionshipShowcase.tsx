@@ -29,12 +29,12 @@ export function ChampionshipShowcase({ items, now, error }: { items: PublicChamp
   const sports = useMemo(() => showcaseSports(items), [items])
   const cities = useMemo(() => showcaseCities(items), [items])
   const filtering = hasShowcaseFilters(filters)
-  const { happening, upcoming, finished } = useMemo(
+  const { happening, upcoming, finished, cancelled } = useMemo(
     () => splitShowcase(items.filter(item => matchesShowcase(item, filters, today)), now),
     [items, filters, today, now],
   )
   const setFilter = <K extends keyof ShowcaseFilters>(key: K, value: ShowcaseFilters[K]) => setFilters(current => ({ ...current, [key]: value }))
-  const empty = happening.length + upcoming.length + finished.length === 0
+  const empty = happening.length + upcoming.length + finished.length + cancelled.length === 0
 
   return (
     <div className="space-y-8 pb-12">
@@ -139,6 +139,16 @@ export function ChampionshipShowcase({ items, now, error }: { items: PublicChamp
                 </h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {finished.map(item => (
+                    <ChampionshipCard key={item.id} championship={item} compact />
+                  ))}
+                </div>
+              </section>
+            )}
+            {cancelled.length > 0 && (
+              <section>
+                <h2 className={sectionTitle}>Cancelados ({cancelled.length})</h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {cancelled.map(item => (
                     <ChampionshipCard key={item.id} championship={item} compact />
                   ))}
                 </div>

@@ -76,9 +76,11 @@ export function splitShowcase(items: PublicChampionshipListItem[], now = Date.no
   const happening: PublicChampionshipListItem[] = []
   const upcoming: PublicChampionshipListItem[] = []
   const finished: PublicChampionshipListItem[] = []
+  const cancelled: PublicChampionshipListItem[] = []
   for (const item of items) {
     const situation = championshipSituation(item, now)
-    if (situation === 'finished') finished.push(item)
+    if (situation === 'cancelled') cancelled.push(item)
+    else if (situation === 'finished') finished.push(item)
     else if (situation === 'in_progress') happening.push(item)
     else upcoming.push(item)
   }
@@ -86,5 +88,6 @@ export function splitShowcase(items: PublicChampionshipListItem[], now = Date.no
     happening: happening.sort(byStart),
     upcoming: upcoming.sort(byStart),
     finished: finished.sort((a, b) => (b.ends_at ?? b.starts_at ?? '').localeCompare(a.ends_at ?? a.starts_at ?? '')),
+    cancelled: cancelled.sort(byStart),
   }
 }
