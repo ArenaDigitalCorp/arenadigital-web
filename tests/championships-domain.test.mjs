@@ -265,9 +265,10 @@ test('registration opens at the start of its day and closes at the end of its da
   const blank = payload.validateCategoryDraft(categoryDraft())
   assert.equal(blank.payload.registration_opens_at, null)
   assert.equal(blank.payload.registration_closes_at, null)
-  const invalid = payload.validateCategoryDraft(categoryDraft({ registrationOpensOn: '2027-02-30', registrationClosesOn: 'amanhã' }))
-  assert.equal(invalid.payload.registration_opens_at, null)
-  assert.equal(invalid.payload.registration_closes_at, null)
+  const invalid = overrides => payload.validateCategoryDraft(categoryDraft(overrides))
+  assert.deepEqual(plain(invalid({ registrationOpensOn: '2027-02-30' })), { ok: false, error: 'Data de abertura das inscrições inválida.' })
+  assert.deepEqual(plain(invalid({ registrationClosesOn: 'amanhã' })), { ok: false, error: 'Data de encerramento das inscrições inválida.' })
+  assert.equal(invalid({ registrationOpensOn: '2027-02-30', registrationClosesOn: 'amanhã' }).error, 'Data de abertura das inscrições inválida.')
   assert.deepEqual(plain(payload.keptRegistrationClocks(categoryDraft({ registrationOpensOn: '2027-02-10' }))), { opens: null, closes: null })
 })
 

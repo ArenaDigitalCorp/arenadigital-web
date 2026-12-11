@@ -60,6 +60,7 @@ export function DateTimeFields({
   className?: string
 }) {
   const { date, time } = splitLocalInput(value)
+  const hintId = hint ? `${id}-hint` : undefined
   return (
     <div className={cn('space-y-1.5', className)}>
       <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-end gap-3 sm:max-w-md">
@@ -71,6 +72,7 @@ export function DateTimeFields({
             min={minDate || undefined}
             max={maxDate || undefined}
             disabled={disabled}
+            aria-describedby={hintId}
             onChange={event => onChange(joinLocalInput(event.target.value, time))}
             className={inputClass}
           />
@@ -81,12 +83,17 @@ export function DateTimeFields({
             type="time"
             value={time}
             disabled={disabled}
+            aria-describedby={hintId}
             onChange={event => onChange(joinLocalInput(date, event.target.value))}
             className={cn(inputClass, 'font-mono')}
           />
         </Field>
       </div>
-      {hint && <p className="text-xs text-arena-navy-800/60">{hint}</p>}
+      {hint && (
+        <p id={hintId} className="text-xs text-arena-navy-800/60">
+          {hint}
+        </p>
+      )}
     </div>
   )
 }
