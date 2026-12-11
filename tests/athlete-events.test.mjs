@@ -352,7 +352,23 @@ test('showcase splits happening, upcoming and recent results', () => {
   assert.deepEqual(plain(split.happening.map(item => item.id)), ['running', 'live'])
   assert.deepEqual(plain(split.upcoming.map(item => item.id)), ['soon', 'later'])
   assert.deepEqual(plain(split.finished.map(item => item.id)), ['recent', 'old'])
+  assert.deepEqual(plain(split.cancelled), [])
   assert.deepEqual(plain(showcase.showcaseCities([listItem(), listItem({ arena: { name: 'B', city: 'Blumenau', uf: 'SC' } }), listItem({ arena: { name: 'C', city: null } })])), ['Blumenau/SC', 'Florianópolis/SC'])
+})
+
+test('cancelled championships go to their own group, by start date, whatever their dates', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z')
+  const items = [
+    listItem({ id: 'cancelled-later', status: 'cancelled', registration_state: 'closed', starts_at: '2026-12-20T12:00:00Z', ends_at: null }),
+    listItem({ id: 'cancelled-today', status: 'cancelled', registration_state: 'closed', starts_at: '2026-12-06T10:00:00Z', ends_at: null }),
+    listItem({ id: 'cancelled-running', status: 'cancelled', registration_state: 'closed', starts_at: '2026-12-04T12:00:00Z', ends_at: '2026-12-08T12:00:00Z' }),
+    listItem({ id: 'soon', starts_at: '2026-12-10T12:00:00Z' }),
+  ]
+  const split = showcase.splitShowcase(items, now)
+  assert.deepEqual(plain(split.cancelled.map(item => item.id)), ['cancelled-running', 'cancelled-today', 'cancelled-later'])
+  assert.deepEqual(plain(split.upcoming.map(item => item.id)), ['soon'])
+  assert.deepEqual(plain(split.happening), [])
+  assert.deepEqual(plain(split.finished), [])
 })
 
 test('a pending registration stays active only while its hold lasts', () => {
