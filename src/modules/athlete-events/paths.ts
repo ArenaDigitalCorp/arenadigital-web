@@ -1,3 +1,4 @@
+import type { ChampionshipStatus } from '@/modules/championships/types'
 import type { ChampionshipNotification } from './types'
 
 export const EVENTS_HOME = '/eventos'
@@ -91,6 +92,10 @@ export function circuitPath(circuitId: string, tab: PublicCircuitTab = 'ranking'
 export function registrationPath(championshipId: string, categoryId?: string | null) {
   const base = `${EVENTS_HOME}/${championshipId}/inscricao`
   return categoryId ? `${base}?categoria=${encodeURIComponent(categoryId)}` : base
+}
+
+export function registrationBracketLinkVisible(status: ChampionshipStatus): boolean {
+  return status === 'in_progress' || status === 'finished'
 }
 
 export function bracketPath(championshipId: string, categoryId?: string | null) {

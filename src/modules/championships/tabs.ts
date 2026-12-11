@@ -37,6 +37,16 @@ export const CHAMPIONSHIP_TAB_LABEL: Record<ChampionshipTab, string> = {
 type TabSource = Pick<Championship, 'status' | 'categories' | 'registrations'> &
   Partial<Pick<Championship, 'ticketing_enabled' | 'tickets_for_registrants' | 'ticketing'>>
 
+export const TAB_STRIP_GUTTER = 16
+
+export function tabStripScrollLeft(strip: { scrollLeft: number; width: number }, tab: { left: number; width: number }): number {
+  const start = Math.max(0, tab.left - TAB_STRIP_GUTTER)
+  const end = tab.left + tab.width + TAB_STRIP_GUTTER
+  if (start < strip.scrollLeft) return start
+  if (end > strip.scrollLeft + strip.width) return Math.min(start, end - strip.width)
+  return strip.scrollLeft
+}
+
 export function championshipTabFrom(value: unknown): ChampionshipTab {
   return typeof value === 'string' && (CHAMPIONSHIP_TABS as readonly string[]).includes(value) ? (value as ChampionshipTab) : 'visao-geral'
 }

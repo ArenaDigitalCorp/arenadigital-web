@@ -120,6 +120,11 @@ test('auth links carry a sanitized next and notice code', () => {
   assert.equal(paths.isSignInNotice('constructor'), false)
 })
 
+test('my registrations link to the bracket only while the event runs or after it ends', () => {
+  const visible = ['draft', 'published', 'in_progress', 'finished', 'cancelled'].filter(paths.registrationBracketLinkVisible)
+  assert.deepEqual(visible, ['in_progress', 'finished'])
+})
+
 test('singleParam and isUuid read route input defensively', () => {
   assert.equal(paths.singleParam(undefined), null)
   assert.equal(paths.singleParam('  '), null)

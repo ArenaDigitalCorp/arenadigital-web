@@ -32,6 +32,7 @@ export function DashboardTabs<TValue extends string>({
           <button
             key={tab.value}
             type="button"
+            data-active={active || undefined}
             onClick={() => onChange?.(tab.value)}
             className={cn(
               'relative pb-4 text-sm font-bold transition-colors',

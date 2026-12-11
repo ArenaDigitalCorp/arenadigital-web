@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Ellipsis, ExternalLink, Pencil } from 'lucide-react'
@@ -14,7 +14,7 @@ import type { ChampionshipCatalog } from '../catalog'
 import { formatChampionshipDateTime, formatChampionshipPeriod } from '../datetime'
 import { menuItems } from '../lifecycle'
 import type { NextStepTarget } from '../overview'
-import { championshipTabs, visibleTab, type ChampionshipTab } from '../tabs'
+import { championshipTabs, tabStripScrollLeft, visibleTab, type ChampionshipTab } from '../tabs'
 import type { Championship } from '../types'
 import { CategoryManager } from './CategoryManager'
 import { ChampionshipActionsMenu } from './ChampionshipActionsMenu'
@@ -52,8 +52,20 @@ export function ChampionshipDetail({
   const tabs = useMemo(() => championshipTabs(championship), [championship])
   const visibleTabs = useMemo(() => new Set(tabs.map(item => item.value)), [tabs])
   const tab = visibleTab(requestedTab, championship)
+  const tabStripRef = useRef<HTMLDivElement>(null)
+  const tabStripPlaced = useRef(false)
   const headerActions = menuItems(championship, { includeManage: false })
   const wizardHref = `${base}/novo?campeonato=${championship.id}`
+
+  useEffect(() => {
+    const strip = tabStripRef.current
+    const active = strip?.querySelector<HTMLElement>('[data-active]')
+    const animate = tabStripPlaced.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    tabStripPlaced.current = true
+    if (!strip || !active) return
+    const left = tabStripScrollLeft({ scrollLeft: strip.scrollLeft, width: strip.clientWidth }, { left: active.offsetLeft, width: active.offsetWidth })
+    if (left !== strip.scrollLeft) strip.scrollTo({ left, behavior: animate ? 'smooth' : 'auto' })
+  }, [tab, tabs])
 
   function selectTab(next: ChampionshipTab) {
     setRequestedTab(next)
@@ -137,7 +149,7 @@ export function ChampionshipDetail({
         </div>
       )}
 
-      <div className="overflow-x-auto">
+      <div ref={tabStripRef} className="relative overflow-x-auto">
         <DashboardTabs className="min-w-max" value={tab} onChange={selectTab} tabs={tabs} />
       </div>
 
