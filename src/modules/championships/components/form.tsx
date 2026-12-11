@@ -3,8 +3,10 @@
 import type { ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
+import { joinLocalInput, splitLocalInput } from '../datetime'
 
 export const inputClass = 'h-11 rounded-lg border-arena-navy-800/15'
 export const selectClass = 'h-11 w-full rounded-lg border border-arena-navy-800/15 bg-white px-3 text-sm text-arena-navy-800 disabled:cursor-not-allowed disabled:opacity-60'
@@ -29,6 +31,61 @@ export function Field({
         {label}
       </Label>
       {children}
+      {hint && <p className="text-xs text-arena-navy-800/60">{hint}</p>}
+    </div>
+  )
+}
+
+export function DateTimeFields({
+  id,
+  value,
+  onChange,
+  dateLabel,
+  timeLabel,
+  minDate,
+  maxDate,
+  hint,
+  disabled,
+  className,
+}: {
+  id: string
+  value: string
+  onChange: (value: string) => void
+  dateLabel: string
+  timeLabel: string
+  minDate?: string
+  maxDate?: string
+  hint?: ReactNode
+  disabled?: boolean
+  className?: string
+}) {
+  const { date, time } = splitLocalInput(value)
+  return (
+    <div className={cn('space-y-1.5', className)}>
+      <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-end gap-3 sm:max-w-md">
+        <Field label={dateLabel} htmlFor={`${id}-date`}>
+          <Input
+            id={`${id}-date`}
+            type="date"
+            value={date}
+            min={minDate || undefined}
+            max={maxDate || undefined}
+            disabled={disabled}
+            onChange={event => onChange(joinLocalInput(event.target.value, time))}
+            className={inputClass}
+          />
+        </Field>
+        <Field label={timeLabel} htmlFor={`${id}-time`} className="[&>label]:whitespace-nowrap">
+          <Input
+            id={`${id}-time`}
+            type="time"
+            value={time}
+            disabled={disabled}
+            onChange={event => onChange(joinLocalInput(date, event.target.value))}
+            className={cn(inputClass, 'font-mono')}
+          />
+        </Field>
+      </div>
       {hint && <p className="text-xs text-arena-navy-800/60">{hint}</p>}
     </div>
   )

@@ -77,6 +77,8 @@ test('stage day follows Brasília even when UTC already turned the day', () => {
 
 test('stage start must be filled and fall inside the season, both edges included', () => {
   assert.equal(view.stageStartIssue('', season), 'Informe a data e o horário da etapa.')
+  assert.equal(view.stageStartIssue('2027-03-10T', season), 'Informe o horário da etapa.')
+  assert.equal(view.stageStartIssue('T09:00', season), 'Informe a data da etapa.')
   assert.equal(view.stageStartIssue('2027-02-28T23:30', season), 'A etapa precisa acontecer dentro da temporada (01/03/2027 a 30/11/2027).')
   assert.equal(view.stageStartIssue('2027-12-01T00:00', season), 'A etapa precisa acontecer dentro da temporada (01/03/2027 a 30/11/2027).')
   assert.equal(view.stageStartIssue('2027-03-01T00:00', season), null)
@@ -91,6 +93,8 @@ test('wizard steps check the season only for circuit stages', () => {
   ])
   assert.deepEqual(plain(steps.stepIssues('basic', wizardDraft({ startsAt: '' }), null, null, season)), ['Informe a data e o horário da etapa.'])
   assert.deepEqual(plain(steps.stepIssues('schedule', wizardDraft({ startsAt: '' }), null, null, season)), ['Informe a data e o horário de início.'])
+  assert.deepEqual(plain(steps.stepIssues('basic', wizardDraft({ startsAt: '2027-03-10T' }), null, null, season)), ['Informe o horário da etapa.'])
+  assert.deepEqual(plain(steps.stepIssues('schedule', wizardDraft({ startsAt: '2027-03-10T' }), null, null, season)), ['Informe o horário de início.'])
   assert.deepEqual(plain(steps.stepIssues('schedule', outside, null, null, season)), [
     'A etapa precisa acontecer dentro da temporada (01/03/2027 a 30/11/2027).',
   ])

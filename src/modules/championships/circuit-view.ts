@@ -1,4 +1,4 @@
-import { instantToLocalInput } from './datetime'
+import { instantToLocalInput, localInputIssue } from './datetime'
 import type { ConfirmCopy } from './lifecycle'
 import type { CircuitLifecycleAction } from './circuit-payload'
 import type {
@@ -236,6 +236,8 @@ export function rankingCell(result: Pick<CircuitRankingResult, 'placement' | 'pl
 
 export function stageStartIssue(startsAtLocal: string, circuit: Pick<Circuit, 'season_starts_on' | 'season_ends_on'>): string | null {
   if (!startsAtLocal) return 'Informe a data e o horário da etapa.'
+  const issue = localInputIssue(startsAtLocal, 'da etapa')
+  if (issue) return issue
   const day = startsAtLocal.slice(0, 10)
   if (day < circuit.season_starts_on || day > circuit.season_ends_on) {
     return `A etapa precisa acontecer dentro da temporada (${seasonLabel(circuit)}).`

@@ -57,6 +57,11 @@ test('categories step ignores archived categories', () => {
 test('schedule step needs a start, an end after it and an address for other places', () => {
   assert.deepEqual(plain(steps.stepIssues('schedule', draft(), null)), [])
   assert.deepEqual(plain(steps.stepIssues('schedule', draft({ startsAt: '', endsAt: '' }), null)), ['Informe a data e o horário de início.'])
+  assert.deepEqual(plain(steps.stepIssues('schedule', draft({ startsAt: '2027-01-10T', endsAt: '' }), null)), ['Informe o horário de início.'])
+  assert.deepEqual(plain(steps.stepIssues('schedule', draft({ startsAt: 'T09:00', endsAt: '' }), null)), ['Informe a data de início.'])
+  assert.deepEqual(plain(steps.stepIssues('schedule', draft({ startsAt: '2027-01-10T09:00', endsAt: 'T18:00' }), null)), ['Informe a data de término.'])
+  assert.deepEqual(plain(steps.stepIssues('schedule', draft({ startsAt: '2027-01-10T09:00', endsAt: '2027-01-10T08:00' }), null)), ['A data de término deve ser posterior ao início.'])
+  assert.deepEqual(plain(steps.stepIssues('schedule', draft({ startsAt: '2027-01-10T09:00', endsAt: '2027-01-10T18:00' }), null)), [])
   assert.deepEqual(plain(steps.stepIssues('schedule', draft({ endsAt: '2027-01-09T09:00' }), null)), ['A data de término deve ser posterior ao início.'])
   assert.deepEqual(plain(steps.stepIssues('schedule', draft({ locationKind: 'other', locationDetails: ' ' }), null)), ['Informe o endereço do local.'])
 })
