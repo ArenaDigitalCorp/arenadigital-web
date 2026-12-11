@@ -279,7 +279,7 @@ export function ChampionshipsPageClient({
                   <thead>
                     <tr className={arenaDataTable.theadRow}>
                       {columns.map(column => (
-                        <th key={column.id} className={arenaDataTable.th}>
+                        <th key={column.id} className={cn(arenaDataTable.th, 'first:pl-4')}>
                           <SortButton
                             column={column}
                             query={query}
@@ -289,7 +289,7 @@ export function ChampionshipsPageClient({
                           />
                         </th>
                       ))}
-                      <th className={cn(arenaDataTable.thRight, pinnedActions, '[--actions-bg:var(--color-white)]')}>Ações</th>
+                      <th className={cn(arenaDataTable.thRight, 'pr-4', pinnedActions, '[--actions-bg:var(--color-white)]')}>Ações</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -309,13 +309,14 @@ export function ChampionshipsPageClient({
                           className={cn('group', arenaDataTable.tbodyRow, item.status === 'cancelled' && 'bg-slate-50/70 text-arena-navy-800/60')}
                         >
                           {columns.map(column => (
-                            <td key={column.id} className={arenaDataTable.td}>
+                            <td key={column.id} className={cn(arenaDataTable.td, 'first:pl-4')}>
                               {column.render(item)}
                             </td>
                           ))}
                           <td
                             className={cn(
                               arenaDataTable.tdRight,
+                              'pr-4',
                               pinnedActions,
                               item.status === 'cancelled' ? cancelledRowBackground : '[--actions-bg:var(--color-white)]',
                               hoveredRowBackground,
