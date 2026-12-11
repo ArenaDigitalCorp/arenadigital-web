@@ -1,5 +1,5 @@
-import type { ChampionshipStatus } from '@/modules/championships/types'
-import type { ChampionshipNotification } from './types'
+import type { ChampionshipStatus, DrawStatus } from '@/modules/championships/types'
+import type { ChampionshipNotification, MyRegistration } from './types'
 
 export const EVENTS_HOME = '/eventos'
 export const EVENTS_SIGN_IN = '/eventos/entrar'
@@ -94,13 +94,22 @@ export function registrationPath(championshipId: string, categoryId?: string | n
   return categoryId ? `${base}?categoria=${encodeURIComponent(categoryId)}` : base
 }
 
-export function registrationBracketLinkVisible(status: ChampionshipStatus): boolean {
-  return status === 'in_progress' || status === 'finished'
-}
-
 export function bracketPath(championshipId: string, categoryId?: string | null) {
   const base = `${EVENTS_HOME}/${championshipId}/chave`
   return categoryId ? `${base}?categoria=${encodeURIComponent(categoryId)}` : base
+}
+
+const PUBLIC_BRACKET_STATUSES: ReadonlySet<ChampionshipStatus> = new Set(['published', 'in_progress', 'finished'])
+
+export function publicBracketVisible(status: ChampionshipStatus, category: { draw_status: DrawStatus }): boolean {
+  return PUBLIC_BRACKET_STATUSES.has(status) && category.draw_status !== 'pending'
+}
+
+export function registrationBracketPath(registration: {
+  championship: Pick<MyRegistration['championship'], 'id'>
+  category: Pick<MyRegistration['category'], 'id' | 'bracket_visible'>
+}): string | null {
+  return registration.category.bracket_visible === true ? bracketPath(registration.championship.id, registration.category.id) : null
 }
 
 export function paymentPath(registrationId: string) {

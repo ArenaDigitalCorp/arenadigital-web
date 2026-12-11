@@ -29,7 +29,8 @@ import {
   registrationsForChampionship,
 } from '@/modules/athlete-events/format'
 import { stageCircuitLabel } from '@/modules/athlete-events/circuit-showcase'
-import { EVENTS_HOME, EVENTS_MY_REGISTRATIONS, circuitPath, isUuid, registrationPath } from '@/modules/athlete-events/paths'
+import { championshipMetadata } from '@/modules/athlete-events/metadata'
+import { EVENTS_HOME, EVENTS_MY_REGISTRATIONS, circuitPath, isUuid, publicBracketVisible, registrationPath } from '@/modules/athlete-events/paths'
 import { getAuthState, getPublicChampionship, listMyRegistrations, listMyTicketOrders } from '@/modules/athlete-events/server'
 import {
   LOW_STOCK_THRESHOLD,
@@ -118,8 +119,7 @@ function TicketTypeCard({ type }: { type: PublicTicketType }) {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const championship = await loadChampionship((await params).id).catch(() => null)
-  return championship ? { title: `${championship.name} | Arena Digital`, description: championship.description?.slice(0, 160) ?? undefined } : {}
+  return championshipMetadata(await loadChampionship((await params).id).catch(() => null))
 }
 
 function DetailSection({ title, icon: Icon, id, children }: { title: string; icon: ComponentType<{ className?: string }>; id?: string; children: ReactNode }) {
@@ -324,6 +324,7 @@ export default async function ChampionshipPage({ params }: PageProps) {
                       category={category}
                       registered={registered.has(category.id)}
                       acceptsRegistrations={acceptsRegistrations}
+                      bracketVisible={publicBracketVisible(championship.status, category)}
                       showSport={sports.length > 1}
                     />
                   ))}

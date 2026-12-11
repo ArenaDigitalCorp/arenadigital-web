@@ -1,32 +1,28 @@
 import type { Metadata } from 'next'
+import { cache, type ReactNode } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatLabel } from '@/modules/championships/labels'
 import { PublicBracket } from '@/modules/athlete-events/components/PublicBracket'
-import { cardClass, mutedText, pageContainer } from '@/modules/athlete-events/components/styles'
-import { bracketPath, championshipPath, isUuid, singleParam } from '@/modules/athlete-events/paths'
+import { bracketMetadata } from '@/modules/athlete-events/metadata'
+import { cardClass, mutedText, pageContainer, secondaryButton } from '@/modules/athlete-events/components/styles'
+import { bracketPath, championshipPath, isUuid, publicBracketVisible, singleParam } from '@/modules/athlete-events/paths'
 import { getPublicChampionship, getPublicCompetition } from '@/modules/athlete-events/server'
-
-export const metadata: Metadata = { title: 'Chave | Arena Digital' }
 
 type PageProps = {
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-export default async function BracketPage({ params, searchParams }: PageProps) {
-  const { id } = await params
-  if (!isUuid(id)) notFound()
-  const requestedCategory = singleParam((await searchParams).categoria)
-  const championship = await getPublicChampionship(id)
-  if (!championship) notFound()
-  const drawn = championship.categories.filter(category => category.draw_status !== 'pending')
-  const requested = championship.categories.find(category => category.id === requestedCategory) ?? null
-  const selected = requested ?? drawn[0] ?? null
-  const competition = selected && selected.draw_status !== 'pending' ? await getPublicCompetition(selected.id) : null
+const loadChampionship = cache(async (id: string) => (isUuid(id) ? getPublicChampionship(id) : null))
 
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  return bracketMetadata(await loadChampionship((await params).id).catch(() => null))
+}
+
+function BracketShell({ championship, children }: { championship: { id: string; name: string }; children: ReactNode }) {
   return (
     <div className={cn(pageContainer, 'space-y-6 py-10')}>
       <div className="space-y-2">
@@ -36,6 +32,43 @@ export default async function BracketPage({ params, searchParams }: PageProps) {
         </Link>
         <h1 className="font-heading text-2xl font-bold text-arena-navy-800 sm:text-3xl">Chaves e resultados</h1>
       </div>
+      {children}
+    </div>
+  )
+}
+
+export default async function BracketPage({ params, searchParams }: PageProps) {
+  const { id } = await params
+  if (!isUuid(id)) notFound()
+  const championship = await loadChampionship(id)
+  if (!championship) notFound()
+
+  if (championship.status === 'cancelled') {
+    return (
+      <BracketShell championship={championship}>
+        <div className={cn(cardClass, 'space-y-4 p-6 text-center')}>
+          <div className="space-y-1">
+            <p className="font-bold text-arena-navy-800">Este campeonato foi cancelado.</p>
+            <p className={mutedText}>As chaves e os resultados não ficam disponíveis.</p>
+          </div>
+          <div className="flex justify-center">
+            <Link href={championshipPath(championship.id)} className={secondaryButton}>
+              Voltar ao campeonato
+            </Link>
+          </div>
+        </div>
+      </BracketShell>
+    )
+  }
+
+  const requestedCategory = singleParam((await searchParams).categoria)
+  const drawn = championship.categories.filter(category => publicBracketVisible(championship.status, category))
+  const requested = championship.categories.find(category => category.id === requestedCategory) ?? null
+  const selected = requested ?? drawn[0] ?? null
+  const competition = selected && publicBracketVisible(championship.status, selected) ? await getPublicCompetition(selected.id) : null
+
+  return (
+    <BracketShell championship={championship}>
       {drawn.length > 0 && (drawn.length > 1 || selected?.draw_status === 'pending') && (
         <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Categorias">
           {drawn.map(category => (
@@ -61,6 +94,6 @@ export default async function BracketPage({ params, searchParams }: PageProps) {
           {requested ? 'Esta categoria ainda não tem chave. Ela aparece aqui depois do sorteio.' : 'As chaves aparecem aqui depois do sorteio das categorias.'}
         </p>
       )}
-    </div>
+    </BracketShell>
   )
 }

@@ -40,17 +40,18 @@ export function CategoryCard({
   category,
   registered,
   acceptsRegistrations,
+  bracketVisible,
   showSport,
 }: {
   championshipId: string
   category: PublicCategory
   registered: boolean
   acceptsRegistrations: boolean
+  bracketVisible: boolean
   showSport: boolean
 }) {
   const windowLabel = registrationWindow(category)
   const canRegister = acceptsRegistrations && category.registration_state === 'open' && !registered
-  const hasBracket = category.draw_status !== 'pending'
   return (
     <li className="space-y-2 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -86,7 +87,7 @@ export function CategoryCard({
               Inscrever
             </Link>
           )}
-          {hasBracket && (
+          {bracketVisible && (
             <Link
               href={bracketPath(championshipId, category.id)}
               className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-bold text-arena-navy-800 transition hover:bg-slate-50"
