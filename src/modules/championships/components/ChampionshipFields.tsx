@@ -7,10 +7,11 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Circuit } from '../circuit-types'
 import { seasonLabel } from '../circuit-view'
+import { splitLocalInput } from '../datetime'
 import type { ChampionshipDraft } from '../payload'
 import { PARTICIPATION_CHOICE_LABEL, type ParticipationChoice } from '../labels'
 import type { LocationKind } from '../types'
-import { ChoiceCards, Field, Section, inputClass, textareaClass } from './form'
+import { ChoiceCards, DateTimeFields, Field, Section, inputClass, textareaClass } from './form'
 
 export type DraftChange = (patch: Partial<ChampionshipDraft>) => void
 
@@ -167,31 +168,29 @@ export function ScheduleFields({
 }: FieldsProps & { season?: Pick<Circuit, 'season_starts_on' | 'season_ends_on'> | null }) {
   return (
     <div className="space-y-8">
-      <Section title="Data e horário" description="Horário de Brasília. A data de início é obrigatória para publicar.">
-        <div className="grid gap-5 sm:grid-cols-2 lg:max-w-2xl">
-          <Field label="Início" htmlFor="championship-starts" hint={season ? `Dentro da temporada: ${seasonLabel(season)}.` : undefined}>
-            <Input
-              id="championship-starts"
-              type="datetime-local"
-              value={draft.startsAt}
-              min={season ? `${season.season_starts_on}T00:00` : undefined}
-              max={season ? `${season.season_ends_on}T23:59` : undefined}
-              disabled={disabled}
-              onChange={event => onChange({ startsAt: event.target.value })}
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Término" htmlFor="championship-ends" hint="Opcional.">
-            <Input
-              id="championship-ends"
-              type="datetime-local"
-              value={draft.endsAt}
-              min={draft.startsAt || undefined}
-              disabled={disabled}
-              onChange={event => onChange({ endsAt: event.target.value })}
-              className={inputClass}
-            />
-          </Field>
+      <Section title="Data e horário" description="Horário de Brasília. A data e o horário de início são obrigatórios para publicar.">
+        <div className="grid gap-5 lg:max-w-xl">
+          <DateTimeFields
+            id="championship-starts"
+            value={draft.startsAt}
+            onChange={startsAt => onChange({ startsAt })}
+            dateLabel="Data de início"
+            timeLabel="Horário de início"
+            minDate={season?.season_starts_on}
+            maxDate={season?.season_ends_on}
+            hint={season ? `Dentro da temporada: ${seasonLabel(season)}.` : undefined}
+            disabled={disabled}
+          />
+          <DateTimeFields
+            id="championship-ends"
+            value={draft.endsAt}
+            onChange={endsAt => onChange({ endsAt })}
+            dateLabel="Data de término"
+            timeLabel="Horário de término"
+            minDate={splitLocalInput(draft.startsAt).date}
+            hint="Opcional."
+            disabled={disabled}
+          />
         </div>
       </Section>
 

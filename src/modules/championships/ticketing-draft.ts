@@ -1,5 +1,5 @@
 import { formatDecimalInput, parseBrazilianDecimal } from '@/lib/format'
-import { instantToLocalDate, shiftLocalDate } from './datetime'
+import { instantToLocalDate, shiftLocalDate, splitLocalInput } from './datetime'
 import { ticketTypePayloadSchema } from './ticketing-payload'
 import type { Championship, TicketType, TicketTypePayload, TicketingPayload } from './types'
 
@@ -109,8 +109,8 @@ export function eventLastDay(startsAt: string | null | undefined, endsAt: string
 }
 
 export function draftLastDay(draft: { startsAt: string; endsAt: string }): string | null {
-  const local = draft.endsAt || draft.startsAt
-  return /^\d{4}-\d{2}-\d{2}/.test(local) ? local.slice(0, 10) : null
+  const day = splitLocalInput(draft.endsAt).date || splitLocalInput(draft.startsAt).date
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null
 }
 
 function typeLabel(type: TicketTypeDraft, index: number): string {

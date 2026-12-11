@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { CheckCircle2, GitBranch, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatChampionshipDateTime } from '@/modules/championships/datetime'
+import { formatRegistrationClosing, formatRegistrationOpening } from '@/modules/championships/datetime'
 import { compositionLabel } from '@/modules/championships/composition'
 import { DIVISION_LABEL, formatLabel, REGISTRATION_STATE_LABEL } from '@/modules/championships/labels'
 import { ageRangeLabel, formatFee, spotsLabel } from '../format'
@@ -10,10 +10,10 @@ import type { PublicCategory } from '../types'
 
 function registrationWindow(category: PublicCategory) {
   if (category.registration_state === 'soon' && category.registration_opens_at) {
-    return `Abre em ${formatChampionshipDateTime(category.registration_opens_at)}`
+    return `Abre em ${formatRegistrationOpening(category.registration_opens_at)}`
   }
   if (category.registration_state === 'open' && category.registration_closes_at) {
-    return `Até ${formatChampionshipDateTime(category.registration_closes_at)}`
+    return `Até ${formatRegistrationClosing(category.registration_closes_at)}`
   }
   return null
 }
