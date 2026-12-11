@@ -401,7 +401,15 @@ export function validateChampionshipDraft(draft: ChampionshipDraft): Validation<
   return validate(championshipPayloadSchema, championshipPayload(draft))
 }
 
+function registrationDayIssue(day: string, dayBound: (day: string) => string | null, subject: string): string | null {
+  return day && !dayBound(day) ? `Data ${subject} inválida.` : null
+}
+
 export function validateCategoryDraft(draft: CategoryDraft): Validation<CategoryPayload> {
+  const dayIssue =
+    registrationDayIssue(draft.registrationOpensOn, localDayStart, 'de abertura das inscrições') ??
+    registrationDayIssue(draft.registrationClosesOn, localDayEnd, 'de encerramento das inscrições')
+  if (dayIssue) return { ok: false, error: dayIssue }
   return validate(categoryPayloadSchema, categoryPayload(draft))
 }
 
