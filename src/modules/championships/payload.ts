@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { parseBrazilianDecimal, formatDecimalInput } from '@/lib/format'
 import { isSecondChanceFormat, leagueLegs, MAX_RETURN_LEG_ENTRIES, MAX_ROUND_ROBIN_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type LeagueLegs, type ScoringPreset } from './bracket/rules'
 import { teamNameCharacterError, TEAM_SIZE_DEFAULT, TEAM_SIZE_MAX, TEAM_SIZE_MIN } from './composition'
-import { instantToLocalInput, localInputToInstant } from './datetime'
+import { instantToLocalDate, instantToLocalInput, localDayEnd, localDayStart, localInputIssue, localInputToInstant } from './datetime'
 import type {
   Championship,
   ChampionshipCategory,
@@ -45,8 +45,10 @@ export interface CategoryDraft {
   minEntries: string
   fee: string
   cashHoldHours: string
-  registrationOpensAt: string
-  registrationClosesAt: string
+  registrationOpensOn: string
+  registrationClosesOn: string
+  savedRegistrationOpensAt: string | null
+  savedRegistrationClosesAt: string | null
   format: ChampionshipFormat
   legs: LeagueLegs
   groupSize: string
@@ -163,8 +165,11 @@ export const categoryPayloadSchema = z
     message: 'Cada grupo precisa de 3 a 16 inscrições e de menos classificados que inscrições.',
   })
   .refine(
-    value => !value.registration_opens_at || !value.registration_closes_at || value.registration_closes_at > value.registration_opens_at,
-    { message: 'O encerramento das inscrições deve ser posterior à abertura.' },
+    value =>
+      !value.registration_opens_at ||
+      !value.registration_closes_at ||
+      Date.parse(value.registration_closes_at) > Date.parse(value.registration_opens_at),
+    { message: 'O encerramento das inscrições não pode ser antes da abertura.' },
   )
 
 export type CategoryPayload = z.infer<typeof categoryPayloadSchema>
@@ -258,8 +263,10 @@ export function emptyCategoryDraft(participationMode: ParticipationMode, positio
     minEntries: '',
     fee: participationMode === 'paid' ? '' : '0,00',
     cashHoldHours: '48',
-    registrationOpensAt: '',
-    registrationClosesAt: '',
+    registrationOpensOn: '',
+    registrationClosesOn: '',
+    savedRegistrationOpensAt: null,
+    savedRegistrationClosesAt: null,
     format: 'groups_knockout',
     legs: 1,
     groupSize: '4',
@@ -293,8 +300,10 @@ export function categoryDraftFrom(category: ChampionshipCategory): CategoryDraft
     minEntries: category.min_entries?.toString() ?? '',
     fee: formatDecimalInput(Number(category.fee ?? 0)),
     cashHoldHours: String(category.cash_hold_hours ?? 48),
-    registrationOpensAt: instantToLocalInput(category.registration_opens_at),
-    registrationClosesAt: instantToLocalInput(category.registration_closes_at),
+    registrationOpensOn: instantToLocalDate(category.registration_opens_at),
+    registrationClosesOn: instantToLocalDate(category.registration_closes_at),
+    savedRegistrationOpensAt: category.registration_opens_at ?? null,
+    savedRegistrationClosesAt: category.registration_closes_at ?? null,
     format: category.format,
     legs: leagueLegs(config),
     groupSize: configNumber(config, 'group_size', '4'),
@@ -331,6 +340,30 @@ export function categoryFormatConfig(draft: CategoryDraft): Record<string, unkno
   return config
 }
 
+function keepsSavedInstant(day: string, saved: string | null): saved is string {
+  return Boolean(day && saved) && instantToLocalDate(saved) === day
+}
+
+function registrationInstant(day: string, saved: string | null, dayBound: (day: string) => string | null): string | null {
+  return keepsSavedInstant(day, saved) ? saved : dayBound(day)
+}
+
+function keptClock(day: string, saved: string | null, dayBoundClock: string): string | null {
+  if (!keepsSavedInstant(day, saved)) return null
+  const clock = instantToLocalInput(saved).slice(11)
+  return clock === dayBoundClock ? null : clock
+}
+
+export function keptRegistrationClocks(draft: Pick<CategoryDraft, 'registrationOpensOn' | 'registrationClosesOn' | 'savedRegistrationOpensAt' | 'savedRegistrationClosesAt'>): {
+  opens: string | null
+  closes: string | null
+} {
+  return {
+    opens: keptClock(draft.registrationOpensOn, draft.savedRegistrationOpensAt, '00:00'),
+    closes: keptClock(draft.registrationClosesOn, draft.savedRegistrationClosesAt, '23:59'),
+  }
+}
+
 export function categoryPayload(draft: CategoryDraft): CategoryPayload {
   return {
     sport_id: draft.sportId,
@@ -345,8 +378,8 @@ export function categoryPayload(draft: CategoryDraft): CategoryPayload {
     min_entries: integer(draft.minEntries),
     fee: feeText(draft.fee),
     cash_hold_hours: integer(draft.cashHoldHours) ?? 48,
-    registration_opens_at: localInputToInstant(draft.registrationOpensAt),
-    registration_closes_at: localInputToInstant(draft.registrationClosesAt),
+    registration_opens_at: registrationInstant(draft.registrationOpensOn, draft.savedRegistrationOpensAt, localDayStart),
+    registration_closes_at: registrationInstant(draft.registrationClosesOn, draft.savedRegistrationClosesAt, localDayEnd),
     format: draft.format,
     format_config: categoryFormatConfig(draft),
     position: integer(draft.position) ?? 0,
@@ -363,10 +396,20 @@ function validate<T>(schema: z.ZodType<T>, value: unknown): Validation<T> {
 }
 
 export function validateChampionshipDraft(draft: ChampionshipDraft): Validation<ChampionshipPayload> {
+  const dateIssue = localInputIssue(draft.startsAt, 'de início') ?? localInputIssue(draft.endsAt, 'de término')
+  if (dateIssue) return { ok: false, error: dateIssue }
   return validate(championshipPayloadSchema, championshipPayload(draft))
 }
 
+function registrationDayIssue(day: string, dayBound: (day: string) => string | null, subject: string): string | null {
+  return day && !dayBound(day) ? `Data ${subject} inválida.` : null
+}
+
 export function validateCategoryDraft(draft: CategoryDraft): Validation<CategoryPayload> {
+  const dayIssue =
+    registrationDayIssue(draft.registrationOpensOn, localDayStart, 'de abertura das inscrições') ??
+    registrationDayIssue(draft.registrationClosesOn, localDayEnd, 'de encerramento das inscrições')
+  if (dayIssue) return { ok: false, error: dayIssue }
   return validate(categoryPayloadSchema, categoryPayload(draft))
 }
 

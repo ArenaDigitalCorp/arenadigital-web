@@ -44,7 +44,9 @@ export function ChampionshipCard({ championship, compact = false }: { championsh
         </p>
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">
           <span className="text-xs text-arena-navy-800/50">{categoriesCountLabel(championship.categories_count)}</span>
-          <span className="whitespace-nowrap text-sm font-bold text-arena-navy-800">{startingFeeLabel(championship.min_paid_fee)}</span>
+          {championship.status !== 'cancelled' && (
+            <span className="whitespace-nowrap text-sm font-bold text-arena-navy-800">{startingFeeLabel(championship.min_paid_fee)}</span>
+          )}
         </div>
       </div>
     </Link>

@@ -201,7 +201,7 @@ export function DashboardSubscriptionGate() {
       onClick={() =>
         router.push(`/dashboard/settings/subscription/${selectedArena}`)
       }
-      className="-mt-2 mb-4 w-full cursor-pointer rounded-md bg-gradient-to-r from-orange-500 to-yellow-400 px-4 py-3 text-center text-sm font-medium text-white shadow-sm transition-opacity hover:opacity-95 md:-mt-3 lg:-mt-4"
+      className="mb-4 w-full cursor-pointer rounded-md bg-gradient-to-r from-orange-500 to-yellow-400 px-4 py-3 text-center text-sm font-medium text-white shadow-sm transition-opacity hover:opacity-95 md:-mt-3 lg:-mt-4"
     >
       {hasPaymentIssue ? (
         <>

@@ -8,10 +8,10 @@ import { Input } from '@/components/ui/input'
 import { arenaDataTable } from '@/lib/arena-data-table'
 import { cn } from '@/lib/utils'
 import { releaseCourtWindowAction, reserveCourtWindowAction, saveScheduleSettingsAction } from '../actions'
-import { localInputToInstant } from '../datetime'
+import { localInputIssue, localInputToInstant, splitLocalInput } from '../datetime'
 import { dayStartMinutes, formatClock, formatDayShort, localDay, localMinutes, matchesInWindow, windowState } from '../schedule'
 import type { ActionFailure, ChampionshipSchedule, ScheduleWindow } from '../types'
-import { Field, inputClass, Section, selectClass } from './form'
+import { DateTimeFields, Field, inputClass, Section, selectClass } from './form'
 
 const DEFAULT_WINDOW_MINUTES = 240
 const MAX_WINDOW_MS = 24 * 60 * 60_000
@@ -24,6 +24,8 @@ function defaultWindow(schedule: ChampionshipSchedule, day: string | undefined):
 }
 
 function windowRangeError(startsAt: string, endsAt: string): string | null {
+  const issue = localInputIssue(startsAt, 'de início da janela') ?? localInputIssue(endsAt, 'de fim da janela')
+  if (issue) return issue
   const start = localInputToInstant(startsAt)
   const end = localInputToInstant(endsAt)
   if (!start) return 'Informe o início da janela.'
@@ -65,8 +67,8 @@ export function CourtWindowsSection({
   const courtNames = new Map(schedule.courts.map(court => [court.id, court.name]))
   const windows = schedule.windows.filter(window => window.active).sort((first, second) => Date.parse(first.starts_at) - Date.parse(second.starts_at))
   const released = schedule.windows.length - windows.length
-  const minInput = days[0] ? `${days[0]}T00:00` : undefined
-  const maxInput = days.at(-1) ? `${days.at(-1)}T23:59` : undefined
+  const firstDay = days[0]
+  const lastDay = days.at(-1)
 
   async function reserve() {
     if (!courtId) {
@@ -114,13 +116,13 @@ export function CourtWindowsSection({
     >
       {editable && (
         <form
-          className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          className="grid gap-4 sm:grid-cols-2 lg:max-w-3xl"
           onSubmit={event => {
             event.preventDefault()
             void reserve()
           }}
         >
-          <Field label="Quadra" htmlFor="window-court">
+          <Field label="Quadra" htmlFor="window-court" className="sm:col-span-2 sm:max-w-xs">
             <select id="window-court" value={courtId} disabled={pending || activeCourts.length === 0} onChange={event => setCourtId(event.target.value)} className={selectClass}>
               {activeCourts.length === 0 && <option value="">Nenhuma quadra ativa</option>}
               {activeCourts.map(court => (
@@ -130,33 +132,31 @@ export function CourtWindowsSection({
               ))}
             </select>
           </Field>
-          <Field label="Início" htmlFor="window-start">
-            <Input
-              id="window-start"
-              type="datetime-local"
-              value={range.startsAt}
-              min={minInput}
-              max={maxInput}
-              disabled={pending}
-              onChange={event => setRange(current => ({ ...current, startsAt: event.target.value }))}
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Fim" htmlFor="window-end">
-            <Input
-              id="window-end"
-              type="datetime-local"
-              value={range.endsAt}
-              min={minInput}
-              disabled={pending}
-              onChange={event => setRange(current => ({ ...current, endsAt: event.target.value }))}
-              className={inputClass}
-            />
-          </Field>
-          <Button type="submit" className="h-11 bg-arena-button px-5 text-white hover:bg-arena-button-hover" disabled={pending || activeCourts.length === 0}>
-            {pending && <Loader2 className="size-4 animate-spin" />}
-            Reservar janela
-          </Button>
+          <DateTimeFields
+            id="window-start"
+            value={range.startsAt}
+            onChange={startsAt => setRange(current => ({ ...current, startsAt }))}
+            dateLabel="Data de início"
+            timeLabel="Horário de início"
+            minDate={firstDay}
+            maxDate={lastDay}
+            disabled={pending}
+          />
+          <DateTimeFields
+            id="window-end"
+            value={range.endsAt}
+            onChange={endsAt => setRange(current => ({ ...current, endsAt }))}
+            dateLabel="Data de fim"
+            timeLabel="Horário de fim"
+            minDate={splitLocalInput(range.startsAt).date || firstDay}
+            disabled={pending}
+          />
+          <div className="sm:col-span-2">
+            <Button type="submit" className="h-11 bg-arena-button px-5 text-white hover:bg-arena-button-hover" disabled={pending || activeCourts.length === 0}>
+              {pending && <Loader2 className="size-4 animate-spin" />}
+              Reservar janela
+            </Button>
+          </div>
         </form>
       )}
       <div className="overflow-x-auto">

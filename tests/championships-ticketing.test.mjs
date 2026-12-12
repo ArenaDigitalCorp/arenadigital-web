@@ -305,6 +305,9 @@ test('last event day is the São Paulo date of the end, or of the start without 
   assert.equal(ticketingDraft.draftLastDay({ startsAt: '2026-12-10T09:00', endsAt: '2026-12-12T18:00' }), '2026-12-12')
   assert.equal(ticketingDraft.draftLastDay({ startsAt: '2026-12-10T09:00', endsAt: '' }), '2026-12-10')
   assert.equal(ticketingDraft.draftLastDay({ startsAt: '', endsAt: '' }), null)
+  assert.equal(ticketingDraft.draftLastDay({ startsAt: '2026-12-10T09:00', endsAt: '2026-12-12T' }), '2026-12-12')
+  assert.equal(ticketingDraft.draftLastDay({ startsAt: '2026-12-10T09:00', endsAt: 'T18:00' }), '2026-12-10')
+  assert.equal(ticketingDraft.draftLastDay({ startsAt: 'T09:00', endsAt: '' }), null)
 })
 
 test('pending refunds list registrations and ticket orders together, oldest request first', () => {

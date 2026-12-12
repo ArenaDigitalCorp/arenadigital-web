@@ -261,3 +261,13 @@ test('next steps point to the box office only when tickets are sold', () => {
   assert.deepEqual(targets({ status: 'published', ticketing: { enabled: true } }).slice(-2), ['bilheteria', 'configuracoes'])
   assert.equal(targets({ status: 'published', ticketing_enabled: true }).includes('bilheteria'), true)
 })
+
+test('the tab strip scrolls only as far as needed to show the active tab and its underline', () => {
+  const strip = { scrollLeft: 0, width: 390 }
+  assert.equal(tabs.tabStripScrollLeft(strip, { left: 120, width: 90 }), 0)
+  assert.equal(tabs.tabStripScrollLeft(strip, { left: 900, width: 110 }), 900 + 110 + tabs.TAB_STRIP_GUTTER - 390)
+  assert.equal(tabs.tabStripScrollLeft({ scrollLeft: 600, width: 390 }, { left: 300, width: 80 }), 300 - tabs.TAB_STRIP_GUTTER)
+  assert.equal(tabs.tabStripScrollLeft({ scrollLeft: 600, width: 390 }, { left: 0, width: 80 }), 0)
+  assert.equal(tabs.tabStripScrollLeft({ scrollLeft: 600, width: 390 }, { left: 700, width: 100 }), 600)
+  assert.equal(tabs.tabStripScrollLeft({ scrollLeft: 0, width: 100 }, { left: 500, width: 300 }), 500 - tabs.TAB_STRIP_GUTTER)
+})

@@ -2,12 +2,11 @@
 
 import Link from 'next/link'
 import { Medal } from 'lucide-react'
-import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import type { StageFinalDraft } from '../circuit-payload'
 import type { Circuit } from '../circuit-types'
 import { seasonLabel, weightLabel, weightOptions } from '../circuit-view'
-import { Field, inputClass, selectClass, Section } from './form'
+import { DateTimeFields, Field, selectClass, Section } from './form'
 import { StageFinalFields } from './StageFinalFields'
 
 export function CircuitStageFields({
@@ -45,22 +44,22 @@ export function CircuitStageFields({
           <span className="font-mono text-xs text-arena-navy-800/50">{circuit.code}</span> · Temporada {seasonLabel(circuit)}
         </p>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2 lg:max-w-2xl">
-        <Field label="Início da etapa" htmlFor="circuit-stage-starts" hint="Horário de Brasília, dentro da temporada.">
-          <Input
-            id="circuit-stage-starts"
-            type="datetime-local"
-            value={startsAt}
-            min={`${circuit.season_starts_on}T00:00`}
-            max={`${circuit.season_ends_on}T23:59`}
-            disabled={disabled}
-            onChange={event => onStartsAt(event.target.value)}
-            className={inputClass}
-          />
-        </Field>
+      <div className="grid gap-5 lg:max-w-xl">
+        <DateTimeFields
+          id="circuit-stage-starts"
+          value={startsAt}
+          onChange={onStartsAt}
+          dateLabel="Data da etapa"
+          timeLabel="Horário de início"
+          minDate={circuit.season_starts_on}
+          maxDate={circuit.season_ends_on}
+          hint="Horário de Brasília, dentro da temporada."
+          disabled={disabled}
+        />
         <Field
           label="Peso da etapa"
           htmlFor="circuit-stage-weight"
+          className="sm:max-w-xs"
           hint={weightEditable ? 'Multiplica os pontos da etapa no ranking. 1 é o normal.' : 'O peso muda na aba Etapas do circuito.'}
         >
           <NativeSelect

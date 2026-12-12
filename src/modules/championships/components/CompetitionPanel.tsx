@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Download, Loader2, Shuffle, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { discardDrawAction, generateDrawAction, getCategoryCompetitionAction, re
 import { TIEBREAKER_LABEL, describeScoring, leagueLegs } from '../bracket/rules'
 import { DRAW_STATUS_LABEL, competitionCsv, competitionCsvFileName, groupTitle, isDecided, matchPhaseLabel } from '../competition'
 import { formatLabel } from '../labels'
+import { categorySearchOrder, findCategoryWithMatch, linkedMatchId } from '../match-link'
 import type { ActionFailure, CategoryCompetition, Championship, CompetitionMatch, CompetitionWriteResult } from '../types'
 import { activeCategories } from './CategoryManager'
 import { MatchResultDialog, ReasonDialog } from './CompetitionDialogs'
@@ -64,6 +65,8 @@ export function CompetitionPanel({
   const [reopening, setReopening] = useState<CompetitionMatch | null>(null)
   const [confirming, setConfirming] = useState<'regenerate' | 'discard' | null>(null)
   const requestRef = useRef(0)
+  const linkSearchRef = useRef<AbortController | null>(null)
+  const focusMatchRef = useRef<string | null>(null)
 
   function fetchCompetition(id: string) {
     const request = ++requestRef.current
@@ -80,10 +83,73 @@ export function CompetitionPanel({
     })
   }, [arenaId, selectedId, championship.status])
 
+  const openLinkedMatch = useEffectEvent((matchId: string, signal: AbortSignal) => {
+    if (!selectedId) return
+    const startedIn = selectedId
+    const hits = new Map<string, Loaded>()
+    const order = categorySearchOrder(categories, startedIn)
+    void findCategoryWithMatch(
+      order,
+      async id => {
+        const next = await loadCompetition(arenaId, id)
+        if (!next.competition?.matches.some(match => match.id === matchId)) return false
+        hits.set(id, next)
+        return true
+      },
+      signal,
+    ).then(foundId => {
+      const found = foundId ? hits.get(foundId) : undefined
+      if (signal.aborted || !foundId || !found) return
+      requestRef.current++
+      setLoaded(found)
+      focusMatchRef.current = matchId
+      setHighlightId(matchId)
+      if (foundId !== startedIn) onCategoryChange(foundId)
+    })
+  })
+
+  useEffect(() => {
+    const matchId = view === 'resultado-geral' ? null : linkedMatchId(window.location.hash)
+    if (!matchId) return
+    const controller = new AbortController()
+    linkSearchRef.current = controller
+    openLinkedMatch(matchId, controller.signal)
+    return () => controller.abort()
+  }, [view])
+
   useEffect(() => {
     if (!highlightId) return
-    document.getElementById(`match-${highlightId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const frame = requestAnimationFrame(() => {
+      const card = document.getElementById(`match-${highlightId}`)
+      if (!card) return
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      card.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+      if (focusMatchRef.current === highlightId) card.focus({ preventScroll: true })
+      focusMatchRef.current = null
+    })
+    return () => cancelAnimationFrame(frame)
   }, [highlightId])
+
+  function stopLinkSearch() {
+    linkSearchRef.current?.abort()
+    focusMatchRef.current = null
+  }
+
+  function openConfirm(kind: 'regenerate' | 'discard') {
+    stopLinkSearch()
+    setConfirming(kind)
+  }
+
+  function selectCategory(id: string) {
+    stopLinkSearch()
+    setHighlightId(null)
+    onCategoryChange(id)
+  }
+
+  function retry() {
+    stopLinkSearch()
+    if (selectedId) fetchCompetition(selectedId)
+  }
 
   const current = loaded && loaded.categoryId === selectedId ? loaded : null
   const competition = current?.competition ?? null
@@ -111,6 +177,7 @@ export function CompetitionPanel({
 
   async function generate(): Promise<boolean> {
     if (!competition) return false
+    stopLinkSearch()
     setGenerating(true)
     const result = await generateDrawAction(arenaId, {
       categoryId: competition.category.id,
@@ -162,10 +229,12 @@ export function CompetitionPanel({
   const actions: MatchActions = {
     canRecord: Boolean(competition?.can_manage) && RESULT_EDIT_STATUSES.has(status),
     onRecord: match => {
+      stopLinkSearch()
       setHighlightId(null)
       setRecording(match)
     },
     onReopen: match => {
+      stopLinkSearch()
       setHighlightId(null)
       setReopening(match)
     },
@@ -182,7 +251,7 @@ export function CompetitionPanel({
       )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Field label="Categoria" htmlFor="competition-category" className="w-full max-w-sm">
-          <select id="competition-category" className={selectClass} value={selectedId ?? ''} onChange={event => onCategoryChange(event.target.value)}>
+          <select id="competition-category" className={selectClass} value={selectedId ?? ''} onChange={event => selectCategory(event.target.value)}>
             {categories.map(category => (
               <option key={category.id} value={category.id}>
                 {category.name} · {DRAW_STATUS_LABEL[category.draw_status as keyof typeof DRAW_STATUS_LABEL] ?? category.draw_status}
@@ -200,11 +269,11 @@ export function CompetitionPanel({
             )}
             {canDraw && hasDraw && !hasResults && (
               <>
-                <Button type="button" variant="outline" className="h-10" disabled={generating} onClick={() => setConfirming('regenerate')}>
+                <Button type="button" variant="outline" className="h-10" disabled={generating} onClick={() => openConfirm('regenerate')}>
                   <Shuffle className="mr-2 h-4 w-4" />
                   Gerar novamente
                 </Button>
-                <Button type="button" variant="outline" className="h-10 text-red-700 hover:text-red-800" onClick={() => setConfirming('discard')}>
+                <Button type="button" variant="outline" className="h-10 text-red-700 hover:text-red-800" onClick={() => openConfirm('discard')}>
                   <Trash2 className="mr-2 h-4 w-4" />
                   Descartar chave
                 </Button>
@@ -229,7 +298,7 @@ export function CompetitionPanel({
       {current?.error && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50/60 p-4 text-sm text-red-800">
           <span>{current.error}</span>
-          <Button type="button" variant="outline" size="sm" onClick={() => selectedId && fetchCompetition(selectedId)}>
+          <Button type="button" variant="outline" size="sm" onClick={retry}>
             Tentar de novo
           </Button>
         </div>
@@ -419,7 +488,7 @@ function MatchList({
       {matches.length === 0 ? (
         <p className="text-sm text-arena-navy-800/60">{empty}</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {matches.map(match => (
             <MatchCard key={match.id} competition={competition} match={match} highlighted={highlightId === match.id} actions={actions} showPhase />
           ))}
@@ -442,9 +511,9 @@ function OverallView({ competition }: { competition: CategoryCompetition }) {
       </Section>
       {competition.groups.length > 0 && (
         <Section title={competition.category.format === 'round_robin' ? 'Classificação final' : 'Classificação dos grupos'}>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {competition.groups.map(group => (
-              <div key={group.id} className="space-y-3 rounded-lg border border-slate-200 p-4">
+              <div key={group.id} className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-4">
                 <h3 className="text-base font-bold text-arena-navy-800">{groupTitle(competition, group)}</h3>
                 <StandingsTable group={group} />
               </div>

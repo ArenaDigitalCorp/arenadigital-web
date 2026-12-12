@@ -27,6 +27,7 @@ const read = path => readFileSync(join(repo, path), 'utf8')
 const plain = value => JSON.parse(JSON.stringify(value))
 
 const paths = loadTypescriptModule('src/modules/athlete-events/paths.ts')
+const metadata = loadTypescriptModule('src/modules/athlete-events/metadata.ts')
 const errors = loadTypescriptModule('src/modules/athlete-events/errors.ts')
 const format = loadTypescriptModule('src/modules/athlete-events/format.ts')
 const validation = loadTypescriptModule('src/modules/athlete-events/validation.ts')
@@ -118,6 +119,69 @@ test('auth links carry a sanitized next and notice code', () => {
   assert.equal(paths.bracketPath(CHAMPIONSHIP_ID), `/eventos/${CHAMPIONSHIP_ID}/chave`)
   assert.equal(paths.isSignInNotice('gestor'), true)
   assert.equal(paths.isSignInNotice('constructor'), false)
+})
+
+test('the public page links to a category bracket only when it was drawn and the event is not cancelled', () => {
+  const statuses = ['draft', 'published', 'in_progress', 'finished', 'cancelled']
+  const linked = drawStatus => statuses.filter(status => paths.publicBracketVisible(status, { draw_status: drawStatus }))
+  assert.deepEqual(linked('pending'), [])
+  assert.deepEqual(linked('drawn'), ['published', 'in_progress', 'finished'])
+  assert.deepEqual(linked('completed'), ['published', 'in_progress', 'finished'])
+})
+
+test('my registrations link to the bracket only when the database says the category bracket is visible', () => {
+  const registration = bracketVisible => ({
+    championship: { id: CHAMPIONSHIP_ID, status: 'in_progress' },
+    category: { id: CATEGORY_ID, draw_status: 'drawn', bracket_visible: bracketVisible },
+  })
+  assert.equal(paths.registrationBracketPath(registration(true)), paths.bracketPath(CHAMPIONSHIP_ID, CATEGORY_ID))
+  for (const value of [false, undefined, null, 'true', 1]) {
+    assert.equal(paths.registrationBracketPath(registration(value)), null, `bracket_visible ${String(value)}`)
+  }
+  assert.equal('registrationBracketLinkVisible' in paths, false)
+})
+
+test('the bracket page of a cancelled championship answers with a notice before any draw text or bracket read', () => {
+  const page = read('src/app/eventos/[id]/chave/page.tsx')
+  const start = page.indexOf("if (championship.status === 'cancelled') {")
+  const end = page.indexOf('const requestedCategory')
+  assert.ok(start > 0 && end > start)
+  const cancelledBranch = page.slice(start, end)
+  assert.match(cancelledBranch, /Este campeonato foi cancelado\./)
+  assert.match(cancelledBranch, /href=\{championshipPath\(championship\.id\)\}/)
+  assert.doesNotMatch(cancelledBranch, /sorteio|ainda não tem chave|getPublicCompetition/)
+  assert.ok(start < page.indexOf('await getPublicCompetition('))
+  const card = read('src/modules/athlete-events/components/CategoryCard.tsx')
+  assert.match(card, /\{bracketVisible && \(/)
+  assert.doesNotMatch(card, /draw_status/)
+  assert.match(read('src/app/eventos/[id]/page.tsx'), /bracketVisible=\{publicBracketVisible\(championship\.status, category\)\}/)
+})
+
+test('the registration page of a cancelled championship answers with a notice before any category choice or form', () => {
+  const page = read('src/app/eventos/[id]/inscricao/page.tsx')
+  assert.match(page, /const cancelled = championship\.status === 'cancelled'/)
+  const start = page.indexOf('if (cancelled) {')
+  const end = page.indexOf('} else if (!category) {')
+  assert.ok(start > 0 && end > start)
+  assert.match(page.slice(start, end), /<Notice championshipId=\{championship\.id\}>Este campeonato foi cancelado\.<\/Notice>/)
+  assert.ok(end < page.indexOf('<RegistrationForm'))
+  assert.match(page, /championship\.final_eligibility && !activeRegistration && !cancelled &&/)
+})
+
+test('a cancelled championship keeps its public pages out of search results', () => {
+  const event = { name: 'Copa Verão', description: 'x'.repeat(200), status: 'published' }
+  assert.deepEqual(plain(metadata.championshipMetadata(event)), { title: 'Copa Verão | Arena Digital', description: 'x'.repeat(160) })
+  assert.deepEqual(plain(metadata.championshipMetadata({ ...event, description: null, status: 'cancelled' })), {
+    title: 'Copa Verão (Cancelado) | Arena Digital',
+    robots: { index: false },
+  })
+  for (const status of ['in_progress', 'finished']) {
+    assert.equal(metadata.championshipMetadata({ ...event, status }).robots, undefined)
+  }
+  assert.deepEqual(plain(metadata.championshipMetadata(null)), {})
+  assert.deepEqual(plain(metadata.bracketMetadata({ status: 'finished' })), { title: 'Chave | Arena Digital' })
+  assert.deepEqual(plain(metadata.bracketMetadata(null)), { title: 'Chave | Arena Digital' })
+  assert.deepEqual(plain(metadata.bracketMetadata({ status: 'cancelled' })), { title: 'Chave (Cancelado) | Arena Digital', robots: { index: false } })
 })
 
 test('singleParam and isUuid read route input defensively', () => {
@@ -288,7 +352,23 @@ test('showcase splits happening, upcoming and recent results', () => {
   assert.deepEqual(plain(split.happening.map(item => item.id)), ['running', 'live'])
   assert.deepEqual(plain(split.upcoming.map(item => item.id)), ['soon', 'later'])
   assert.deepEqual(plain(split.finished.map(item => item.id)), ['recent', 'old'])
+  assert.deepEqual(plain(split.cancelled), [])
   assert.deepEqual(plain(showcase.showcaseCities([listItem(), listItem({ arena: { name: 'B', city: 'Blumenau', uf: 'SC' } }), listItem({ arena: { name: 'C', city: null } })])), ['Blumenau/SC', 'Florianópolis/SC'])
+})
+
+test('cancelled championships go to their own group, by start date, whatever their dates', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z')
+  const items = [
+    listItem({ id: 'cancelled-later', status: 'cancelled', registration_state: 'closed', starts_at: '2026-12-20T12:00:00Z', ends_at: null }),
+    listItem({ id: 'cancelled-today', status: 'cancelled', registration_state: 'closed', starts_at: '2026-12-06T10:00:00Z', ends_at: null }),
+    listItem({ id: 'cancelled-running', status: 'cancelled', registration_state: 'closed', starts_at: '2026-12-04T12:00:00Z', ends_at: '2026-12-08T12:00:00Z' }),
+    listItem({ id: 'soon', starts_at: '2026-12-10T12:00:00Z' }),
+  ]
+  const split = showcase.splitShowcase(items, now)
+  assert.deepEqual(plain(split.cancelled.map(item => item.id)), ['cancelled-running', 'cancelled-today', 'cancelled-later'])
+  assert.deepEqual(plain(split.upcoming.map(item => item.id)), ['soon'])
+  assert.deepEqual(plain(split.happening), [])
+  assert.deepEqual(plain(split.finished), [])
 })
 
 test('a pending registration stays active only while its hold lasts', () => {

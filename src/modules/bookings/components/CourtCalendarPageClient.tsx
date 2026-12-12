@@ -446,7 +446,7 @@ export function CourtCalendarPageClient({ arenaId, courtId, initialCourt, initia
         : baseSlotsForView
 
     return (
-        <div className="mx-auto flex h-[calc(100dvh-8.5rem)] min-h-0 w-full max-w-[1600px] flex-col gap-2 overflow-hidden md:h-[calc(100dvh-4.5rem)]">
+        <div className="mx-auto flex h-[calc(100dvh-11.5rem)] min-h-0 w-full max-w-[1600px] flex-col gap-2 overflow-hidden md:h-[calc(100dvh-4.5rem)]">
             <div className="shrink-0">
                 <Button
                     variant="ghost"
