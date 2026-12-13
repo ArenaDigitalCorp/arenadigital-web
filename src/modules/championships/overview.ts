@@ -1,5 +1,5 @@
 import { isDecided } from './competition'
-import { paymentDisplayStatus } from './registrations'
+import { paymentDisplayStatus, registrationPeople } from './registrations'
 import { dayStartMs, localDay, sortForList } from './schedule'
 import type { ChampionshipTab } from './tabs'
 import type { CategoryRegistrationState, Championship, ChampionshipCategory, ScheduleMatch } from './types'
@@ -72,7 +72,7 @@ export function overviewMetrics(championship: OverviewSource, now = Date.now()):
       registrations.filter(registration => registration.status === 'pending_payment' && paymentDisplayStatus(registration, now) === 'pending'),
     ),
     categories: categories.length,
-    athletes: new Set(active.flatMap(registration => registration.members.map(member => member.athlete_id))).size,
+    athletes: new Set(active.flatMap(registration => registrationPeople(registration).map(person => person.key))).size,
     matchesTotal,
     matchesCompleted,
     matchesScheduled: categories.reduce((sum, category) => sum + Number(category.matches_scheduled), 0),

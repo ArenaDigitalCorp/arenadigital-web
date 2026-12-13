@@ -146,6 +146,10 @@ export function registrationBracketPath(registration: {
   return registration.category.bracket_visible === true ? bracketPath(registration.championship.id, registration.category.id) : null
 }
 
+export function guestInvitePath(token: string) {
+  return `${EVENTS_HOME}/convite/${token}`
+}
+
 export function paymentPath(registrationId: string) {
   return `${EVENTS_HOME}/inscricoes/${registrationId}/pagamento`
 }

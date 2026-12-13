@@ -38,6 +38,7 @@ import {
   REGISTRATION_PAGE_SIZES,
   REGISTRATION_PAYMENT_FILTERS,
   REGISTRATION_STATUS_FILTERS,
+  registrationPeople,
   registrationRowActions,
   registrationsOperable,
   registrationStatusCounts,
@@ -286,10 +287,11 @@ function RegistrationRow({
       </td>
       <td className={arenaDataTable.td}>
         {registration.team_name && <p className="font-bold leading-tight text-arena-navy-950">{registration.team_name}</p>}
-        {registration.members.map(member => (
-          <p key={member.athlete_id} className={cn('leading-tight', registration.team_name ? 'text-sm' : 'font-semibold')}>
-            {member.name}{' '}
-            {(member.email || member.phone) && <span className="text-xs font-normal text-arena-navy-800/45">{member.email ?? member.phone}</span>}
+        {registrationPeople(registration).map(person => (
+          <p key={person.key} className={cn('leading-tight', registration.team_name ? 'text-sm' : 'font-semibold')}>
+            {person.name}{' '}
+            {person.guest && <span className="text-xs font-normal text-arena-navy-800/45">(convidado) </span>}
+            {(person.email || person.phone) && <span className="text-xs font-normal text-arena-navy-800/45">{person.email ?? person.phone}</span>}
           </p>
         ))}
       </td>

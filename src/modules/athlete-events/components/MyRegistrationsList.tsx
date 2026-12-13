@@ -20,7 +20,7 @@ import {
 import { paymentDisplayStatus } from '@/modules/championships/registrations'
 import { formatCents } from '@/modules/championships/ticket-fee'
 import { cancelRegistrationAction } from '../actions'
-import { formatShortPeriod, splitRegistrations } from '../format'
+import { entryNames, formatShortPeriod, splitRegistrations } from '../format'
 import { EVENTS_HOME, championshipPath, paymentPath, registrationBracketPath, ticketOrderPaymentPath } from '../paths'
 import { onlinePaymentAvailable } from '../payment-phase'
 import {
@@ -36,6 +36,7 @@ import {
 import type { BuyerTicketOrder, MyRegistration } from '../types'
 import { ChampionshipCover } from './ChampionshipCover'
 import { EmptyState } from './EmptyState'
+import { GuestInvites } from './GuestInvites'
 import { ticketOrderRefundNotice } from './TicketOrderPayment'
 import { RegistrantPass, TicketPassList } from './TicketPassList'
 import { errorBox, inputClass, labelClass, primaryButton, secondaryButton } from './styles'
@@ -73,7 +74,7 @@ function CancelPanel({ registration, onClose }: { registration: MyRegistration; 
       <p className="text-sm font-semibold text-arena-navy-800">
         {declining
           ? `Recusar esta inscrição? A ${group} inteira é cancelada e a vaga é liberada.`
-          : registration.members.length > 1
+          : entryNames(registration).length > 1
             ? `Cancelar esta inscrição? A ${group} inteira sai da categoria e a vaga é liberada.`
             : 'Cancelar esta inscrição? A vaga é liberada.'}
       </p>
@@ -143,7 +144,7 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
           <span className="font-mono font-bold">{registration.code}</span>
           <span className="text-arena-navy-800/60">
             {category.name} · {registration.team_name ? `${registration.team_name}: ` : ''}
-            {registration.members.map(member => member.name).join(' / ')}
+            {entryNames(registration).join(' / ')}
           </span>
           <span className={cn(chipClass, REGISTRATION_STATUS_TONE[status])}>{REGISTRATION_STATUS_LABEL[status]}</span>
           <span className={cn(chipClass, PAYMENT_DISPLAY_TONE[payment])}>{PAYMENT_DISPLAY_LABEL[payment]}</span>
@@ -177,6 +178,11 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
         {registration.credential && (
           <RegistrantPass credential={registration.credential} holder={registrantCredentialHolder(registration) ?? registration.code} category={category.name} />
         )}
+        {registration.registered_by_me &&
+          registration.guests?.map(guest =>
+            guest.credential ? <RegistrantPass key={guest.position} credential={guest.credential} holder={guest.name} category={category.name} /> : null,
+          )}
+        {registration.registered_by_me && active && <GuestInvites guests={registration.guests} championshipName={championship.name} />}
         {cancelling ? (
           <CancelPanel registration={registration} onClose={() => setCancelling(false)} />
         ) : (
