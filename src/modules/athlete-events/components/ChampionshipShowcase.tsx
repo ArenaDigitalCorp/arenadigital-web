@@ -15,13 +15,11 @@ import {
   type ShowcasePeriod,
 } from '../showcase'
 import type { PublicChampionshipListItem } from '../types'
-import { ChampionshipCard } from './ChampionshipCard'
 import { EmptyState } from './EmptyState'
+import { ShowcaseSections } from './ShowcaseSections'
 import { wideContainer } from './styles'
 
 const selectClass = 'h-10 rounded-full border border-slate-200 bg-white px-3 text-sm text-arena-navy-800'
-const gridClass = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
-const sectionTitle = 'mb-3 flex items-center gap-2 font-heading text-xl font-bold text-arena-navy-800'
 
 export function ChampionshipShowcase({ items, now, error }: { items: PublicChampionshipListItem[]; now: number; error: string | null }) {
   const [filters, setFilters] = useState<ShowcaseFilters>(EMPTY_SHOWCASE_FILTERS)
@@ -107,54 +105,7 @@ export function ChampionshipShowcase({ items, now, error }: { items: PublicChamp
             />
           </div>
         ) : (
-          <>
-            {happening.length > 0 && (
-              <section>
-                <h2 className={sectionTitle}>
-                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" aria-hidden />
-                  Acontecendo agora
-                </h2>
-                <div className={gridClass}>
-                  {happening.map(item => (
-                    <ChampionshipCard key={item.id} championship={item} />
-                  ))}
-                </div>
-              </section>
-            )}
-            {upcoming.length > 0 && (
-              <section>
-                <h2 className={sectionTitle}>Próximos ({upcoming.length})</h2>
-                <div className={gridClass}>
-                  {upcoming.map(item => (
-                    <ChampionshipCard key={item.id} championship={item} />
-                  ))}
-                </div>
-              </section>
-            )}
-            {finished.length > 0 && (
-              <section>
-                <h2 className={sectionTitle}>
-                  <Trophy className="h-5 w-5 text-arena-button" aria-hidden />
-                  Resultados recentes
-                </h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {finished.map(item => (
-                    <ChampionshipCard key={item.id} championship={item} compact />
-                  ))}
-                </div>
-              </section>
-            )}
-            {cancelled.length > 0 && (
-              <section>
-                <h2 className={sectionTitle}>Cancelados ({cancelled.length})</h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {cancelled.map(item => (
-                    <ChampionshipCard key={item.id} championship={item} compact />
-                  ))}
-                </div>
-              </section>
-            )}
-          </>
+          <ShowcaseSections happening={happening} upcoming={upcoming} finished={finished} cancelled={cancelled} />
         )}
       </div>
     </div>

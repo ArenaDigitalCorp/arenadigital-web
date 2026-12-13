@@ -7,6 +7,7 @@ import type {
   ChampionshipPartner,
   CurrentAthlete,
   MyRegistration,
+  PublicArenaPage,
   PublicChampionshipDetail,
   PublicChampionshipListItem,
   PublicCircuit,
@@ -25,6 +26,7 @@ type RpcDefinitions = {
     PublicChampionshipListItem[],
   ]
   get_public_championship: [{ p_championship_id: string }, PublicChampionshipDetail]
+  get_public_arena_championships: [{ p_slug: string; p_limit: number; p_offset: number }, PublicArenaPage]
   get_public_championship_competition: [{ p_category_id: string }, PublicCompetition]
   get_public_championship_circuit: [{ p_circuit_id: string }, PublicCircuit]
   current_auth_athlete_id: [Record<string, never>, string | null]
@@ -97,6 +99,12 @@ export function listPublicChampionships(filters: { sportId?: string | null; only
 
 export function getPublicChampionship(championshipId: string) {
   return readOrNull(() => athleteRpc('read', 'get_public_championship', { p_championship_id: championshipId }))
+}
+
+export function getPublicArenaChampionships(slug: string, page: { limit?: number; offset?: number } = {}) {
+  return readOrNull(() =>
+    athleteRpc('read', 'get_public_arena_championships', { p_slug: slug, p_limit: page.limit ?? 50, p_offset: page.offset ?? 0 }),
+  )
 }
 
 export function getPublicCircuit(circuitId: string) {

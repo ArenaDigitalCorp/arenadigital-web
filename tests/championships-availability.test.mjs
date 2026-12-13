@@ -30,6 +30,10 @@ const CHAMPIONSHIP_PATHS = [
   '/eventos/abc/inscricao',
   '/eventos/minhas-inscricoes',
   '/eventos/circuitos/xyz',
+  '/arena',
+  '/arena/arena-sol',
+  `/arena/arena-sol/evento/${ARENA_ID}`,
+  '/ARENA/arena-sol',
   '/dashboard/campeonatos',
   `/dashboard/campeonatos/${ARENA_ID}`,
   `/dashboard/campeonatos/${ARENA_ID}/novo`,
@@ -40,7 +44,7 @@ const CHAMPIONSHIP_PATHS = [
   '//dashboard//campeonatos/x',
   '/eventos/banner.png',
 ]
-const OTHER_PATHS = ['/', '/eventos-x', '/eventosx/abc', '/dashboard', '/dashboard/campeonatosx', '/dashboard/finance/abc', '/admin', '/admin/overview', '/api/upload', '/auth/callback']
+const OTHER_PATHS = ['/', '/eventos-x', '/eventosx/abc', '/arenas', '/arenas/abc', '/arena-x', '/dashboard', '/dashboard/campeonatosx', '/dashboard/finance/abc', '/admin', '/admin/overview', '/api/upload', '/auth/callback']
 
 async function withSupabaseUrl(value, run) {
   const previous = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -160,9 +164,9 @@ test('proxy segue para o updateSession nos caminhos de campeonatos em Homologaç
   }
 })
 
-test('matcher do proxy inclui os três prefixos, inclusive caminhos com extensão estática', () => {
+test('matcher do proxy inclui os prefixos de Campeonatos, inclusive caminhos com extensão estática', () => {
   const { config } = loadProxy()
-  for (const prefix of ['/eventos/:path*', '/dashboard/campeonatos/:path*', '/admin/campeonatos/:path*']) {
+  for (const prefix of ['/eventos/:path*', '/arena/:path*', '/dashboard/campeonatos/:path*', '/admin/campeonatos/:path*']) {
     assert.ok(config.matcher.includes(prefix), prefix)
   }
 })

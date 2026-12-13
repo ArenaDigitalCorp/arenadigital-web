@@ -1089,6 +1089,7 @@ export type Database = {
           owner_id: string | null
           phone: string | null
           platform_kind: string
+          public_slug: string | null
           show_presence: boolean | null
           sports: string[] | null
           status: string | null
@@ -1120,6 +1121,7 @@ export type Database = {
           owner_id?: string | null
           phone?: string | null
           platform_kind?: string
+          public_slug?: string | null
           show_presence?: boolean | null
           sports?: string[] | null
           status?: string | null
@@ -1151,6 +1153,7 @@ export type Database = {
           owner_id?: string | null
           phone?: string | null
           platform_kind?: string
+          public_slug?: string | null
           show_presence?: boolean | null
           sports?: string[] | null
           status?: string | null
