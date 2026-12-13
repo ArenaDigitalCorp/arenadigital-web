@@ -322,6 +322,8 @@ test('registration sends partners with or without an account and the circuit sta
   assert.match(form, /\{!guestEmailRequired && \(/)
   assert.match(form, /result\.code === PARTNER_NOT_FOUND/)
   const actions = read('src/modules/athlete-events/actions.ts')
+  const invite = read('src/app/eventos/convite/[token]/page.tsx')
+  assert.match(invite, /if \(!invite && auth\.athlete\) redirect\(EVENTS_MY_REGISTRATIONS\)/)
   for (const action of ['signUpAthleteAction', 'activateAthleteProfileAction']) {
     const body = actions.slice(actions.indexOf(`export async function ${action}`))
     const next = body.indexOf('export async function', 1)

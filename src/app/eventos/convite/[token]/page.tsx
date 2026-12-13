@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { UserPlus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatChampionshipDate } from '@/modules/championships/datetime'
@@ -21,6 +21,7 @@ export default async function GuestInvitePage({ params }: PageProps) {
   if (!isUuid(token)) notFound()
   const [invite, auth] = await Promise.all([getGuestInvite(token), getAuthState()])
 
+  if (!invite && auth.athlete) redirect(EVENTS_MY_REGISTRATIONS)
   if (!invite) {
     return (
       <div className={cn(pageContainer, 'max-w-xl py-10')}>

@@ -74,7 +74,7 @@ function CancelPanel({ registration, onClose }: { registration: MyRegistration; 
       <p className="text-sm font-semibold text-arena-navy-800">
         {declining
           ? `Recusar esta inscrição? A ${group} inteira é cancelada e a vaga é liberada.`
-          : registration.members.length > 1
+          : entryNames(registration).length > 1
             ? `Cancelar esta inscrição? A ${group} inteira sai da categoria e a vaga é liberada.`
             : 'Cancelar esta inscrição? A vaga é liberada.'}
       </p>
