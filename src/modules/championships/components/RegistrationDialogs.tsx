@@ -17,6 +17,7 @@ import { compositionLabel, entrySize, teamNameError } from '../composition'
 import { finalEligibilityRule } from '../final-eligibility'
 import { REGISTRATION_STATE_LABEL } from '../labels'
 import { isPaidOnline, onlineRefundChannel, refundableAmount } from '../payments'
+import { registrationPeopleNames } from '../registrations'
 import type { AthleteOption, ChampionshipCategory, ChampionshipRegistration, PaymentMethodOption } from '../types'
 import { DialogActions, Field, inputClass, selectClass, textareaClass } from './form'
 
@@ -574,7 +575,7 @@ function RenameTeamForm({
       }}
     >
       <p className="text-sm text-arena-navy-800/70">
-        {registration.code} · {registration.members.map(member => member.name).join(', ')}
+        {registration.code} · {registrationPeopleNames(registration).join(', ')}
       </p>
       <Field label="Nome da equipe" htmlFor="registration-rename-team">
         <Input id="registration-rename-team" className={inputClass} value={teamName} disabled={pending} onChange={event => setTeamName(event.target.value)} />

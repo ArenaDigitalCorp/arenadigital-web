@@ -102,7 +102,8 @@ export interface CircuitRankingResult {
 }
 
 export interface CircuitRankingRow {
-  athlete_id: string
+  athlete_id: string | null
+  guest_email?: string | null
   name: string | null
   position: number
   previous_position: number | null

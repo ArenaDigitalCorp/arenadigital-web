@@ -1,7 +1,7 @@
 import { toCsv } from './bracket/csv'
 import { PAYMENT_DISPLAY_LABEL, REGISTRATION_STATUS_LABEL } from './labels'
 import { overviewMetrics } from './overview'
-import { effectiveStatus, isActiveRegistration, paymentDisplayStatus } from './registrations'
+import { effectiveStatus, isActiveRegistration, paymentDisplayStatus, registrationPeople } from './registrations'
 import { addDays, formatClock, localDay, localMinutes } from './schedule'
 import type { Championship, ChampionshipRegistration, PaymentDisplayStatus, RegistrationSource, RegistrationStatus } from './types'
 
@@ -112,13 +112,13 @@ export function registrationsCsv(championship: Pick<Championship, 'categories' |
   const rows = [...championship.registrations]
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .flatMap(registration =>
-      registration.members.map(member => [
+      registrationPeople(registration).map(person => [
         registration.code,
         categoryName.get(registration.category_id) ?? '—',
         registration.label,
-        member.name,
-        member.email ?? '',
-        member.phone ?? '',
+        person.guest ? `${person.name} (convidado)` : person.name,
+        person.email ?? '',
+        person.phone ?? '',
         REGISTRATION_STATUS_LABEL[effectiveStatus(registration, now)],
         PAYMENT_DISPLAY_LABEL[paymentDisplayStatus(registration, now)],
         csvMoney(Number(registration.fee)),

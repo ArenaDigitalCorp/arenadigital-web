@@ -4,7 +4,7 @@ import type { EmailOtpType } from '@supabase/supabase-js'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import type { observeHttpRequest } from '@/lib/observability/server'
 import { EVENTS_FORGOT_PASSWORD, EVENTS_NEW_PASSWORD, postAuthPath, signInPath } from './paths'
-import { ensureAthleteProfile } from './server'
+import { claimGuestEntries, ensureAthleteProfile } from './server'
 
 type CallbackObservation = Pick<ReturnType<typeof observeHttpRequest>, 'log'>
 
@@ -47,5 +47,6 @@ export async function completeAthleteEventsCallback(url: URL, rawNext: string | 
     return redirect(signInPath(next, profile.code === '42501' ? 'gestor' : 'perfil'))
   }
 
+  await claimGuestEntries(supabase)
   return redirect(next)
 }

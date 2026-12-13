@@ -12,11 +12,13 @@ import { ARENA_TERMS_VERSION } from '@/modules/terms/arena-terms'
 import { ChampionshipPixError, invokeChampionshipPix, type ChampionshipPixRequest } from '@/modules/championships/pix-edge'
 import { ticketPurchaseInputSchema } from '@/modules/championships/ticketing-payload'
 import { teamNameCharacterError, TEAM_SIZE_MAX } from '@/modules/championships/composition'
-import { ATHLETE_SESSION_REQUIRED_MESSAGE, AthleteEventsError, orderPaymentErrorMessage, paymentErrorMessage } from './errors'
+import { ATHLETE_SESSION_REQUIRED_MESSAGE, AthleteEventsError, orderPaymentErrorMessage, PARTNER_NOT_FOUND, paymentErrorMessage } from './errors'
 import { EVENTS_MY_REGISTRATIONS, authCallbackPath, championshipPath, isUuid, paymentPath, postAuthPath, ticketOrderPaymentPath } from './paths'
 import { isPaymentMethod, type PaymentMethod } from './payment-phase'
 import {
+  acceptGuestInvite,
   cancelMyRegistration,
+  claimGuestEntries,
   ensureAthleteProfile,
   findChampionshipPartner,
   getMyRegistrationPayment,
@@ -28,13 +30,21 @@ import {
 import type {
   AthleteActionResult,
   ChampionshipPartner,
+  EntryPartner,
   MyRegistration,
   RegistrationPaymentView,
   RegistrationWriteResult,
   TicketOrderPaymentView,
   TicketPurchaseResult,
 } from './types'
-import { normalizeSignUpEmail, validateAthleteSignUp, validatePartnerEmail, type AthleteSignUpInput } from './validation'
+import {
+  normalizeGuestName,
+  normalizeSignUpEmail,
+  validateAthleteSignUp,
+  validateGuestName,
+  validatePartnerEmail,
+  type AthleteSignUpInput,
+} from './validation'
 
 type Observer = Awaited<ReturnType<typeof observeServerAction>>
 type SignUpOutcome = { status: 'signed_in' | 'confirm_email'; next: string }
@@ -158,6 +168,7 @@ export async function signUpAthleteAction(input: AthleteSignUpInput): Promise<At
       await supabase.auth.signOut()
       return finish(observer, { success: false, error: profile.error.message })
     }
+    await claimGuestEntries(supabase)
     return finish(observer, { success: true, data: { status: 'signed_in', next } })
   } catch (error) {
     return fail(observer, 'sign_up', error, SIGN_UP_FAILED_MESSAGE)
@@ -175,6 +186,7 @@ export async function activateAthleteProfileAction(): Promise<AthleteActionResul
     if (!profile.success) {
       return finish(observer, { success: false, error: profile.error.message, ...(profile.code ? { code: profile.code } : {}) })
     }
+    await claimGuestEntries(supabase)
     return finish(observer, { success: true, data: { athleteId: profile.athleteId } })
   } catch (error) {
     return fail(observer, 'activate_profile', error, 'Não foi possível preparar seu perfil de atleta. Tente entrar novamente.')
@@ -191,6 +203,9 @@ export async function findPartnerAction(categoryId: string, email: string): Prom
     const partner = await findChampionshipPartner(categoryId, normalizeSignUpEmail(email))
     return finish(observer, { success: true, data: { athlete_id: partner.athlete_id, name: partner.name } })
   } catch (error) {
+    if (error instanceof AthleteEventsError && error.detail === PARTNER_NOT_FOUND) {
+      return finish(observer, { success: false, error: error.message, code: PARTNER_NOT_FOUND })
+    }
     return fail(observer, 'find_partner', error, 'Não foi possível buscar o parceiro. Tente novamente.')
   }
 }
@@ -198,7 +213,7 @@ export async function findPartnerAction(categoryId: string, email: string): Prom
 export async function registerEntryAction(input: {
   championshipId: string
   categoryId: string
-  partnerIds: string[]
+  partners: unknown
   teamName: string | null
   operationId: string
 }): Promise<AthleteActionResult<RegistrationWriteResult>> {
@@ -208,11 +223,12 @@ export async function registerEntryAction(input: {
     if (!isUuid(input.championshipId) || !isUuid(input.categoryId) || !isUuid(input.operationId)) {
       return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
     }
-    if (!validPartnerIds(input.partnerIds)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    const partners = entryPartners(input.partners)
+    if (typeof partners === 'string') return finish(observer, { success: false, error: partners })
     const teamName = typeof input.teamName === 'string' ? input.teamName.trim() || null : null
     const teamNameError = teamName === null ? null : teamNameCharacterError(teamName)
     if (teamNameError) return finish(observer, { success: false, error: teamNameError })
-    const registration = await registerChampionshipEntry(input.categoryId, input.partnerIds, input.operationId, teamName)
+    const registration = await registerChampionshipEntry(input.categoryId, partners, input.operationId, teamName)
     revalidatePath(championshipPath(input.championshipId))
     revalidatePath(EVENTS_MY_REGISTRATIONS)
     return finish(observer, { success: true, data: registration })
@@ -221,13 +237,49 @@ export async function registerEntryAction(input: {
   }
 }
 
-function validPartnerIds(partnerIds: unknown): partnerIds is string[] {
-  return (
-    Array.isArray(partnerIds) &&
-    partnerIds.length < TEAM_SIZE_MAX &&
-    partnerIds.every(id => typeof id === 'string' && isUuid(id)) &&
-    new Set(partnerIds).size === partnerIds.length
-  )
+function entryPartner(value: unknown): EntryPartner | string {
+  if (!value || typeof value !== 'object') return INVALID_REQUEST_MESSAGE
+  const candidate = value as Record<string, unknown>
+  if ('athlete_id' in candidate) return isUuid(candidate.athlete_id) ? { athlete_id: candidate.athlete_id } : INVALID_REQUEST_MESSAGE
+  if (typeof candidate.name !== 'string') return INVALID_REQUEST_MESSAGE
+  const nameError = validateGuestName(candidate.name)
+  if (nameError) return nameError
+  if (candidate.email !== null && candidate.email !== undefined && typeof candidate.email !== 'string') return INVALID_REQUEST_MESSAGE
+  const email = typeof candidate.email === 'string' && candidate.email.trim() ? normalizeSignUpEmail(candidate.email) : null
+  if (email) {
+    const emailError = validatePartnerEmail(email)
+    if (emailError) return emailError
+  }
+  return { name: normalizeGuestName(candidate.name), email }
+}
+
+function entryPartners(value: unknown): EntryPartner[] | string {
+  if (!Array.isArray(value) || value.length >= TEAM_SIZE_MAX) return INVALID_REQUEST_MESSAGE
+  const partners: EntryPartner[] = []
+  for (const item of value) {
+    const partner = entryPartner(item)
+    if (typeof partner === 'string') return partner
+    partners.push(partner)
+  }
+  const athleteIds = partners.flatMap(partner => ('athlete_id' in partner ? [partner.athlete_id] : []))
+  const guestEmails = partners.flatMap(partner => ('email' in partner && partner.email ? [partner.email] : []))
+  if (new Set(athleteIds).size !== athleteIds.length) return INVALID_REQUEST_MESSAGE
+  if (new Set(guestEmails).size !== guestEmails.length) return 'Cada integrante precisa de um e-mail diferente.'
+  return partners
+}
+
+export async function acceptGuestInviteAction(token: string): Promise<AthleteActionResult<MyRegistration>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
+  const observer = await observeServerAction({ component: 'athlete_events', operation: 'accept_guest_invite' })
+  try {
+    if (!isUuid(token)) return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    const registration = await acceptGuestInvite(token)
+    revalidatePath(championshipPath(registration.championship.id))
+    revalidatePath(EVENTS_MY_REGISTRATIONS)
+    return finish(observer, { success: true, data: registration })
+  } catch (error) {
+    return fail(observer, 'accept_guest_invite', error, 'Não foi possível entrar na vaga. Tente novamente.')
+  }
 }
 
 export async function cancelRegistrationAction(registrationId: string, reason: string | null): Promise<AthleteActionResult<MyRegistration>> {

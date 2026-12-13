@@ -223,6 +223,14 @@ export interface MyRegistrationMember {
   position: number
 }
 
+export interface MyRegistrationGuest {
+  name: string
+  position: number
+  email?: string | null
+  invite_token?: string
+  credential?: RegistrantCredential | null
+}
+
 export interface MyRegistration {
   id: string
   code: string
@@ -262,6 +270,7 @@ export interface MyRegistration {
     arena_name: string | null
   }
   members: MyRegistrationMember[]
+  guests?: MyRegistrationGuest[]
 }
 
 export type RegistrationWriteResult = MyRegistration & { replayed?: boolean }
@@ -312,6 +321,17 @@ export interface TicketOrderPaymentView {
 export interface ChampionshipPartner {
   athlete_id: string
   name: string
+}
+
+export type EntryPartner = { athlete_id: string } | { name: string; email: string | null }
+
+export interface ChampionshipGuestInvite {
+  guest_name: string
+  registrant_name: string | null
+  status: RegistrationStatus
+  team_name: string | null
+  category: { id: string; name: string; composition: Composition; team_size: number | null }
+  championship: { id: string; name: string; starts_at: string | null; arena_name: string; arena_slug: string | null }
 }
 
 export interface PublicCompetitionEntry {

@@ -125,6 +125,11 @@ export function memberNames(members: { name: string }[]) {
   return members.map(member => member.name).join(' e ')
 }
 
+export function entryNames(registration: Pick<MyRegistration, 'members' | 'guests'>): string[] {
+  const guests = (registration.guests ?? []).map(guest => ({ position: guest.position, name: `${guest.name} (convidado)` }))
+  return [...registration.members, ...guests].sort((a, b) => a.position - b.position).map(person => person.name)
+}
+
 export function formatWeekdayDate(value: string | null | undefined): string | null {
   if (!value) return null
   const date = new Date(value)

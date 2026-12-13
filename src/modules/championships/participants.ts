@@ -1,6 +1,6 @@
 import { normalizeString } from '@/lib/utils'
 import { MAX_SEED } from './payload'
-import { isActiveRegistration } from './registrations'
+import { isActiveRegistration, registrationPeople } from './registrations'
 import type { Championship, ChampionshipCategory, ChampionshipRegistration, Composition } from './types'
 
 const UNSEEDED = Number.MAX_SAFE_INTEGER
@@ -28,10 +28,10 @@ export function participantsSummary(championship: Source, now = Date.now()): Par
   const active = activeRegistrations(championship, now)
   const categoriesByAthlete = new Map<string, Set<string>>()
   for (const registration of active) {
-    for (const member of registration.members) {
-      const categories = categoriesByAthlete.get(member.athlete_id) ?? new Set<string>()
+    for (const person of registrationPeople(registration)) {
+      const categories = categoriesByAthlete.get(person.key) ?? new Set<string>()
       categories.add(registration.category_id)
-      categoriesByAthlete.set(member.athlete_id, categories)
+      categoriesByAthlete.set(person.key, categories)
     }
   }
   return {
@@ -41,10 +41,10 @@ export function participantsSummary(championship: Source, now = Date.now()): Par
   }
 }
 
-export function matchesParticipantSearch(registration: Pick<ChampionshipRegistration, 'label' | 'members'>, term: string): boolean {
+export function matchesParticipantSearch(registration: Pick<ChampionshipRegistration, 'id' | 'label' | 'members' | 'guests'>, term: string): boolean {
   const needle = normalizeString(term.trim())
   if (!needle) return true
-  const haystack = normalizeString([registration.label, ...registration.members.map(member => member.name ?? '')].join(' '))
+  const haystack = normalizeString([registration.label, ...registrationPeople(registration).map(person => person.name ?? '')].join(' '))
   return haystack.includes(needle)
 }
 
