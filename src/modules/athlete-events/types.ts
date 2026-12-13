@@ -31,7 +31,7 @@ export interface PublicChampionshipListItem {
   location_kind: LocationKind
   organizer_display_name: string | null
   participation_mode: ParticipationMode
-  arena: { id: string; name: string; neighborhood: string | null; address: string | null; city: string | null; uf: string | null }
+  arena: { id: string; name: string; slug?: string | null; neighborhood: string | null; address: string | null; city: string | null; uf: string | null }
   sports: string[]
   min_fee: string | number | null
   min_paid_fee: string | number | null
@@ -85,6 +85,7 @@ export interface PublicChampionshipDetail {
   arena: {
     id: string
     name: string
+    slug?: string | null
     address: string | null
     number: string | null
     complement: string | null
@@ -99,6 +100,26 @@ export interface PublicChampionshipDetail {
   ticketing?: PublicTicketing
   final_eligibility?: FinalEligibility | null
   circuit?: PublicStageCircuit | null
+}
+
+export interface PublicArenaProfile {
+  id: string
+  name: string
+  slug: string
+  banner_url: string | null
+  address: string | null
+  number: string | null
+  complement: string | null
+  neighborhood: string | null
+  zip_code: string | null
+  phone: string | null
+  city: string | null
+  uf: string | null
+}
+
+export interface PublicArenaPage {
+  arena: PublicArenaProfile
+  championships: PublicChampionshipListItem[]
 }
 
 export interface PublicStageCircuit {

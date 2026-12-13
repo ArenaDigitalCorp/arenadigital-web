@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { cache, type ComponentType, type ReactNode } from 'react'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { CalendarDays, ChevronRight, Clock, ExternalLink, Info, Mail, MapPin, Phone, ScrollText, Ticket, Trophy, Users } from 'lucide-react'
 import { maskPhone } from '@/lib/brasil-document'
 import { cn } from '@/lib/utils'
@@ -30,7 +30,18 @@ import {
 } from '@/modules/athlete-events/format'
 import { stageCircuitLabel } from '@/modules/athlete-events/circuit-showcase'
 import { championshipMetadata } from '@/modules/athlete-events/metadata'
-import { EVENTS_HOME, EVENTS_MY_REGISTRATIONS, circuitPath, isUuid, publicBracketVisible, registrationPath } from '@/modules/athlete-events/paths'
+import {
+  EVENTS_HOME,
+  EVENTS_MY_REGISTRATIONS,
+  arenaPath,
+  circuitPath,
+  isUuid,
+  publicBracketVisible,
+  publicChampionshipPath,
+  registrationPath,
+  requestedChampionshipPath,
+  withSearchParams,
+} from '@/modules/athlete-events/paths'
 import { getAuthState, getPublicChampionship, listMyRegistrations, listMyTicketOrders } from '@/modules/athlete-events/server'
 import {
   LOW_STOCK_THRESHOLD,
@@ -46,7 +57,10 @@ import {
 import { ticketPriceLabel } from '@/modules/athlete-events/ticket-orders'
 import type { PublicChampionshipDetail } from '@/modules/athlete-events/types'
 
-type PageProps = { params: Promise<{ id: string }> }
+type PageProps = {
+  params: Promise<{ id: string; slug?: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
 
 const REGISTRATION_SUMMARY: Record<CategoryRegistrationState, string> = {
   open: 'Inscrições abertas',
@@ -171,10 +185,13 @@ function closedNotice(championship: PublicChampionshipDetail, state: CategoryReg
   return `${REGISTRATION_SUMMARY[state]}.`
 }
 
-export default async function ChampionshipPage({ params }: PageProps) {
-  const { id } = await params
-  const championship = await loadChampionship(id)
+export default async function ChampionshipPage({ params, searchParams }: PageProps) {
+  const requested = await params
+  const championship = await loadChampionship(requested.id)
   if (!championship) notFound()
+  const canonicalPath = publicChampionshipPath(championship)
+  if (requestedChampionshipPath(requested) !== canonicalPath) redirect(withSearchParams(canonicalPath, await searchParams))
+  const arenaHref = championship.arena.slug ? arenaPath(championship.arena.slug) : null
   const viewer = await loadViewer(championship.id)
   const { registered, loadedAt: now } = viewer
   const { categories } = championship
@@ -203,6 +220,7 @@ export default async function ChampionshipPage({ params }: PageProps) {
   return (
     <TicketPurchaseProvider
       championshipId={championship.id}
+      championshipHref={canonicalPath}
       types={ticketsOnSale ? ticketTypes : []}
       isAthlete={viewer.isAthlete}
       held={viewer.held}
@@ -230,8 +248,8 @@ export default async function ChampionshipPage({ params }: PageProps) {
             Eventos
           </Link>
           <ChevronRight className="h-3 w-3" />
-          <Link href={EVENTS_HOME} className="hover:text-arena-navy-800">
-            Campeonatos
+          <Link href={arenaHref ?? EVENTS_HOME} className="hover:text-arena-navy-800">
+            {arenaHref ? championship.arena.name : 'Campeonatos'}
           </Link>
           <ChevronRight className="h-3 w-3" />
           <span aria-current="page" className="truncate font-semibold text-arena-navy-800">
@@ -442,7 +460,16 @@ export default async function ChampionshipPage({ params }: PageProps) {
                 <Users className="mt-0.5 h-4 w-4 shrink-0 text-arena-navy-800/40" />
                 <p>
                   <span className="block font-semibold text-arena-navy-800">{organizer}</span>
-                  <span className="text-arena-navy-800/55">Organização · {championship.arena.name}</span>
+                  <span className="text-arena-navy-800/55">
+                    Organização ·{' '}
+                    {arenaHref ? (
+                      <Link href={arenaHref} className="font-semibold text-arena-button hover:underline">
+                        {championship.arena.name}
+                      </Link>
+                    ) : (
+                      championship.arena.name
+                    )}
+                  </span>
                 </p>
               </div>
               {contactPhone && (

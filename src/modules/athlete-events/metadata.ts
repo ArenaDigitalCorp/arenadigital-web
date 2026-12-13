@@ -15,6 +15,11 @@ export function championshipMetadata(championship: MetadataSource | null): Metad
   return { title: `${championship.name}${SITE_SUFFIX}`, description }
 }
 
+export function arenaMetadata(arena: { name: string } | null): Metadata {
+  if (!arena) return {}
+  return { title: `${arena.name} · Campeonatos${SITE_SUFFIX}`, description: `Campeonatos da ${arena.name} na Arena Digital: inscrições, chaves e resultados.` }
+}
+
 export function bracketMetadata(championship: Pick<MetadataSource, 'status'> | null): Metadata {
   if (championship?.status === 'cancelled') return { title: `Chave (Cancelado)${SITE_SUFFIX}`, robots: NOT_INDEXED }
   return { title: `Chave${SITE_SUFFIX}` }

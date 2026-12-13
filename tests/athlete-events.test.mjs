@@ -9,6 +9,7 @@ import { loadTypescriptModule } from './helpers/load-typescript-module.mjs'
 const repo = fileURLToPath(new URL('../', import.meta.url))
 const moduleDir = join(repo, 'src/modules/athlete-events')
 const routeDir = join(repo, 'src/app/eventos')
+const arenaRouteDir = join(repo, 'src/app/arena')
 
 function sourceFiles(dir) {
   return readdirSync(dir).flatMap(name => {
@@ -18,7 +19,7 @@ function sourceFiles(dir) {
   })
 }
 
-const files = [...sourceFiles(moduleDir), ...sourceFiles(routeDir)].map(path => ({
+const files = [...sourceFiles(moduleDir), ...sourceFiles(routeDir), ...sourceFiles(arenaRouteDir)].map(path => ({
   path: relative(repo, path),
   source: readFileSync(path, 'utf8'),
 }))
@@ -72,8 +73,10 @@ function commentsIn(path, source) {
   return [...found]
 }
 
-test('normalizeEventsPath only accepts same-origin paths under /eventos', () => {
+test('normalizeEventsPath only accepts same-origin paths under /eventos and the arena pages', () => {
   assert.equal(paths.normalizeEventsPath('/eventos'), '/eventos')
+  assert.equal(paths.normalizeEventsPath(`/arena/arena-sol/evento/${CHAMPIONSHIP_ID}?x=1#ingressos`), `/arena/arena-sol/evento/${CHAMPIONSHIP_ID}?x=1#ingressos`)
+  assert.equal(paths.normalizeEventsPath('/arena/arena-sol'), '/arena/arena-sol')
   assert.equal(paths.normalizeEventsPath(`/eventos/${CHAMPIONSHIP_ID}/inscricao?categoria=${CATEGORY_ID}`), `/eventos/${CHAMPIONSHIP_ID}/inscricao?categoria=${CATEGORY_ID}`)
   for (const unsafe of [
     null,
@@ -85,6 +88,10 @@ test('normalizeEventsPath only accepts same-origin paths under /eventos', () => 
     '/eventosx',
     '/dashboard',
     '/eventos/../dashboard',
+    '/arena',
+    '/arenas/x',
+    '/arena/../dashboard',
+    '//evil.example/arena/x',
     '/eventos/\nfoo',
     'eventos',
     `/eventos/${'a'.repeat(600)}`,
@@ -93,6 +100,47 @@ test('normalizeEventsPath only accepts same-origin paths under /eventos', () => 
   }
   assert.equal(paths.isEventsPath('/eventos/minhas-inscricoes'), true)
   assert.equal(paths.isEventsPath('/dashboard'), false)
+})
+
+test('a championship links to its arena address when the arena has one, and to /eventos otherwise', () => {
+  assert.equal(paths.arenaPath('arena-sol'), '/arena/arena-sol')
+  assert.equal(paths.arenaChampionshipPath('arena-sol', CHAMPIONSHIP_ID), `/arena/arena-sol/evento/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.publicChampionshipPath({ id: CHAMPIONSHIP_ID, arena: { slug: 'arena-sol' } }), `/arena/arena-sol/evento/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.publicChampionshipPath({ id: CHAMPIONSHIP_ID, arena: { slug: null } }), `/eventos/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.publicChampionshipPath({ id: CHAMPIONSHIP_ID, arena: {} }), `/eventos/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.requestedChampionshipPath({ id: CHAMPIONSHIP_ID }), `/eventos/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.requestedChampionshipPath({ id: CHAMPIONSHIP_ID, slug: 'Arena-Sol' }), `/arena/Arena-Sol/evento/${CHAMPIONSHIP_ID}`)
+})
+
+test('the arena address accepts only the slug the database generates', () => {
+  for (const slug of ['arena', 'arena-sol', 'arena-sol-2', '9-de-julho', 'a'.repeat(60)]) assert.equal(paths.isArenaSlug(slug), true, slug)
+  for (const slug of ['', 'Arena-Sol', '-arena', 'arena-', 'arena--sol', 'arena_sol', 'arena sol', 'açaí', 'a'.repeat(81), null, 7]) {
+    assert.equal(paths.isArenaSlug(slug), false, String(slug))
+  }
+})
+
+test('the redirect to the canonical address keeps the query string', () => {
+  assert.equal(paths.withSearchParams('/arena/x/evento/1', {}), '/arena/x/evento/1')
+  assert.equal(paths.withSearchParams('/arena/x/evento/1', { a: '1', b: ['2', '3'], c: undefined }), '/arena/x/evento/1?a=1&b=2&b=3')
+  assert.equal(paths.withSearchParams('/arena/x/evento/1', { q: 'a b&c' }), '/arena/x/evento/1?q=a+b%26c')
+})
+
+test('the championship page redirects to the canonical address before rendering, and the arena routes reuse the event page', () => {
+  const page = read('src/app/eventos/[id]/page.tsx')
+  assert.match(page, /const canonicalPath = publicChampionshipPath\(championship\)\n\s+if \(requestedChampionshipPath\(requested\) !== canonicalPath\) redirect\(withSearchParams\(canonicalPath, await searchParams\)\)/)
+  assert.ok(page.indexOf('redirect(withSearchParams') < page.indexOf('await loadViewer('))
+  assert.equal(read('src/app/arena/[slug]/evento/[id]/page.tsx').trim(), "export { default, generateMetadata } from '../../../../eventos/[id]/page'")
+  assert.equal(read('src/app/arena/layout.tsx').trim(), "export { default, metadata } from '../eventos/layout'")
+  assert.match(read('src/modules/athlete-events/components/ChampionshipCard.tsx'), /href=\{publicChampionshipPath\(championship\)\}/)
+  assert.match(page, /championshipHref=\{canonicalPath\}/)
+  assert.match(read('src/modules/athlete-events/components/TicketPurchase.tsx'), /signInPath\(`\$\{championshipHref\}#ingressos`\)/)
+})
+
+test('the arena page reads its championships through the arena RPC and redirects to the lowercase slug', () => {
+  const page = read('src/app/arena/[slug]/page.tsx')
+  assert.match(page, /getPublicArenaChampionships\(slug, \{ limit: PAGE_SIZE, offset: 0 \}\)/)
+  assert.match(page, /if \(!page\) notFound\(\)\n\s+if \(slug !== page\.arena\.slug\) redirect\(arenaPath\(page\.arena\.slug\)\)/)
+  assert.match(read('src/modules/athlete-events/server.ts'), /athleteRpc\('read', 'get_public_arena_championships', \{ p_slug: slug, p_limit: page\.limit \?\? 50, p_offset: page\.offset \?\? 0 \}\)/)
 })
 
 test('postAuthPath never returns to an auth page or leaves /eventos', () => {
@@ -515,6 +563,9 @@ test('athlete area covers every expected route', () => {
     'src/app/eventos/recuperar-senha/page.tsx',
     'src/app/eventos/nova-senha/page.tsx',
     'src/app/eventos/inscricoes/[id]/pagamento/page.tsx',
+    'src/app/arena/layout.tsx',
+    'src/app/arena/[slug]/page.tsx',
+    'src/app/arena/[slug]/evento/[id]/page.tsx',
   ]) {
     assert.ok(present.includes(expected), `${expected} is missing`)
   }
