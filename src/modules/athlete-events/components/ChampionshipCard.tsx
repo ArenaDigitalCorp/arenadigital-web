@@ -2,14 +2,14 @@ import Link from 'next/link'
 import { CalendarDays, MapPin, Trophy } from 'lucide-react'
 import { ChampionshipStatusBadge } from '@/modules/championships/components/ChampionshipStatusBadge'
 import { arenaPlaceLabel, categoriesCountLabel, formatShortPeriod, startingFeeLabel } from '../format'
-import { championshipPath } from '../paths'
+import { publicChampionshipPath } from '../paths'
 import type { PublicChampionshipListItem } from '../types'
 import { ChampionshipCover } from './ChampionshipCover'
 
 export function ChampionshipCard({ championship, compact = false }: { championship: PublicChampionshipListItem; compact?: boolean }) {
   return (
     <Link
-      href={championshipPath(championship.id)}
+      href={publicChampionshipPath(championship)}
       className="group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-arena-button"
     >
       <ChampionshipCover

@@ -15,6 +15,18 @@ import { ChoiceCards, DateTimeFields, Field, Section, inputClass, textareaClass 
 
 export type DraftChange = (patch: Partial<ChampionshipDraft>) => void
 
+const DESCRIPTION_EXAMPLE =
+  'Ex.: Torneio de duplas de beach tennis para atletas amadores, com categorias masculina, feminina e mista. Os jogos acontecem no sábado e no domingo, das 8h às 18h. A inscrição inclui camiseta e hidratação.'
+const REGULATION_EXAMPLE = [
+  'Ex.:',
+  '• Jogos em set único de 6 games, com tie-break em 6 x 6.',
+  '• Tolerância de 15 minutos de atraso; depois disso, a dupla perde por W.O.',
+  '• Desempate na fase de grupos: confronto direto, saldo de games e sorteio.',
+  '• Comportamento antidesportivo pode levar à desclassificação.',
+].join('\n')
+const CANCELLATION_EXAMPLE =
+  'Ex.: Cancelamentos até 7 dias antes do início têm reembolso integral. Depois disso, não há reembolso, salvo se a arena cancelar o campeonato.'
+
 interface FieldsProps {
   draft: ChampionshipDraft
   onChange: DraftChange
@@ -59,6 +71,7 @@ export function BasicFields({
                 maxLength={5000}
                 disabled={disabled}
                 onChange={event => onChange({ description: event.target.value })}
+                placeholder={DESCRIPTION_EXAMPLE}
                 className={textareaClass}
               />
             </Field>
@@ -100,6 +113,7 @@ export function BasicFields({
               maxLength={120}
               disabled={disabled}
               onChange={event => onChange({ organizerDisplayName: event.target.value })}
+              placeholder="Ex.: Liga Amadora de Beach Tennis"
               className={inputClass}
             />
           </Field>
@@ -133,6 +147,7 @@ export function BasicFields({
                 maxLength={30}
                 disabled={disabled}
                 onChange={event => onChange({ contactPhone: event.target.value })}
+                placeholder="Ex.: (48) 99999-0000"
                 className={inputClass}
               />
             </Field>
@@ -144,6 +159,7 @@ export function BasicFields({
                 maxLength={200}
                 disabled={disabled}
                 onChange={event => onChange({ contactEmail: event.target.value })}
+                placeholder="Ex.: campeonatos@suaarena.com.br"
                 className={inputClass}
               />
             </Field>
@@ -214,6 +230,7 @@ export function ScheduleFields({
               maxLength={500}
               disabled={disabled}
               onChange={event => onChange({ locationDetails: event.target.value })}
+              placeholder={draft.locationKind === 'other' ? 'Ex.: Clube Atlântico, Rua das Palmeiras, 120, Centro, Florianópolis/SC' : 'Ex.: quadras 1 a 4, entrada pela rua lateral'}
               className="min-h-[80px] rounded-lg border-arena-navy-800/15"
             />
           </Field>
@@ -270,6 +287,7 @@ export function ParticipationFields({
             value={draft.maxEntriesPerAthlete}
             disabled={disabled}
             onChange={event => onChange({ maxEntriesPerAthlete: event.target.value })}
+            placeholder="Ex.: 2"
             className={inputClass}
           />
         </Field>
@@ -288,6 +306,7 @@ export function RegulationFields({ draft, onChange, disabled }: FieldsProps) {
           maxLength={50000}
           disabled={disabled}
           onChange={event => onChange({ regulation: event.target.value })}
+          placeholder={REGULATION_EXAMPLE}
           className="min-h-[260px] rounded-lg border-arena-navy-800/15"
         />
       </Section>
@@ -301,7 +320,7 @@ export function RegulationFields({ draft, onChange, disabled }: FieldsProps) {
           maxLength={5000}
           disabled={disabled}
           onChange={event => onChange({ cancellationPolicy: event.target.value })}
-          placeholder="Ex.: cancelamentos até 7 dias antes do início têm reembolso integral."
+          placeholder={CANCELLATION_EXAMPLE}
           className={textareaClass}
         />
       </Section>

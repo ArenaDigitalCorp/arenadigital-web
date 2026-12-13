@@ -261,6 +261,7 @@ export function CircuitDialog({
               maxLength={120}
               disabled={savingCircuit}
               onChange={event => update({ name: event.target.value })}
+              placeholder="Ex.: Circuito de Beach Tennis 2027"
             />
           </Field>
           <Field label="Descrição" htmlFor="circuit-description" hint="Opcional.">
@@ -271,6 +272,7 @@ export function CircuitDialog({
               maxLength={5000}
               disabled={savingCircuit}
               onChange={event => update({ description: event.target.value })}
+              placeholder="Ex.: Quatro etapas ao longo do ano. Os pontos de cada etapa somam no ranking, e os melhores colocados disputam a final."
             />
           </Field>
           <div className="grid gap-4 md:grid-cols-3">
