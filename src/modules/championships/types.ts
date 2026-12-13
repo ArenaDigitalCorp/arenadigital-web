@@ -368,6 +368,12 @@ export interface RegistrationMember {
   email?: string | null
 }
 
+export interface RegistrationGuest {
+  name: string
+  position: number
+  email?: string | null
+}
+
 export interface ChampionshipRegistration {
   id: string
   code: string
@@ -390,6 +396,7 @@ export interface ChampionshipRegistration {
   transaction_id: string | null
   pix: RegistrationPixSummary | null
   members: RegistrationMember[]
+  guests?: RegistrationGuest[]
 }
 
 export interface Championship {

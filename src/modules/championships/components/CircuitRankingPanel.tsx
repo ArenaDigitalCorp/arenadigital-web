@@ -221,7 +221,7 @@ function RankingTable({ ranking, category }: { ranking: CircuitRanking; category
             const trend = rankingTrend(category, row)
             const results = new Map(row.results.map(result => [result.championship_id, result]))
             return (
-              <tr key={row.athlete_id} className={arenaDataTable.tbodyRow}>
+              <tr key={row.athlete_id ?? `guest:${row.guest_email}`} className={arenaDataTable.tbodyRow}>
                 <td className={cn(arenaDataTable.td, 'whitespace-nowrap')}>
                   <span className="inline-flex items-center gap-1.5 font-bold text-arena-navy-800">
                     {row.position}º
@@ -230,6 +230,7 @@ function RankingTable({ ranking, category }: { ranking: CircuitRanking; category
                 </td>
                 <td className={arenaDataTable.td}>
                   <span className="line-clamp-1 min-w-[160px] font-semibold text-arena-navy-800">{athleteName(row)}</span>
+                  {!row.athlete_id && <span className="block text-xs text-arena-navy-800/45">Convidado sem conta{row.guest_email ? ` · ${row.guest_email}` : ''}</span>}
                 </td>
                 {ranking.stages.map(stage => {
                   const cell = rankingCell(results.get(stage.championship_id))

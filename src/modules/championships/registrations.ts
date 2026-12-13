@@ -1,6 +1,14 @@
 import { normalizeString } from '@/lib/utils'
 import type { ChampionshipRegistration, ChampionshipStatus, PaymentDisplayStatus, RegistrationStatus } from './types'
 
+export interface RegistrationPerson {
+  key: string
+  name: string
+  email: string | null
+  phone: string | null
+  guest: boolean
+}
+
 type HoldSource = Pick<ChampionshipRegistration, 'status' | 'hold_expires_at'>
 type PaymentSource = HoldSource & Pick<ChampionshipRegistration, 'payment_status'>
 
@@ -44,11 +52,33 @@ export function paymentDisplayStatus(registration: PaymentSource, now = Date.now
   return isActiveRegistration(registration, now) ? 'pending' : 'unpaid'
 }
 
-export function matchesRegistrationSearch(registration: Pick<ChampionshipRegistration, 'code' | 'label' | 'members'>, term: string): boolean {
+export function registrationPeople(registration: Pick<ChampionshipRegistration, 'id' | 'members' | 'guests'>): RegistrationPerson[] {
+  const members = registration.members.map(member => ({
+    position: member.position,
+    person: { key: `athlete:${member.athlete_id}`, name: member.name, email: member.email ?? null, phone: member.phone ?? null, guest: false },
+  }))
+  const guests = (registration.guests ?? []).map(guest => ({
+    position: guest.position,
+    person: {
+      key: guest.email ? `guest:${guest.email}` : `guest:${registration.id}:${guest.position}`,
+      name: guest.name,
+      email: guest.email ?? null,
+      phone: null,
+      guest: true,
+    },
+  }))
+  return [...members, ...guests].sort((a, b) => a.position - b.position).map(entry => entry.person)
+}
+
+export function registrationPeopleNames(registration: Pick<ChampionshipRegistration, 'id' | 'members' | 'guests'>): string[] {
+  return registrationPeople(registration).map(person => (person.guest ? `${person.name} (convidado)` : person.name))
+}
+
+export function matchesRegistrationSearch(registration: Pick<ChampionshipRegistration, 'id' | 'code' | 'label' | 'members' | 'guests'>, term: string): boolean {
   const needle = normalizeString(term.trim())
   if (!needle) return true
   const haystack = normalizeString(
-    [registration.code, registration.label, ...registration.members.flatMap(member => [member.name ?? '', member.email ?? ''])].join(' '),
+    [registration.code, registration.label, ...registrationPeople(registration).flatMap(person => [person.name ?? '', person.email ?? ''])].join(' '),
   )
   return haystack.includes(needle)
 }
