@@ -220,6 +220,7 @@ export default async function ChampionshipPage({ params, searchParams }: PagePro
   return (
     <TicketPurchaseProvider
       championshipId={championship.id}
+      championshipHref={canonicalPath}
       types={ticketsOnSale ? ticketTypes : []}
       isAthlete={viewer.isAthlete}
       held={viewer.held}

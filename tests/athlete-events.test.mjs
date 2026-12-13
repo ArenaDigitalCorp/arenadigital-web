@@ -132,6 +132,8 @@ test('the championship page redirects to the canonical address before rendering,
   assert.equal(read('src/app/arena/[slug]/evento/[id]/page.tsx').trim(), "export { default, generateMetadata } from '../../../../eventos/[id]/page'")
   assert.equal(read('src/app/arena/layout.tsx').trim(), "export { default, metadata } from '../eventos/layout'")
   assert.match(read('src/modules/athlete-events/components/ChampionshipCard.tsx'), /href=\{publicChampionshipPath\(championship\)\}/)
+  assert.match(page, /championshipHref=\{canonicalPath\}/)
+  assert.match(read('src/modules/athlete-events/components/TicketPurchase.tsx'), /signInPath\(`\$\{championshipHref\}#ingressos`\)/)
 })
 
 test('the arena page reads its championships through the arena RPC and redirects to the lowercase slug', () => {

@@ -12,7 +12,7 @@ import { formatChampionshipDateTime } from '@/modules/championships/datetime'
 import { formatCents, toCents } from '@/modules/championships/ticket-fee'
 import type { PublicTicketType } from '@/modules/championships/types'
 import { purchaseTicketsAction } from '../actions'
-import { EVENTS_MY_REGISTRATIONS, championshipPath, signInPath, ticketOrderPaymentPath } from '../paths'
+import { EVENTS_MY_REGISTRATIONS, signInPath, ticketOrderPaymentPath } from '../paths'
 import {
   buyerIssues,
   cartFeeCents,
@@ -53,6 +53,7 @@ export interface PendingTicketOrderLink {
 
 export interface TicketPurchaseProviderProps {
   championshipId: string
+  championshipHref: string
   types: readonly PublicTicketType[]
   isAthlete: boolean
   held: Readonly<Record<string, number>>
@@ -228,7 +229,7 @@ function DoneStep({ order, onClose }: { order: BuyerTicketOrder; onClose: () => 
   )
 }
 
-export function TicketPurchaseProvider({ championshipId, types, isAthlete, held, buyer: defaultBuyer, pendingOrders, children }: TicketPurchaseProviderProps) {
+export function TicketPurchaseProvider({ championshipId, championshipHref, types, isAthlete, held, buyer: defaultBuyer, pendingOrders, children }: TicketPurchaseProviderProps) {
   const router = useRouter()
   const fieldId = useId()
   const operation = useRef<{ signature: string; operationId: string } | null>(null)
@@ -249,7 +250,7 @@ export function TicketPurchaseProvider({ championshipId, types, isAthlete, held,
   const count = cartTicketCount(cart, catalog)
   const totalCents = cartTotalCents(cart, catalog)
   const feeCents = cartFeeCents(cart, catalog)
-  const signInHref = signInPath(`${championshipPath(championshipId)}#ingressos`)
+  const signInHref = signInPath(`${championshipHref}#ingressos`)
   const context = useMemo<TicketPurchaseContextValue>(() => ({ isAthlete, signInHref, openPurchase: () => setOpen(true) }), [isAthlete, signInHref])
 
   function reset() {
