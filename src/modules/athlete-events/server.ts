@@ -8,6 +8,7 @@ import type {
   ChampionshipPartner,
   CurrentAthlete,
   EntryPartner,
+  GuestUpdateResult,
   MyRegistration,
   PublicArenaPage,
   PublicChampionshipDetail,
@@ -42,6 +43,10 @@ type RpcDefinitions = {
   claim_my_championship_guest_entries: [Record<string, never>, { linked: string[] }]
   get_championship_guest_invite: [{ p_token: string }, ChampionshipGuestInvite]
   accept_championship_guest_invite: [{ p_token: string }, MyRegistration]
+  update_my_championship_guest: [
+    { p_registration_id: string; p_position: number; p_name: string; p_email: string | null },
+    GuestUpdateResult,
+  ]
   list_my_championship_notifications: [{ p_limit: number }, ChampionshipNotificationList]
   mark_my_championship_notifications_read: [{ p_notification_ids: string[] | null }, number]
   cancel_my_championship_registration: [{ p_registration_id: string; p_reason: string | null }, MyRegistration]
@@ -204,6 +209,15 @@ export function getGuestInvite(token: string) {
 
 export function acceptGuestInvite(token: string) {
   return athleteRpc('invite', 'accept_championship_guest_invite', { p_token: token })
+}
+
+export function updateMyGuest(registrationId: string, position: number, name: string, email: string | null) {
+  return athleteRpc('guest', 'update_my_championship_guest', {
+    p_registration_id: registrationId,
+    p_position: position,
+    p_name: name,
+    p_email: email,
+  })
 }
 
 export async function claimGuestEntries(session: SessionClient): Promise<number> {

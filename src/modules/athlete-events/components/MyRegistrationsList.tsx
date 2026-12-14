@@ -182,7 +182,7 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
           registration.guests?.map(guest =>
             guest.credential ? <RegistrantPass key={guest.position} credential={guest.credential} holder={guest.name} category={category.name} /> : null,
           )}
-        {registration.registered_by_me && active && <GuestInvites guests={registration.guests} championshipName={championship.name} />}
+        {registration.registered_by_me && active && <GuestInvites registration={registration} />}
         {cancelling ? (
           <CancelPanel registration={registration} onClose={() => setCancelling(false)} />
         ) : (

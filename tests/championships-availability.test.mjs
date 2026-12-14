@@ -496,6 +496,7 @@ const ATHLETE_ACTIONS = [
   ['findPartnerAction', 'find_partner', [ARENA_ID, 'parceiro@example.com']],
   ['registerEntryAction', 'register_entry', [{ championshipId: ARENA_ID, categoryId: ARENA_ID, partners: [] }]],
   ['acceptGuestInviteAction', 'accept_guest_invite', [ARENA_ID]],
+  ['updateGuestAction', 'update_guest', [{ registrationId: ARENA_ID, position: 2, name: 'Convidado', email: null }]],
   ['cancelRegistrationAction', 'cancel_registration', [ARENA_ID, null]],
   ['readRegistrationPaymentAction', 'read_registration_payment', [ARENA_ID]],
   ['markNotificationsReadAction', 'mark_notifications_read', [null]],
@@ -533,7 +534,7 @@ function loadAthleteActions(observeServerAction) {
   return { actions, calls }
 }
 
-test('as 14 actions exportadas do atleta começam pela trava', () => {
+test('as 15 actions exportadas do atleta começam pela trava', () => {
   const source = readFileSync(new URL('../src/modules/athlete-events/actions.ts', import.meta.url), 'utf8')
   const file = ts.createSourceFile('actions.ts', source, ts.ScriptTarget.ES2022, true)
   const exported = file.statements.filter(statement =>
