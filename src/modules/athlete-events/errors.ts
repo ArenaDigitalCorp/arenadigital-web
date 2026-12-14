@@ -4,7 +4,7 @@ export interface AthleteRpcError {
   details?: string | null
 }
 
-export type AthleteOperation = 'read' | 'list' | 'profile' | 'partner' | 'register' | 'invite' | 'cancel' | 'payment' | 'pay' | 'notices' | 'buy' | 'tickets' | 'order'
+export type AthleteOperation = 'read' | 'list' | 'profile' | 'partner' | 'register' | 'invite' | 'guest' | 'cancel' | 'payment' | 'pay' | 'notices' | 'buy' | 'tickets' | 'order'
 
 export const BACKOFFICE_ACCOUNT_MESSAGE =
   'Este e-mail pertence a uma conta de gestão de arena. Entre pelo painel da arena ou cadastre outro e-mail como atleta.'
@@ -53,6 +53,26 @@ const ENTRY_DETAILS = new Set([
 
 const ENTRY_OPERATIONS = new Set<AthleteOperation>(['partner', 'register', 'invite'])
 
+const GUEST_EDIT_DETAILS = new Set([
+  'final_not_eligible',
+  'guest_email_required',
+  'guest_locked',
+  'invalid_guest_email',
+  'invalid_guest_name',
+  'invalid_partners',
+  'self_partner',
+])
+
+const GUEST_EDIT_MESSAGE: Record<string, string> = {
+  age_restriction: 'A pessoa deste e-mail está fora da faixa etária da categoria.',
+  already_registered: 'Este e-mail já está em outra inscrição desta categoria.',
+  entry_limit: 'A pessoa deste e-mail atingiu o limite de inscrições deste campeonato.',
+  guest_not_found: 'Convidado não encontrado nesta inscrição. Recarregue a página.',
+  partner_unavailable: 'Não foi possível incluir a pessoa deste e-mail nesta inscrição.',
+  registration_inactive: 'Esta inscrição não está mais ativa.',
+  registration_not_found: 'Inscrição não encontrada.',
+}
+
 const BUYER_DETAILS = new Set([
   'buyer_limit',
   'championship_not_published',
@@ -88,6 +108,11 @@ const CODE_MESSAGE: Record<AthleteOperation, Partial<Record<string, string>>> = 
     '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
     P0002: 'Convite não encontrado.',
   },
+  guest: {
+    '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
+    P0002: 'Inscrição não encontrada.',
+    '22023': 'Confira o nome e o e-mail do convidado.',
+  },
   cancel: {
     '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
     P0002: 'Inscrição não encontrada.',
@@ -121,6 +146,7 @@ const FALLBACK_MESSAGE: Record<AthleteOperation, string> = {
   partner: 'Não foi possível buscar o parceiro. Tente novamente.',
   register: 'Não foi possível concluir a inscrição. Tente novamente.',
   invite: 'Não foi possível abrir o convite. Tente novamente.',
+  guest: 'Não foi possível corrigir o convidado. Tente novamente.',
   cancel: 'Não foi possível cancelar a inscrição. Tente novamente.',
   payment: 'Não foi possível carregar o pagamento da inscrição. Tente novamente.',
   pay: 'Não foi possível gerar a cobrança agora. Tente novamente em instantes.',
@@ -194,6 +220,10 @@ export function athleteEventsErrorMessage(operation: AthleteOperation, error: At
   const detail = error?.details?.trim()
   const message = error?.message?.trim()
   if (operation === 'buy' && detail && message && BUYER_DETAILS.has(detail)) return message
+  if (operation === 'guest' && detail) {
+    if (message && GUEST_EDIT_DETAILS.has(detail)) return message
+    if (Object.hasOwn(GUEST_EDIT_MESSAGE, detail)) return GUEST_EDIT_MESSAGE[detail]
+  }
   if (ENTRY_OPERATIONS.has(operation) && detail && message && ENTRY_DETAILS.has(detail)) return message
   if (detail && Object.hasOwn(DETAIL_MESSAGE, detail)) return DETAIL_MESSAGE[detail]
   const code = error?.code?.trim()

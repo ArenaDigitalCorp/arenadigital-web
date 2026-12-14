@@ -4,6 +4,8 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import ts from 'typescript'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { loadTypescriptModule } from './helpers/load-typescript-module.mjs'
 
 const repo = fileURLToPath(new URL('../', import.meta.url))
@@ -329,6 +331,100 @@ test('registration sends partners with or without an account and the circuit sta
     const next = body.indexOf('export async function', 1)
     assert.match(body.slice(0, next), /await claimGuestEntries\(supabase\)/, `${action} links guest slots after the profile`)
   }
+})
+
+test('guest edit errors speak to the registrant', () => {
+  const guest = (code, details, message) => errors.athleteEventsErrorMessage('guest', { code, details, message })
+  const locked = 'A chave desta categoria já foi sorteada. Para corrigir o convidado, fale com a arena.'
+  assert.equal(guest('55000', 'guest_locked', locked), locked)
+  assert.equal(guest('22023', 'invalid_partners', 'Cada integrante precisa de um e-mail diferente.'), 'Cada integrante precisa de um e-mail diferente.')
+  assert.equal(guest('23514', 'partner_unavailable', 'Não foi possível entrar nesta inscrição.'), 'Não foi possível incluir a pessoa deste e-mail nesta inscrição.')
+  assert.equal(guest('23505', 'already_registered', 'Um dos atletas já está inscrito nesta categoria.'), 'Este e-mail já está em outra inscrição desta categoria.')
+  assert.equal(guest('55000', 'registration_inactive', 'raw'), 'Esta inscrição não está mais ativa.')
+  assert.equal(guest('P0002', 'registration_not_found', 'raw'), 'Inscrição não encontrada.')
+  assert.equal(guest('P0002', 'guest_not_found', 'raw'), 'Convidado não encontrado nesta inscrição. Recarregue a página.')
+  assert.equal(guest('42501', null, 'raw'), errors.ATHLETE_SESSION_REQUIRED_MESSAGE)
+  assert.equal(guest('XX000', null, 'raw'), 'Não foi possível corrigir o convidado. Tente novamente.')
+  assert.equal(errors.athleteEventsErrorMessage('register', { code: '23514', details: 'partner_unavailable', message: 'texto do banco' }), 'texto do banco')
+})
+
+test('guest edit validates before the database and sends the normalised guest', async () => {
+  const registrationId = registration().id
+  const updated = registration({ guests: [{ name: 'Caio Souza', position: 2, email: 'caio@example.com', invite_token: CATEGORY_ID }] })
+  const sent = []
+  const revalidated = []
+  const completions = []
+  const actions = loadTypescriptModule('src/modules/athlete-events/actions.ts', {
+    'next/headers': {},
+    'next/cache': { revalidatePath: path => revalidated.push(path) },
+    '@/lib/supabase/server': {},
+    '@/lib/supabase-server': {},
+    '@/lib/account-identity': {},
+    '@/modules/championships/pix-edge': { ChampionshipPixError: class extends Error {} },
+    '@/lib/championships-availability': { championshipsAvailable: () => true },
+    '@/lib/observability/server': { observeServerAction: async () => ({ complete: outcome => completions.push(outcome), log() {} }) },
+    './server': {
+      updateMyGuest: async (...args) => {
+        sent.push(args)
+        return { linked: false, registration: updated }
+      },
+    },
+  })
+  const invalidRequest = 'Não foi possível validar a solicitação. Recarregue a página e tente novamente.'
+  const refused = [
+    [{ registrationId: 'x', position: 2, name: 'Caio', email: null }, invalidRequest],
+    [{ registrationId, position: 1, name: 'Caio', email: null }, invalidRequest],
+    [{ registrationId, position: 2.5, name: 'Caio', email: null }, invalidRequest],
+    [{ registrationId, position: 13, name: 'Caio', email: null }, invalidRequest],
+    [{ registrationId, position: 2, name: 7, email: null }, invalidRequest],
+    [{ registrationId, position: 2, name: 'Caio', email: 7 }, invalidRequest],
+    [{ registrationId, position: 2, name: ' C ', email: null }, 'Informe o nome do convidado.'],
+    [{ registrationId, position: 2, name: 'Caio', email: 'caio@' }, 'Informe um e-mail válido.'],
+  ]
+  for (const [input, error] of refused) {
+    assert.deepEqual(plain(await actions.updateGuestAction(input)), { success: false, error }, JSON.stringify(input))
+  }
+  assert.deepEqual(sent, [])
+  assert.equal((await actions.updateGuestAction({ registrationId, position: 2, name: '  Caio   Souza ', email: ' Caio@Example.com ' })).success, true)
+  assert.equal((await actions.updateGuestAction({ registrationId, position: 12, name: 'Caio', email: '   ' })).success, true)
+  assert.deepEqual(plain(sent), [
+    [registrationId, 2, 'Caio Souza', 'caio@example.com'],
+    [registrationId, 12, 'Caio', null],
+  ])
+  assert.deepEqual(revalidated.slice(0, 2), [paths.championshipPath(CHAMPIONSHIP_ID), paths.EVENTS_MY_REGISTRATIONS])
+  assert.deepEqual(completions, [...refused.map(() => 'rejected'), 'completed', 'completed'])
+})
+
+test('the registrant edits guests only where the database allows it and the status card follows the edit', () => {
+  const server = read('src/modules/athlete-events/server.ts')
+  assert.match(server, /athleteRpc\('guest', 'update_my_championship_guest'/)
+  const invites = read('src/modules/athlete-events/components/GuestInvites.tsx')
+  assert.match(invites, /const editable = registration\.can_edit_guests === true/)
+  assert.match(invites, /result\.data\.linked/)
+  const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
+  assert.match(form, /<GuestInvites registration=\{registration\} onUpdated=\{setRegistration\} \/>/)
+  assert.match(form, /findPartnerAction\(categoryId, guestEmail\)/)
+  assert.match(read('src/modules/athlete-events/components/MyRegistrationsList.tsx'), /<GuestInvites registration=\{registration\} \/>/)
+})
+
+test('the guest card shows Editar only when the database opens the edit', () => {
+  const { GuestInvites } = loadTypescriptModule('src/modules/athlete-events/components/GuestInvites.tsx', {
+    'next/navigation': { useRouter: () => ({ refresh() {} }) },
+    sonner: { toast: { success() {}, message() {} } },
+    '../actions': { updateGuestAction: async () => null },
+  })
+  const guests = [
+    { name: 'Bruno Teixeira', position: 2, email: null, invite_token: CATEGORY_ID },
+    { name: 'Caio', position: 3, email: 'caio@example.com', invite_token: CHAMPIONSHIP_ID },
+  ]
+  const render = overrides => renderToStaticMarkup(createElement(GuestInvites, { registration: registration({ guests, ...overrides }) }))
+  const open = render({ can_edit_guests: true })
+  assert.equal(open.match(/>Editar</g)?.length, 2)
+  assert.match(open, /Bruno Teixeira<span[^>]*> · sem e-mail<\/span>/)
+  assert.match(open, /Caio<span[^>]*> · caio@example.com<\/span>/)
+  assert.doesNotMatch(render({ can_edit_guests: false }), />Editar</)
+  assert.doesNotMatch(render({}), />Editar</)
+  assert.equal(render({ guests: [{ name: 'Sem convite', position: 2, email: null }] }), '')
 })
 
 test('fee and spot labels', () => {
