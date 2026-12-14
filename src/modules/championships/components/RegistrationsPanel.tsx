@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { arenaDataTable } from '@/lib/arena-data-table'
+import { formatPhone } from '@/lib/brasil-document'
 import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { paginationPages } from '@/modules/athletes/lib/pagination-pages'
@@ -291,7 +292,7 @@ function RegistrationRow({
           <p key={person.key} className={cn('leading-tight', registration.team_name ? 'text-sm' : 'font-semibold')}>
             {person.name}{' '}
             {person.guest && <span className="text-xs font-normal text-arena-navy-800/45">(convidado) </span>}
-            {(person.email || person.phone) && <span className="text-xs font-normal text-arena-navy-800/45">{person.email ?? person.phone}</span>}
+            {(person.email || person.phone) && <span className="text-xs font-normal text-arena-navy-800/45">{person.email ?? formatPhone(person.phone)}</span>}
           </p>
         ))}
       </td>

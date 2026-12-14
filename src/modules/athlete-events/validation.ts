@@ -1,4 +1,4 @@
-import { isValidCpf, onlyDigits } from '@/lib/brasil-document'
+import { isValidCpf } from '@/lib/brasil-document'
 import { isStrongPassword, STRONG_PASSWORD_HELP } from '@/lib/password-policy'
 
 export interface AthleteSignUpInput {
@@ -24,7 +24,7 @@ export function validateAthleteSignUp(input: AthleteSignUpInput): string | null 
   const email = normalizeSignUpEmail(input.email)
   if (!firstName || firstName.length > NAME_MAX) return 'Informe seu nome.'
   if (!lastName || lastName.length > NAME_MAX) return 'Informe seu sobrenome.'
-  if (!isValidCpf(onlyDigits(input.cpf))) return 'Informe um CPF válido.'
+  if (!isValidCpf(input.cpf)) return 'Informe um CPF válido.'
   if (!EMAIL_PATTERN.test(email) || email.length > 254) return 'Informe um e-mail válido.'
   if (!isStrongPassword(input.password)) return STRONG_PASSWORD_HELP
   if (!input.acceptedTerms) return 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.'

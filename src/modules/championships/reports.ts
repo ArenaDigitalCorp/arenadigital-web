@@ -1,3 +1,4 @@
+import { formatPhone } from '@/lib/brasil-document'
 import { toCsv } from './bracket/csv'
 import { PAYMENT_DISPLAY_LABEL, REGISTRATION_STATUS_LABEL } from './labels'
 import { overviewMetrics } from './overview'
@@ -118,7 +119,7 @@ export function registrationsCsv(championship: Pick<Championship, 'categories' |
         registration.label,
         person.guest ? `${person.name} (convidado)` : person.name,
         person.email ?? '',
-        person.phone ?? '',
+        formatPhone(person.phone),
         REGISTRATION_STATUS_LABEL[effectiveStatus(registration, now)],
         PAYMENT_DISPLAY_LABEL[paymentDisplayStatus(registration, now)],
         csvMoney(Number(registration.fee)),
