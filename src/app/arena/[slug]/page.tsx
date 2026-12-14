@@ -3,12 +3,12 @@ import { cache } from 'react'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { ChevronRight, ExternalLink, MapPin, Phone } from 'lucide-react'
-import { maskPhone } from '@/lib/brasil-document'
+import { formatPhone } from '@/lib/brasil-document'
 import { ChampionshipCover } from '@/modules/athlete-events/components/ChampionshipCover'
 import { ShareActions } from '@/modules/athlete-events/components/ShareActions'
 import { ShowcaseSections } from '@/modules/athlete-events/components/ShowcaseSections'
 import { wideContainer } from '@/modules/athlete-events/components/styles'
-import { arenaAddress, cityLabel, mapsSearchUrl } from '@/modules/athlete-events/format'
+import { arenaAddress, cityLabel, mapsSearchUrl, phoneHref } from '@/modules/athlete-events/format'
 import { arenaMetadata } from '@/modules/athlete-events/metadata'
 import { EVENTS_HOME, arenaPath, isArenaSlug } from '@/modules/athlete-events/paths'
 import { getPublicArenaChampionships } from '@/modules/athlete-events/server'
@@ -95,8 +95,8 @@ export default async function ArenaPage({ params }: PageProps) {
             {arena.phone && (
               <p className="flex gap-3">
                 <Phone className="mt-0.5 h-4 w-4 shrink-0 text-arena-navy-800/40" />
-                <a href={`tel:${arena.phone.replace(/[^\d+]/g, '')}`} className="text-arena-navy-800/70 hover:underline">
-                  {maskPhone(arena.phone)}
+                <a href={phoneHref(arena.phone)} className="text-arena-navy-800/70 hover:underline">
+                  {formatPhone(arena.phone)}
                 </a>
               </p>
             )}

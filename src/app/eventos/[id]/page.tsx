@@ -3,7 +3,7 @@ import { cache, type ComponentType, type ReactNode } from 'react'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { CalendarDays, ChevronRight, Clock, ExternalLink, Info, Mail, MapPin, Phone, ScrollText, Ticket, Trophy, Users } from 'lucide-react'
-import { maskPhone } from '@/lib/brasil-document'
+import { formatPhone } from '@/lib/brasil-document'
 import { cn } from '@/lib/utils'
 import { formatChampionshipPeriod } from '@/modules/championships/datetime'
 import { hasDoubleCategory } from '@/modules/championships/final-eligibility'
@@ -25,6 +25,7 @@ import {
   formatWeekdayDate,
   mapsSearchUrl,
   openCategoryIds,
+  phoneHref,
   registrationWindowLabel,
   registrationsForChampionship,
 } from '@/modules/athlete-events/format'
@@ -475,8 +476,8 @@ export default async function ChampionshipPage({ params, searchParams }: PagePro
               {contactPhone && (
                 <div className="flex gap-3">
                   <Phone className="mt-0.5 h-4 w-4 shrink-0 text-arena-navy-800/40" />
-                  <a href={`tel:${contactPhone.replace(/[^\d+]/g, '')}`} className="text-arena-navy-800/70 hover:underline">
-                    {maskPhone(contactPhone)}
+                  <a href={phoneHref(contactPhone)} className="text-arena-navy-800/70 hover:underline">
+                    {formatPhone(contactPhone)}
                   </a>
                 </div>
               )}

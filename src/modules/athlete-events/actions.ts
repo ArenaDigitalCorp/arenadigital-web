@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { findAthleteByCpf, findUserByCpf, findUserByEmail } from '@/lib/account-identity'
-import { onlyDigits } from '@/lib/brasil-document'
+import { normalizeCpf } from '@/lib/brasil-document'
 import { observeServerAction } from '@/lib/observability/server'
 import { championshipsAvailable } from '@/lib/championships-availability'
 import { ARENA_TERMS_VERSION } from '@/modules/terms/arena-terms'
@@ -107,7 +107,7 @@ export async function signUpAthleteAction(input: AthleteSignUpInput): Promise<At
     if (validationError) return finish(observer, { success: false, error: validationError })
 
     const email = normalizeSignUpEmail(input.email)
-    const cpf = onlyDigits(input.cpf)
+    const cpf = normalizeCpf(input.cpf)
     const firstName = input.firstName.trim()
     const lastName = input.lastName.trim()
     const next = postAuthPath(input.next)
