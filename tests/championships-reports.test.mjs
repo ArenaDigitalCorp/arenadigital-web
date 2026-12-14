@@ -163,6 +163,19 @@ test('registrations CSV has one row per member, São Paulo time and spreadsheet-
   assert.equal(reports.registrationsCsvFileName({ code: 'CAMP-7' }), 'CAMP-7-inscricoes.csv')
 })
 
+test('registrations CSV lists partners without an account in their slot, marked as guests', () => {
+  const pair = registration({
+    code: 'INS-20',
+    label: 'Ana / Caio',
+    members: [{ athlete_id: 'a', name: 'Ana', email: 'ana@example.com', phone: null, position: 1 }],
+    guests: [{ name: 'Caio', email: 'caio@example.com', position: 2 }],
+  })
+  const lines = reports.registrationsCsv({ categories: [{ id: 'cat-a', name: 'Duplas A' }], registrations: [pair] }, NOW).slice(1).trimEnd().split('\r\n')
+  assert.equal(lines.length, 3)
+  assert.match(lines[1], /^INS-20;Duplas A;Ana \/ Caio;Ana;ana@example\.com;;/)
+  assert.match(lines[2], /^INS-20;Duplas A;Ana \/ Caio;Caio \(convidado\);caio@example\.com;;/)
+})
+
 test('financial summary matches the overview numbers', () => {
   const data = {
     starts_at: null,

@@ -66,6 +66,18 @@ test('summary counts active entries in live categories and athletes playing more
   assert.deepEqual(plain(participants.participantsSummary(data, NOW)), { active: 3, athletes: 3, multiCategory: 1 })
 })
 
+test('summary counts guests as players, the same guest e-mail once across categories', () => {
+  const data = championship({
+    registrations: [
+      registration({ members: [{ athlete_id: 'ath-a', name: 'Ana', position: 1 }], guests: [{ name: 'Caio', email: 'caio@example.com', position: 2 }] }),
+      registration({ category_id: 'cat-b', members: [{ athlete_id: 'ath-b', name: 'Bia', position: 1 }], guests: [{ name: 'Caio', email: 'caio@example.com', position: 2 }] }),
+      registration({ category_id: 'cat-b', members: [{ athlete_id: 'ath-c', name: 'Cris', position: 1 }], guests: [{ name: 'Sem E-mail', position: 2 }] }),
+    ],
+  })
+  assert.deepEqual(plain(participants.participantsSummary(data, NOW)), { active: 3, athletes: 5, multiCategory: 1 })
+  assert.equal(participants.matchesParticipantSearch(data.registrations[2], 'sem e-mail'), true)
+})
+
 test('an athlete with two entries in the same category is not counted as multi-category', () => {
   const shared = { athlete_id: 'ath-shared', name: 'Ana' }
   const data = championship({

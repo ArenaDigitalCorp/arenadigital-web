@@ -4,7 +4,7 @@ import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { formatChampionshipDateTime } from '@/modules/championships/datetime'
 import type { RefundReason } from '@/modules/championships/types'
 import { createRegistrationPaymentAction, readRegistrationPaymentAction, refreshRegistrationPaymentAction } from '../actions'
-import { formatFee, memberNames } from '../format'
+import { entryNames, formatFee } from '../format'
 import { EVENTS_MY_REGISTRATIONS, championshipPath } from '../paths'
 import { registrationChargeView } from '../payment-phase'
 import type { MyRegistration, RegistrationPaymentView } from '../types'
@@ -46,7 +46,7 @@ function TotalBox({ registration }: { registration: MyRegistration }) {
       <p className="text-xs font-bold uppercase tracking-wider text-arena-navy-800/45">Total</p>
       <p className="text-3xl font-black text-arena-navy-800">{formatFee(registration.fee)}</p>
       <p className="text-xs text-arena-navy-800/50">
-        Inscrição · {registration.category.name} · {memberNames(registration.members)}
+        Inscrição · {registration.category.name} · {entryNames(registration).join(' e ')}
       </p>
     </div>
   )

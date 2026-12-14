@@ -35,6 +35,7 @@ export const config = {
         // Always run for API routes
         '/(api|trpc)(.*)',
         '/eventos/:path*',
+        '/arena/:path*',
         '/dashboard/campeonatos/:path*',
         '/admin/campeonatos/:path*',
     ],

@@ -40,6 +40,35 @@ test('search finds registrations by code, label, member name or e-mail ignoring 
   assert.equal(registrations.matchesRegistrationSearch(pair, 'pedro'), false)
 })
 
+test('guests sit in their slot next to members and are found by name or e-mail', () => {
+  const team = registration({
+    id: 'reg-guests',
+    code: 'CAMP-1-0050',
+    label: 'Equipe Mar',
+    members: [
+      { athlete_id: 'a', name: 'Ana', email: 'ana@example.com', phone: '+5511', position: 1 },
+      { athlete_id: 'c', name: 'Caio', email: null, phone: null, position: 3 },
+    ],
+    guests: [
+      { name: 'Bruno Convidado', email: 'bruno@example.com', position: 2 },
+      { name: 'Davi', email: null, position: 4 },
+    ],
+  })
+  assert.deepEqual(
+    plain(registrations.registrationPeople(team).map(person => [person.key, person.name, person.email, person.guest])),
+    [
+      ['athlete:a', 'Ana', 'ana@example.com', false],
+      ['guest:bruno@example.com', 'Bruno Convidado', 'bruno@example.com', true],
+      ['athlete:c', 'Caio', null, false],
+      ['guest:reg-guests:4', 'Davi', null, true],
+    ],
+  )
+  assert.deepEqual(plain(registrations.registrationPeopleNames(team)), ['Ana', 'Bruno Convidado (convidado)', 'Caio', 'Davi (convidado)'])
+  for (const term of ['bruno', 'BRUNO@EXAMPLE', 'davi']) assert.equal(registrations.matchesRegistrationSearch(team, term), true, term)
+  assert.equal(registrations.matchesRegistrationSearch(team, 'pedro'), false)
+  assert.equal(registrations.registrationPeople({ id: 'r', members: [{ athlete_id: 'a', name: 'Ana', position: 1 }] }).length, 1)
+})
+
 test('status filter uses the effective status so a lapsed hold counts as Prazo vencido', () => {
   const live = registration({ status: 'pending_payment', payment_status: 'pending', hold_expires_at: '2026-12-07T00:00:00Z' })
   const lapsed = registration({ status: 'pending_payment', payment_status: 'pending', hold_expires_at: '2026-12-06T15:00:00Z' })

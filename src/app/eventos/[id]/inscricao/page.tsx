@@ -86,7 +86,7 @@ export default async function RegistrationPage({ params, searchParams }: PagePro
       </Notice>
     )
   } else {
-    content = <RegistrationForm championshipId={championship.id} category={category} />
+    content = <RegistrationForm championshipId={championship.id} category={category} guestEmailRequired={Boolean(championship.circuit)} />
   }
 
   return (

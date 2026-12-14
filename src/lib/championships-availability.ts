@@ -2,7 +2,7 @@ import { supabaseEnvironment, type SupabaseEnvironment } from '@/lib/supabase-en
 
 const AVAILABLE_ENVIRONMENTS = new Set<SupabaseEnvironment>(['Homologação', 'Local'])
 
-export const CHAMPIONSHIPS_PATH_PREFIXES = ['/eventos', '/dashboard/campeonatos', '/admin/campeonatos'] as const
+export const CHAMPIONSHIPS_PATH_PREFIXES = ['/eventos', '/arena', '/dashboard/campeonatos', '/admin/campeonatos'] as const
 
 export function championshipsAvailable(): boolean {
   return AVAILABLE_ENVIRONMENTS.has(supabaseEnvironment())

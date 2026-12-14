@@ -18,6 +18,7 @@ import {
   seedLockReason,
   seedOptions,
 } from '../participants'
+import { registrationPeople } from '../registrations'
 import type { Championship, ChampionshipCategory, ChampionshipRegistration } from '../types'
 import { KpiCard, PanelEmpty, SectionCard } from './panel-ui'
 
@@ -169,10 +170,11 @@ function CategoryParticipants({
                   </td>
                   <td className={cn(arenaDataTable.tdBold, 'py-2')}>{registration.label}</td>
                   <td className={cn(arenaDataTable.td, 'py-2 text-xs')}>
-                    {registration.members.map(member => (
-                      <span key={member.athlete_id} className="mr-3 inline-block">
-                        {member.name}
-                        {member.phone && <span className="text-arena-navy-800/40"> · {member.phone}</span>}
+                    {registrationPeople(registration).map(person => (
+                      <span key={person.key} className="mr-3 inline-block">
+                        {person.name}
+                        {person.guest && <span className="text-arena-navy-800/40"> (convidado)</span>}
+                        {person.phone && <span className="text-arena-navy-800/40"> · {person.phone}</span>}
                       </span>
                     ))}
                   </td>

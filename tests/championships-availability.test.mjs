@@ -30,6 +30,10 @@ const CHAMPIONSHIP_PATHS = [
   '/eventos/abc/inscricao',
   '/eventos/minhas-inscricoes',
   '/eventos/circuitos/xyz',
+  '/arena',
+  '/arena/arena-sol',
+  `/arena/arena-sol/evento/${ARENA_ID}`,
+  '/ARENA/arena-sol',
   '/dashboard/campeonatos',
   `/dashboard/campeonatos/${ARENA_ID}`,
   `/dashboard/campeonatos/${ARENA_ID}/novo`,
@@ -40,7 +44,7 @@ const CHAMPIONSHIP_PATHS = [
   '//dashboard//campeonatos/x',
   '/eventos/banner.png',
 ]
-const OTHER_PATHS = ['/', '/eventos-x', '/eventosx/abc', '/dashboard', '/dashboard/campeonatosx', '/dashboard/finance/abc', '/admin', '/admin/overview', '/api/upload', '/auth/callback']
+const OTHER_PATHS = ['/', '/eventos-x', '/eventosx/abc', '/arenas', '/arenas/abc', '/arena-x', '/dashboard', '/dashboard/campeonatosx', '/dashboard/finance/abc', '/admin', '/admin/overview', '/api/upload', '/auth/callback']
 
 async function withSupabaseUrl(value, run) {
   const previous = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -160,9 +164,9 @@ test('proxy segue para o updateSession nos caminhos de campeonatos em Homologaç
   }
 })
 
-test('matcher do proxy inclui os três prefixos, inclusive caminhos com extensão estática', () => {
+test('matcher do proxy inclui os prefixos de Campeonatos, inclusive caminhos com extensão estática', () => {
   const { config } = loadProxy()
-  for (const prefix of ['/eventos/:path*', '/dashboard/campeonatos/:path*', '/admin/campeonatos/:path*']) {
+  for (const prefix of ['/eventos/:path*', '/arena/:path*', '/dashboard/campeonatos/:path*', '/admin/campeonatos/:path*']) {
     assert.ok(config.matcher.includes(prefix), prefix)
   }
 })
@@ -490,7 +494,8 @@ const ATHLETE_ACTIONS = [
   ['signUpAthleteAction', 'sign_up', [{ firstName: '', lastName: 'Silva', cpf: '', email: 'atleta@example.com', password: '' }]],
   ['activateAthleteProfileAction', 'activate_profile', []],
   ['findPartnerAction', 'find_partner', [ARENA_ID, 'parceiro@example.com']],
-  ['registerEntryAction', 'register_entry', [{ championshipId: ARENA_ID, categoryId: ARENA_ID, partnerIds: [] }]],
+  ['registerEntryAction', 'register_entry', [{ championshipId: ARENA_ID, categoryId: ARENA_ID, partners: [] }]],
+  ['acceptGuestInviteAction', 'accept_guest_invite', [ARENA_ID]],
   ['cancelRegistrationAction', 'cancel_registration', [ARENA_ID, null]],
   ['readRegistrationPaymentAction', 'read_registration_payment', [ARENA_ID]],
   ['markNotificationsReadAction', 'mark_notifications_read', [null]],
@@ -528,7 +533,7 @@ function loadAthleteActions(observeServerAction) {
   return { actions, calls }
 }
 
-test('as 13 actions exportadas do atleta começam pela trava', () => {
+test('as 14 actions exportadas do atleta começam pela trava', () => {
   const source = readFileSync(new URL('../src/modules/athlete-events/actions.ts', import.meta.url), 'utf8')
   const file = ts.createSourceFile('actions.ts', source, ts.ScriptTarget.ES2022, true)
   const exported = file.statements.filter(statement =>

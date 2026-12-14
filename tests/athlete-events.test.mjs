@@ -9,6 +9,7 @@ import { loadTypescriptModule } from './helpers/load-typescript-module.mjs'
 const repo = fileURLToPath(new URL('../', import.meta.url))
 const moduleDir = join(repo, 'src/modules/athlete-events')
 const routeDir = join(repo, 'src/app/eventos')
+const arenaRouteDir = join(repo, 'src/app/arena')
 
 function sourceFiles(dir) {
   return readdirSync(dir).flatMap(name => {
@@ -18,7 +19,7 @@ function sourceFiles(dir) {
   })
 }
 
-const files = [...sourceFiles(moduleDir), ...sourceFiles(routeDir)].map(path => ({
+const files = [...sourceFiles(moduleDir), ...sourceFiles(routeDir), ...sourceFiles(arenaRouteDir)].map(path => ({
   path: relative(repo, path),
   source: readFileSync(path, 'utf8'),
 }))
@@ -72,8 +73,10 @@ function commentsIn(path, source) {
   return [...found]
 }
 
-test('normalizeEventsPath only accepts same-origin paths under /eventos', () => {
+test('normalizeEventsPath only accepts same-origin paths under /eventos and the arena pages', () => {
   assert.equal(paths.normalizeEventsPath('/eventos'), '/eventos')
+  assert.equal(paths.normalizeEventsPath(`/arena/arena-sol/evento/${CHAMPIONSHIP_ID}?x=1#ingressos`), `/arena/arena-sol/evento/${CHAMPIONSHIP_ID}?x=1#ingressos`)
+  assert.equal(paths.normalizeEventsPath('/arena/arena-sol'), '/arena/arena-sol')
   assert.equal(paths.normalizeEventsPath(`/eventos/${CHAMPIONSHIP_ID}/inscricao?categoria=${CATEGORY_ID}`), `/eventos/${CHAMPIONSHIP_ID}/inscricao?categoria=${CATEGORY_ID}`)
   for (const unsafe of [
     null,
@@ -85,6 +88,10 @@ test('normalizeEventsPath only accepts same-origin paths under /eventos', () => 
     '/eventosx',
     '/dashboard',
     '/eventos/../dashboard',
+    '/arena',
+    '/arenas/x',
+    '/arena/../dashboard',
+    '//evil.example/arena/x',
     '/eventos/\nfoo',
     'eventos',
     `/eventos/${'a'.repeat(600)}`,
@@ -93,6 +100,47 @@ test('normalizeEventsPath only accepts same-origin paths under /eventos', () => 
   }
   assert.equal(paths.isEventsPath('/eventos/minhas-inscricoes'), true)
   assert.equal(paths.isEventsPath('/dashboard'), false)
+})
+
+test('a championship links to its arena address when the arena has one, and to /eventos otherwise', () => {
+  assert.equal(paths.arenaPath('arena-sol'), '/arena/arena-sol')
+  assert.equal(paths.arenaChampionshipPath('arena-sol', CHAMPIONSHIP_ID), `/arena/arena-sol/evento/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.publicChampionshipPath({ id: CHAMPIONSHIP_ID, arena: { slug: 'arena-sol' } }), `/arena/arena-sol/evento/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.publicChampionshipPath({ id: CHAMPIONSHIP_ID, arena: { slug: null } }), `/eventos/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.publicChampionshipPath({ id: CHAMPIONSHIP_ID, arena: {} }), `/eventos/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.requestedChampionshipPath({ id: CHAMPIONSHIP_ID }), `/eventos/${CHAMPIONSHIP_ID}`)
+  assert.equal(paths.requestedChampionshipPath({ id: CHAMPIONSHIP_ID, slug: 'Arena-Sol' }), `/arena/Arena-Sol/evento/${CHAMPIONSHIP_ID}`)
+})
+
+test('the arena address accepts only the slug the database generates', () => {
+  for (const slug of ['arena', 'arena-sol', 'arena-sol-2', '9-de-julho', 'a'.repeat(60)]) assert.equal(paths.isArenaSlug(slug), true, slug)
+  for (const slug of ['', 'Arena-Sol', '-arena', 'arena-', 'arena--sol', 'arena_sol', 'arena sol', 'açaí', 'a'.repeat(81), null, 7]) {
+    assert.equal(paths.isArenaSlug(slug), false, String(slug))
+  }
+})
+
+test('the redirect to the canonical address keeps the query string', () => {
+  assert.equal(paths.withSearchParams('/arena/x/evento/1', {}), '/arena/x/evento/1')
+  assert.equal(paths.withSearchParams('/arena/x/evento/1', { a: '1', b: ['2', '3'], c: undefined }), '/arena/x/evento/1?a=1&b=2&b=3')
+  assert.equal(paths.withSearchParams('/arena/x/evento/1', { q: 'a b&c' }), '/arena/x/evento/1?q=a+b%26c')
+})
+
+test('the championship page redirects to the canonical address before rendering, and the arena routes reuse the event page', () => {
+  const page = read('src/app/eventos/[id]/page.tsx')
+  assert.match(page, /const canonicalPath = publicChampionshipPath\(championship\)\n\s+if \(requestedChampionshipPath\(requested\) !== canonicalPath\) redirect\(withSearchParams\(canonicalPath, await searchParams\)\)/)
+  assert.ok(page.indexOf('redirect(withSearchParams') < page.indexOf('await loadViewer('))
+  assert.equal(read('src/app/arena/[slug]/evento/[id]/page.tsx').trim(), "export { default, generateMetadata } from '../../../../eventos/[id]/page'")
+  assert.equal(read('src/app/arena/layout.tsx').trim(), "export { default, metadata } from '../eventos/layout'")
+  assert.match(read('src/modules/athlete-events/components/ChampionshipCard.tsx'), /href=\{publicChampionshipPath\(championship\)\}/)
+  assert.match(page, /championshipHref=\{canonicalPath\}/)
+  assert.match(read('src/modules/athlete-events/components/TicketPurchase.tsx'), /signInPath\(`\$\{championshipHref\}#ingressos`\)/)
+})
+
+test('the arena page reads its championships through the arena RPC and redirects to the lowercase slug', () => {
+  const page = read('src/app/arena/[slug]/page.tsx')
+  assert.match(page, /getPublicArenaChampionships\(slug, \{ limit: PAGE_SIZE, offset: 0 \}\)/)
+  assert.match(page, /if \(!page\) notFound\(\)\n\s+if \(slug !== page\.arena\.slug\) redirect\(arenaPath\(page\.arena\.slug\)\)/)
+  assert.match(read('src/modules/athlete-events/server.ts'), /athleteRpc\('read', 'get_public_arena_championships', \{ p_slug: slug, p_limit: page\.limit \?\? 50, p_offset: page\.offset \?\? 0 \}\)/)
 })
 
 test('postAuthPath never returns to an auth page or leaves /eventos', () => {
@@ -228,6 +276,59 @@ test('entry errors show the database text for teams and keep the fixed dupla tex
   assert.equal(team('register', 'partner_unavailable', '   '), 'Não foi possível concluir a inscrição com este parceiro.')
   assert.equal(team('cancel', 'invalid_partners', 'texto interno'), 'Informe o parceiro da inscrição corretamente.')
   assert.equal(team('register', 'sold_out', 'texto interno'), 'As vagas desta categoria se esgotaram.')
+})
+
+test('guest entry errors show the database text and invite errors have fixed texts', () => {
+  const required = 'Em etapa de circuito, informe o e-mail de cada convidado. É por ele que os pontos entram no ranking.'
+  assert.equal(errors.athleteEventsErrorMessage('register', { code: '22023', details: 'guest_email_required', message: required }), required)
+  assert.equal(
+    errors.athleteEventsErrorMessage('register', { code: '22023', details: 'invalid_guest_name', message: 'Informe o nome do parceiro/integrante sem conta.' }),
+    'Informe o nome do parceiro/integrante sem conta.',
+  )
+  assert.equal(errors.athleteEventsErrorMessage('invite', { code: 'P0002', details: 'invite_not_found', message: 'raw' }), 'Convite não encontrado.')
+  assert.equal(errors.athleteEventsErrorMessage('invite', { code: '55000', details: 'invite_unavailable' }), 'Esta inscrição não está mais ativa.')
+  assert.equal(errors.athleteEventsErrorMessage('invite', { code: '23505', details: 'already_in_registration' }), 'Você já faz parte desta inscrição.')
+  assert.equal(errors.athleteEventsErrorMessage('invite', { code: 'XX000' }), 'Não foi possível abrir o convite. Tente novamente.')
+  const notFound = new errors.AthleteEventsError('partner', { code: 'P0002', details: ' partner_not_found ', message: 'raw' })
+  assert.equal(notFound.detail, errors.PARTNER_NOT_FOUND)
+  assert.equal(new errors.AthleteEventsError('partner', { code: 'P0002' }).detail, null)
+})
+
+test('guest names are trimmed, collapsed and limited like the database', () => {
+  assert.equal(validation.validateGuestName('  Caio  '), null)
+  assert.equal(validation.normalizeGuestName('  Caio   de   Souza '), 'Caio de Souza')
+  assert.equal(validation.validateGuestName(' C '), 'Informe o nome do convidado.')
+  assert.equal(validation.validateGuestName('x'.repeat(80)), null)
+  assert.equal(validation.validateGuestName('x'.repeat(81)), 'O nome do convidado deve ter até 80 caracteres.')
+})
+
+test('my registration lists members and guests in slot order, guests marked', () => {
+  const entry = registration({
+    members: [{ athlete_id: 'a', name: 'Ana', photo_url: null, position: 1 }],
+    guests: [{ name: 'Caio', position: 2, email: 'caio@example.com', invite_token: CATEGORY_ID }],
+  })
+  assert.deepEqual(plain(format.entryNames(entry)), ['Ana', 'Caio (convidado)'])
+  assert.deepEqual(plain(format.entryNames(registration({ members: [{ athlete_id: 'a', name: 'Ana', photo_url: null, position: 1 }] }))), ['Ana'])
+  assert.equal(paths.guestInvitePath(CATEGORY_ID), `/eventos/convite/${CATEGORY_ID}`)
+  assert.equal(paths.postAuthPath(paths.guestInvitePath(CATEGORY_ID)), `/eventos/convite/${CATEGORY_ID}`)
+})
+
+test('registration sends partners with or without an account and the circuit stage requires the guest e-mail', () => {
+  const server = read('src/modules/athlete-events/server.ts')
+  assert.match(server, /'register_championship_web_entry_with_guests'/)
+  assert.doesNotMatch(server, /'register_championship_web_entry'/)
+  assert.match(read('src/app/eventos/[id]/inscricao/page.tsx'), /guestEmailRequired=\{Boolean\(championship\.circuit\)\}/)
+  const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
+  assert.match(form, /\{!guestEmailRequired && \(/)
+  assert.match(form, /result\.code === PARTNER_NOT_FOUND/)
+  const actions = read('src/modules/athlete-events/actions.ts')
+  const invite = read('src/app/eventos/convite/[token]/page.tsx')
+  assert.match(invite, /if \(!invite && auth\.athlete\) redirect\(EVENTS_MY_REGISTRATIONS\)/)
+  for (const action of ['signUpAthleteAction', 'activateAthleteProfileAction']) {
+    const body = actions.slice(actions.indexOf(`export async function ${action}`))
+    const next = body.indexOf('export async function', 1)
+    assert.match(body.slice(0, next), /await claimGuestEntries\(supabase\)/, `${action} links guest slots after the profile`)
+  }
 })
 
 test('fee and spot labels', () => {
@@ -437,7 +538,7 @@ test('athlete sign-up validation gates every required field', () => {
 })
 
 function loadCallback({ verifyError = null, profile = { success: true, athleteId: 'x' } } = {}) {
-  const calls = { signOut: 0, verify: [], exchange: [], logs: [] }
+  const calls = { signOut: 0, verify: [], exchange: [], logs: [], claims: 0 }
   const supabase = {
     auth: {
       verifyOtp: async args => {
@@ -457,7 +558,14 @@ function loadCallback({ verifyError = null, profile = { success: true, athleteId
     'server-only': {},
     'next/server': { NextResponse: { redirect: url => ({ location: url.toString() }) } },
     '@/lib/supabase/server': { createSupabaseServerClient: async () => supabase },
-    './server': { ensureAthleteProfile: async () => profile },
+    './server': {
+      ensureAthleteProfile: async () => profile,
+      claimGuestEntries: async session => {
+        assert.equal(session, supabase)
+        calls.claims += 1
+        return 0
+      },
+    },
   })
   const observation = { log: (...args) => calls.logs.push(args) }
   const run = (query, next) => callback.completeAthleteEventsCallback(new URL(`https://arena.test/auth/callback?${query}`), next, observation)
@@ -473,6 +581,7 @@ test('callback signs the athlete in and returns to the sanitized next path', asy
   assert.deepEqual(plain(calls.verify), [{ token_hash: 'abc', type: 'signup' }])
   assert.equal(location(await run('code=xyz', '/eventos/entrar')), '/eventos')
   assert.deepEqual(calls.exchange, ['xyz'])
+  assert.equal(calls.claims, 2)
 })
 
 test('callback failures land on the right page with a notice code', async () => {
@@ -498,6 +607,7 @@ test('callback failures land on the right page with a notice code', async () => 
   const unprovisioned = loadCallback({ profile: { success: false, code: 'P0002' } })
   assert.equal(location(await unprovisioned.run('code=abc', target)), paths.signInPath(target, 'perfil'))
   assert.equal(unprovisioned.calls.signOut, 1)
+  for (const failed of [missing, providerError, recoveryFailed, recovery, backoffice, unprovisioned]) assert.equal(failed.calls.claims, 0)
 })
 
 test('athlete area covers every expected route', () => {
@@ -515,6 +625,10 @@ test('athlete area covers every expected route', () => {
     'src/app/eventos/recuperar-senha/page.tsx',
     'src/app/eventos/nova-senha/page.tsx',
     'src/app/eventos/inscricoes/[id]/pagamento/page.tsx',
+    'src/app/eventos/convite/[token]/page.tsx',
+    'src/app/arena/layout.tsx',
+    'src/app/arena/[slug]/page.tsx',
+    'src/app/arena/[slug]/evento/[id]/page.tsx',
   ]) {
     assert.ok(present.includes(expected), `${expected} is missing`)
   }

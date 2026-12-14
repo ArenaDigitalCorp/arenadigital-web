@@ -31,7 +31,7 @@ export interface PublicChampionshipListItem {
   location_kind: LocationKind
   organizer_display_name: string | null
   participation_mode: ParticipationMode
-  arena: { id: string; name: string; neighborhood: string | null; address: string | null; city: string | null; uf: string | null }
+  arena: { id: string; name: string; slug?: string | null; neighborhood: string | null; address: string | null; city: string | null; uf: string | null }
   sports: string[]
   min_fee: string | number | null
   min_paid_fee: string | number | null
@@ -85,6 +85,7 @@ export interface PublicChampionshipDetail {
   arena: {
     id: string
     name: string
+    slug?: string | null
     address: string | null
     number: string | null
     complement: string | null
@@ -99,6 +100,26 @@ export interface PublicChampionshipDetail {
   ticketing?: PublicTicketing
   final_eligibility?: FinalEligibility | null
   circuit?: PublicStageCircuit | null
+}
+
+export interface PublicArenaProfile {
+  id: string
+  name: string
+  slug: string
+  banner_url: string | null
+  address: string | null
+  number: string | null
+  complement: string | null
+  neighborhood: string | null
+  zip_code: string | null
+  phone: string | null
+  city: string | null
+  uf: string | null
+}
+
+export interface PublicArenaPage {
+  arena: PublicArenaProfile
+  championships: PublicChampionshipListItem[]
 }
 
 export interface PublicStageCircuit {
@@ -202,6 +223,14 @@ export interface MyRegistrationMember {
   position: number
 }
 
+export interface MyRegistrationGuest {
+  name: string
+  position: number
+  email?: string | null
+  invite_token?: string
+  credential?: RegistrantCredential | null
+}
+
 export interface MyRegistration {
   id: string
   code: string
@@ -241,6 +270,7 @@ export interface MyRegistration {
     arena_name: string | null
   }
   members: MyRegistrationMember[]
+  guests?: MyRegistrationGuest[]
 }
 
 export type RegistrationWriteResult = MyRegistration & { replayed?: boolean }
@@ -291,6 +321,17 @@ export interface TicketOrderPaymentView {
 export interface ChampionshipPartner {
   athlete_id: string
   name: string
+}
+
+export type EntryPartner = { athlete_id: string } | { name: string; email: string | null }
+
+export interface ChampionshipGuestInvite {
+  guest_name: string
+  registrant_name: string | null
+  status: RegistrationStatus
+  team_name: string | null
+  category: { id: string; name: string; composition: Composition; team_size: number | null }
+  championship: { id: string; name: string; starts_at: string | null; arena_name: string; arena_slug: string | null }
 }
 
 export interface PublicCompetitionEntry {

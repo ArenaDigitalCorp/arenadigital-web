@@ -4,12 +4,14 @@ export interface AthleteRpcError {
   details?: string | null
 }
 
-export type AthleteOperation = 'read' | 'list' | 'profile' | 'partner' | 'register' | 'cancel' | 'payment' | 'pay' | 'notices' | 'buy' | 'tickets' | 'order'
+export type AthleteOperation = 'read' | 'list' | 'profile' | 'partner' | 'register' | 'invite' | 'cancel' | 'payment' | 'pay' | 'notices' | 'buy' | 'tickets' | 'order'
 
 export const BACKOFFICE_ACCOUNT_MESSAGE =
   'Este e-mail pertence a uma conta de gestão de arena. Entre pelo painel da arena ou cadastre outro e-mail como atleta.'
 
 export const ATHLETE_SESSION_REQUIRED_MESSAGE = 'Entre com sua conta de atleta para continuar.'
+
+export const PARTNER_NOT_FOUND = 'partner_not_found'
 
 export const SIGN_IN_NOTICE_MESSAGE = {
   link: 'O link expirou ou já foi usado. Se você acabou de confirmar seu e-mail, entre com sua senha.',
@@ -19,11 +21,14 @@ export const SIGN_IN_NOTICE_MESSAGE = {
 
 const DETAIL_MESSAGE: Record<string, string> = {
   age_restriction: 'Um dos atletas está fora da faixa etária da categoria.',
+  already_in_registration: 'Você já faz parte desta inscrição.',
   already_registered: 'Um dos atletas já está inscrito nesta categoria.',
   cancellation_closed: 'O cancelamento online não está mais disponível. Fale com a arena.',
   entry_limit: 'Um dos atletas atingiu o limite de inscrições deste campeonato.',
   invalid_partners: 'Informe o parceiro da inscrição corretamente.',
   invalid_team_name: 'Informe um nome de equipe válido.',
+  invite_not_found: 'Convite não encontrado.',
+  invite_unavailable: 'Esta inscrição não está mais ativa.',
   not_active: 'Esta inscrição não está ativa.',
   operation_reused: 'Esta tentativa já foi usada. Recarregue a página e tente novamente.',
   paid_registration: 'Inscrição paga: solicite o cancelamento à arena.',
@@ -35,9 +40,18 @@ const DETAIL_MESSAGE: Record<string, string> = {
   stale_revision: 'A categoria mudou. Recarregue a página e tente novamente.',
 }
 
-const ENTRY_DETAILS = new Set(['final_not_eligible', 'invalid_partners', 'invalid_team_name', 'partner_unavailable', 'self_partner'])
+const ENTRY_DETAILS = new Set([
+  'final_not_eligible',
+  'guest_email_required',
+  'invalid_guest_email',
+  'invalid_guest_name',
+  'invalid_partners',
+  'invalid_team_name',
+  'partner_unavailable',
+  'self_partner',
+])
 
-const ENTRY_OPERATIONS = new Set<AthleteOperation>(['partner', 'register'])
+const ENTRY_OPERATIONS = new Set<AthleteOperation>(['partner', 'register', 'invite'])
 
 const BUYER_DETAILS = new Set([
   'buyer_limit',
@@ -69,6 +83,10 @@ const CODE_MESSAGE: Record<AthleteOperation, Partial<Record<string, string>>> = 
     '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
     P0002: 'Categoria não encontrada.',
     '22023': 'Não foi possível validar a inscrição. Recarregue a página e tente novamente.',
+  },
+  invite: {
+    '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
+    P0002: 'Convite não encontrado.',
   },
   cancel: {
     '42501': ATHLETE_SESSION_REQUIRED_MESSAGE,
@@ -102,6 +120,7 @@ const FALLBACK_MESSAGE: Record<AthleteOperation, string> = {
   profile: 'Não foi possível preparar seu perfil de atleta. Tente entrar novamente.',
   partner: 'Não foi possível buscar o parceiro. Tente novamente.',
   register: 'Não foi possível concluir a inscrição. Tente novamente.',
+  invite: 'Não foi possível abrir o convite. Tente novamente.',
   cancel: 'Não foi possível cancelar a inscrição. Tente novamente.',
   payment: 'Não foi possível carregar o pagamento da inscrição. Tente novamente.',
   pay: 'Não foi possível gerar a cobrança agora. Tente novamente em instantes.',
@@ -188,10 +207,12 @@ export function isNotFound(error: AthleteRpcError | null | undefined) {
 
 export class AthleteEventsError extends Error {
   readonly code: string | null
+  readonly detail: string | null
 
   constructor(operation: AthleteOperation, error: AthleteRpcError | null | undefined) {
     super(athleteEventsErrorMessage(operation, error))
     this.name = 'AthleteEventsError'
     this.code = error?.code ?? null
+    this.detail = error?.details?.trim() || null
   }
 }
