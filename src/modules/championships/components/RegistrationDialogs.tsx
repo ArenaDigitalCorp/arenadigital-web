@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { StandardModal } from '@/components/ui/standard-modal'
 import { Textarea } from '@/components/ui/textarea'
+import { formatPhone } from '@/lib/brasil-document'
 import { formatCurrency } from '@/lib/format'
 import { cancelChampionshipRegistrationAction, confirmChampionshipCashAction, registerChampionshipEntryAction, renameChampionshipTeamAction } from '../actions'
 import { searchChampionshipAthletesAction } from '../catalog'
@@ -274,7 +275,7 @@ function AthletePicker({
         <div className="flex h-11 items-center justify-between gap-3 rounded-lg border border-arena-button/40 bg-arena-button/5 px-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-arena-navy-800">{value.name}</p>
-            {value.phone && <p className="truncate text-xs text-arena-navy-800/60">{value.phone}</p>}
+            {value.phone && <p className="truncate text-xs text-arena-navy-800/60">{formatPhone(value.phone)}</p>}
           </div>
           <Button type="button" variant="ghost" size="icon" aria-label={`Remover ${value.name}`} disabled={disabled} onClick={() => onChange(null)}>
             <X className="h-4 w-4" />
@@ -286,7 +287,7 @@ function AthletePicker({
 
   const visible = term.length < 2 ? [] : results.filter(athlete => !excluded.includes(athlete.id))
   return (
-    <Field label={label} htmlFor={inputId} hint="Busque pelo nome ou telefone de um atleta da arena.">
+    <Field label={label} htmlFor={inputId} hint="Busque pelo nome de um atleta da arena.">
       <div className="space-y-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-arena-navy-800/40" />
@@ -313,7 +314,7 @@ function AthletePicker({
                     }}
                   >
                     <span className="font-semibold text-arena-navy-800">{athlete.name}</span>
-                    {athlete.phone && <span className="text-xs text-arena-navy-800/60">{athlete.phone}</span>}
+                    {athlete.phone && <span className="text-xs text-arena-navy-800/60">{formatPhone(athlete.phone)}</span>}
                   </button>
                 </li>
               ))

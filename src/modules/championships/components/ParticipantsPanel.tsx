@@ -5,6 +5,7 @@ import { Search, Trophy, UserRound, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { arenaDataTable } from '@/lib/arena-data-table'
+import { formatPhone } from '@/lib/brasil-document'
 import { cn } from '@/lib/utils'
 import { setRegistrationSeedAction } from '../actions'
 import { compositionLabel } from '../composition'
@@ -174,7 +175,7 @@ function CategoryParticipants({
                       <span key={person.key} className="mr-3 inline-block">
                         {person.name}
                         {person.guest && <span className="text-arena-navy-800/40"> (convidado)</span>}
-                        {person.phone && <span className="text-arena-navy-800/40"> · {person.phone}</span>}
+                        {person.phone && <span className="text-arena-navy-800/40"> · {formatPhone(person.phone)}</span>}
                       </span>
                     ))}
                   </td>

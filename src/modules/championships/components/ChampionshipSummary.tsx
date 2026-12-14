@@ -1,4 +1,5 @@
 import { CheckCircle2, CircleAlert, CircleDashed } from 'lucide-react'
+import { formatPhone } from '@/lib/brasil-document'
 import { cn } from '@/lib/utils'
 import { formatChampionshipDateTime } from '../datetime'
 import { LOCATION_LABEL, PARTICIPATION_CHOICE_LABEL, participationChoiceOf } from '../labels'
@@ -39,7 +40,7 @@ export function ChampionshipSummary({ championship }: { championship: Championsh
     ['Participação', PARTICIPATION_CHOICE_LABEL[participationChoiceOf(championship.participation_mode, ticketingEnabled)]],
     ['Limite por atleta', championship.max_entries_per_athlete ? `${championship.max_entries_per_athlete} inscrições` : 'Sem limite'],
     ['Organizador', championship.organizer_display_name || '—'],
-    ['Contato', [championship.contact_phone, championship.contact_email].filter(Boolean).join(' · ') || '—'],
+    ['Contato', [formatPhone(championship.contact_phone), championship.contact_email].filter(Boolean).join(' · ') || '—'],
   ]
   if (championship.target_audience) rows.push(['Público-alvo', championship.target_audience])
   if (championship.age_range_label) rows.push(['Faixa etária', championship.age_range_label])

@@ -1,3 +1,4 @@
+import { normalizePhone } from '@/lib/brasil-document'
 import { formatChampionshipDate, instantToLocalInput } from '@/modules/championships/datetime'
 import { DIVISION_LABEL } from '@/modules/championships/labels'
 import type { CategoryRegistrationState } from '@/modules/championships/types'
@@ -173,6 +174,10 @@ export function championshipSports(categories: Pick<PublicCategory, 'sport_name'
 
 export function openCategoryIds(categories: Pick<PublicCategory, 'id' | 'registration_state'>[], registered: Set<string>): string[] {
   return categories.filter(category => category.registration_state === 'open' && !registered.has(category.id)).map(category => category.id)
+}
+
+export function phoneHref(phone: string): string {
+  return `tel:${normalizePhone(phone) ?? phone.replace(/[^\d+]/g, '')}`
 }
 
 export function mapsSearchUrl(parts: (string | null | undefined)[]): string | null {

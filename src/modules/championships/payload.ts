@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidPhone, normalizeEmail, normalizePhone } from '@/lib/brasil-document'
 import { parseBrazilianDecimal, formatDecimalInput } from '@/lib/format'
 import { isSecondChanceFormat, leagueLegs, MAX_RETURN_LEG_ENTRIES, MAX_ROUND_ROBIN_ENTRIES, MAX_SECOND_CHANCE_ENTRIES, MIN_SECOND_CHANCE_ENTRIES, scoringConfigFor, scoringPresetFrom, type LeagueLegs, type ScoringPreset } from './bracket/rules'
 import { teamNameCharacterError, TEAM_SIZE_DEFAULT, TEAM_SIZE_MAX, TEAM_SIZE_MIN } from './composition'
@@ -73,8 +74,12 @@ export const championshipPayloadSchema = z
     description: optionalText(5000, 'A descrição'),
     banner_url: z.string().regex(/^https:\/\//, 'Imagem de capa inválida.').max(1000).nullable(),
     organizer_display_name: optionalText(120, 'O organizador'),
-    contact_phone: optionalText(30, 'O telefone de contato'),
-    contact_email: z.string().email('E-mail de contato inválido.').max(200).nullable(),
+    contact_phone: z
+      .string()
+      .refine(isValidPhone, 'Informe um telefone de contato válido, com DDD ou código do país.')
+      .transform(value => normalizePhone(value) ?? value)
+      .nullable(),
+    contact_email: z.string().transform(normalizeEmail).pipe(z.email('E-mail de contato inválido.').max(200)).nullable(),
     target_audience: optionalText(200, 'O público-alvo'),
     age_range_label: optionalText(60, 'A faixa etária'),
     starts_at: z.string().nullable(),
@@ -179,6 +184,11 @@ function text(value: string): string | null {
   return trimmed ? trimmed : null
 }
 
+function contactPhone(value: string): string | null {
+  const trimmed = text(value)
+  return trimmed && (normalizePhone(trimmed) ?? trimmed)
+}
+
 function integer(value: string): number | null {
   const trimmed = value.trim()
   if (!trimmed) return null
@@ -234,8 +244,8 @@ export function championshipPayload(draft: ChampionshipDraft): ChampionshipPaylo
     description: text(draft.description),
     banner_url: text(draft.bannerUrl),
     organizer_display_name: text(draft.organizerDisplayName),
-    contact_phone: text(draft.contactPhone),
-    contact_email: text(draft.contactEmail),
+    contact_phone: contactPhone(draft.contactPhone),
+    contact_email: text(normalizeEmail(draft.contactEmail)),
     target_audience: text(draft.targetAudience),
     age_range_label: text(draft.ageRangeLabel),
     starts_at: localInputToInstant(draft.startsAt),

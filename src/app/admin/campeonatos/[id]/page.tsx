@@ -18,6 +18,7 @@ import {
   occupancyLabel,
 } from "@/modules/championships/labels"
 import { formatChampionshipPeriod } from "@/modules/championships/datetime"
+import { formatPhone } from "@/lib/brasil-document"
 import { formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -89,7 +90,7 @@ export default async function PlatformChampionshipPage({ params }: { params: Pro
     block === null && ["published", "in_progress", "finished"].includes(championship.status)
       ? `/eventos/${championship.id}`
       : null
-  const contact = [championship.contact_phone, championship.contact_email].filter(Boolean).join(" · ")
+  const contact = [formatPhone(championship.contact_phone), championship.contact_email].filter(Boolean).join(" · ")
 
   return (
     <DashboardPage>
