@@ -157,7 +157,7 @@ test('registrations CSV has one row per member, São Paulo time and spreadsheet-
   const lines = csv.slice(1).trimEnd().split('\r\n')
   assert.equal(lines[0], 'Código;Categoria;Inscrição;Atleta;E-mail;Telefone;Status;Pagamento;Valor;Origem;Data')
   assert.equal(lines.length, 4)
-  assert.equal(lines[1], `INS-9;Simples A;Ana / =Bia;"Ana; Souza";ana@example.com;'+5511999990000;Confirmada;Pago;80,00;Página pública;2026-12-04 23:30`)
+  assert.equal(lines[1], `INS-9;Simples A;Ana / =Bia;"Ana; Souza";ana@example.com;'+55 (11) 99999-0000;Confirmada;Pago;80,00;Página pública;2026-12-04 23:30`)
   assert.equal(lines[2], `INS-9;Simples A;Ana / =Bia;'=Bia;;;Confirmada;Pago;80,00;Página pública;2026-12-04 23:30`)
   assert.equal(lines[3], `INS-10;Simples A;${lapsed.label};${lapsed.members[0].name};;;Prazo vencido;Gratuita;0,00;Painel (gestor);2026-12-06 09:00`)
   assert.equal(reports.registrationsCsvFileName({ code: 'CAMP-7' }), 'CAMP-7-inscricoes.csv')

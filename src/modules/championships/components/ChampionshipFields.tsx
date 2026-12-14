@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ImageUpload } from '@/components/ui/image-upload'
 import { Input } from '@/components/ui/input'
+import { MaskedInput } from '@/components/ui/masked-input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Circuit } from '../circuit-types'
 import { seasonLabel } from '../circuit-view'
@@ -141,10 +142,13 @@ export function BasicFields({
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Telefone de contato" htmlFor="championship-phone" hint="Opcional.">
-              <Input
+              <MaskedInput
+                mask="phone"
                 id="championship-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 value={draft.contactPhone}
-                maxLength={30}
                 disabled={disabled}
                 onChange={event => onChange({ contactPhone: event.target.value })}
                 placeholder="Ex.: (48) 99999-0000"
