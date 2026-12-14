@@ -26,11 +26,13 @@ import {
   markMyNotificationsRead,
   purchaseChampionshipTickets,
   registerChampionshipEntry,
+  updateMyGuest,
 } from './server'
 import type {
   AthleteActionResult,
   ChampionshipPartner,
   EntryPartner,
+  GuestUpdateResult,
   MyRegistration,
   RegistrationPaymentView,
   RegistrationWriteResult,
@@ -279,6 +281,35 @@ export async function acceptGuestInviteAction(token: string): Promise<AthleteAct
     return finish(observer, { success: true, data: registration })
   } catch (error) {
     return fail(observer, 'accept_guest_invite', error, 'Não foi possível entrar na vaga. Tente novamente.')
+  }
+}
+
+export async function updateGuestAction(input: {
+  registrationId: string
+  position: number
+  name: string
+  email: string | null
+}): Promise<AthleteActionResult<GuestUpdateResult>> {
+  if (!championshipsAvailable()) return championshipsUnavailable()
+  const observer = await observeServerAction({ component: 'athlete_events', operation: 'update_guest' })
+  try {
+    if (!isUuid(input.registrationId) || !Number.isInteger(input.position) || input.position < 2 || input.position > TEAM_SIZE_MAX) {
+      return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    }
+    if (typeof input.name !== 'string' || (input.email !== null && typeof input.email !== 'string')) {
+      return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
+    }
+    const nameError = validateGuestName(input.name)
+    if (nameError) return finish(observer, { success: false, error: nameError })
+    const email = input.email?.trim() ? normalizeSignUpEmail(input.email) : null
+    const emailError = email ? validatePartnerEmail(email) : null
+    if (emailError) return finish(observer, { success: false, error: emailError })
+    const result = await updateMyGuest(input.registrationId, input.position, normalizeGuestName(input.name), email)
+    revalidatePath(championshipPath(result.registration.championship.id))
+    revalidatePath(EVENTS_MY_REGISTRATIONS)
+    return finish(observer, { success: true, data: result })
+  } catch (error) {
+    return fail(observer, 'update_guest', error, 'Não foi possível corrigir o convidado. Tente novamente.')
   }
 }
 

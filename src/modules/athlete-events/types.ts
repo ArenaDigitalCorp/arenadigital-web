@@ -245,6 +245,7 @@ export interface MyRegistration {
   team_name: string | null
   registered_by_me: boolean
   can_cancel: boolean
+  can_edit_guests?: boolean
   pix_available: boolean
   card_available?: boolean
   pix: RegistrationPixSummary | null
@@ -274,6 +275,11 @@ export interface MyRegistration {
 }
 
 export type RegistrationWriteResult = MyRegistration & { replayed?: boolean }
+
+export interface GuestUpdateResult {
+  linked: boolean
+  registration: MyRegistration
+}
 
 export interface RegistrationPixCharge {
   id: string
