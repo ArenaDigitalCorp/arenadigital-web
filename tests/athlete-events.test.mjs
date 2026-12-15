@@ -853,6 +853,67 @@ test('card charges open the hosted invoice and never read the Pix payload', () =
   assert.equal(paymentPhase.safeInvoiceUrl(null), null)
 })
 
+test('the athlete sees the hold of the category and the pay-later way only when the venue accepts it', () => {
+  assert.equal(paymentPhase.holdDurationLabel({ hold_minutes: 60, cash_hold_hours: 24 }), '1 h')
+  assert.equal(paymentPhase.holdDurationLabel({ hold_minutes: 1440, cash_hold_hours: 24 }), '24 h')
+  assert.equal(paymentPhase.holdDurationLabel({ hold_minutes: 45, cash_hold_hours: 24 }), '45 min')
+  assert.equal(paymentPhase.holdDurationLabel({ cash_hold_hours: 48 }), '48 h')
+  assert.equal(paymentPhase.holdDurationLabel({ cash_hold_hours: null }), null)
+  assert.equal(paymentPhase.paysAtVenue({}), true)
+  assert.equal(paymentPhase.paysAtVenue({ pay_at_venue: false }), false)
+  const checkout = read('src/modules/athlete-events/components/ChargeCheckout.tsx')
+  assert.match(checkout, /payAtVenue = true,/)
+  assert.match(checkout, /\{payAtVenue && \(\s*<Link href=\{laterHref\}[\s\S]*?Reservar e pagar depois/)
+  assert.match(read('src/modules/athlete-events/components/RegistrationPayment.tsx'), /payAtVenue=\{paysAtVenue\(initial\.registration\)\}/)
+  assert.doesNotMatch(read('src/modules/athlete-events/components/TicketOrderPayment.tsx'), /payAtVenue/)
+  const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
+  assert.match(form, /Depois da reserva\{holdDuration \? `, em até \$\{holdDuration\}` : ''\}/)
+  assert.match(form, /Esta categoria não aceita pagamento na arena/)
+})
+
+test('the rendered registration and payment screens follow the pay-at-venue option', () => {
+  const mocks = {
+    'next/navigation': { useRouter: () => ({ refresh() {}, push() {} }) },
+    sonner: { toast: { success() {}, message() {}, error() {} } },
+    '../actions': {},
+  }
+  const { RegistrationForm } = loadTypescriptModule('src/modules/athlete-events/components/RegistrationForm.tsx', mocks)
+  const { RegistrationPayment } = loadTypescriptModule('src/modules/athlete-events/components/RegistrationPayment.tsx', mocks)
+  const category = {
+    id: CATEGORY_ID, name: 'Masculino A', sport_id: null, sport_name: 'Beach Tennis', division: 'male', level_name: null,
+    min_age: null, max_age: null, composition: 'single', team_size: null, capacity: 8, occupied: 0, fee: '50.00',
+    cash_hold_hours: 24, registration_opens_at: null, registration_closes_at: null, format: 'single_elimination',
+    registration_state: 'open', draw_status: 'pending', entries: [],
+  }
+  const form = overrides => renderToStaticMarkup(createElement(RegistrationForm, {
+    championshipId: CHAMPIONSHIP_ID, category: { ...category, ...overrides }, guestEmailRequired: false,
+  }))
+  const onlineOnly = form({ online_payment: true, pay_at_venue: false, hold_minutes: 60 })
+  assert.match(onlineOnly, /Depois da reserva, em até 1 h/)
+  assert.match(onlineOnly, /A vaga fica reservada por 1 h\. Pague online, com Pix ou cartão, logo após reservar\. Esta categoria não aceita pagamento na arena/)
+  const venue = form({ online_payment: true, pay_at_venue: true, hold_minutes: 1440 })
+  assert.match(venue, /Depois da reserva, em até 24 h/)
+  assert.match(venue, /quando a arena aceitar, ou na arena/)
+  assert.match(form({}), /Depois da reserva, em até 24 h/)
+
+  const pending = overrides => ({
+    registration: registration({
+      status: 'pending_payment', payment_status: 'pending', fee: '50.00', hold_expires_at: '2999-01-01T12:00:00Z',
+      pix_available: true, card_available: true, pix: null, ...overrides,
+    }),
+    payment: null,
+  })
+  const payment = overrides => renderToStaticMarkup(createElement(RegistrationPayment, { initial: pending(overrides) }))
+  const strict = payment({ pay_at_venue: false })
+  assert.doesNotMatch(strict, /Reservar e pagar depois/)
+  assert.doesNotMatch(strict, /pague na arena/)
+  assert.match(strict, /Pague até /)
+  const relaxed = payment({ pay_at_venue: true })
+  assert.match(relaxed, /Reservar e pagar depois/)
+  assert.match(relaxed, /Se preferir, pague na arena até /)
+  assert.match(payment({}), /Reservar e pagar depois/)
+})
+
 test('payment method follows the server charge and older backends stay Pix-only', () => {
   const now = Date.parse('2026-12-05T15:00:00Z')
   const open = '2026-12-05T15:10:00Z'
@@ -867,6 +928,9 @@ test('payment method follows the server charge and older backends stay Pix-only'
   assert.equal(paymentPhase.paymentOptionsLabel(legacy), 'com Pix ou na arena')
   assert.equal(paymentPhase.paymentOptionsLabel(both), 'com Pix, cartão ou na arena')
   assert.equal(paymentPhase.paymentOptionsLabel({ pix_available: false }), 'na arena')
+  assert.equal(paymentPhase.paymentOptionsLabel({ ...both, pay_at_venue: false }), 'com Pix ou cartão')
+  assert.equal(paymentPhase.paymentOptionsLabel({ ...legacy, pay_at_venue: false }), 'com Pix')
+  assert.equal(paymentPhase.paymentOptionsLabel({ ...both, pay_at_venue: true }), 'com Pix, cartão ou na arena')
   assert.equal(paymentPhase.billingTypeOf({}), 'PIX')
   assert.equal(paymentPhase.methodOfCharge({ billing_type: 'CREDIT_CARD' }), 'card')
   assert.equal(paymentPhase.chargeExpiresAt({ pix_expires_at: open }), open)

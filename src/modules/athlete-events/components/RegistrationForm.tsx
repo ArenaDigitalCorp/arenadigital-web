@@ -11,7 +11,7 @@ import { findPartnerAction, registerEntryAction } from '../actions'
 import { PARTNER_NOT_FOUND } from '../errors'
 import { categoryDetails, entryNames, feeAmount, formatFee } from '../format'
 import { EVENTS_MY_REGISTRATIONS, championshipPath, paymentPath } from '../paths'
-import { onlinePaymentAvailable, paymentOptionsLabel } from '../payment-phase'
+import { holdDurationLabel, onlinePaymentAvailable, paymentOptionsLabel, paysAtVenue } from '../payment-phase'
 import type { EntryPartner, MyRegistration, PublicCategory, RegistrationWriteResult } from '../types'
 import { normalizeGuestName, validateGuestName, validatePartnerEmail } from '../validation'
 import { GuestInvites } from './GuestInvites'
@@ -86,6 +86,7 @@ export function RegistrationForm({
   const [done, setDone] = useState<RegistrationWriteResult | null>(null)
   const complete = partners.every(Boolean)
   const paid = feeAmount(category.fee) > 0
+  const holdDuration = holdDurationLabel(category)
   const guestHelp = guestEmailRequired
     ? 'Sem conta? Busque pelo e-mail e inscreva como convidado. Nesta etapa de circuito o e-mail é obrigatório: é por ele que os pontos entram no ranking.'
     : 'Sem conta? Inscreva como convidado, com nome e e-mail. O e-mail é opcional, mas é por ele que a inscrição aparece na conta do convidado.'
@@ -242,13 +243,19 @@ export function RegistrationForm({
           <div className="flex justify-between gap-3">
             <dt className="text-arena-navy-800/60">Pagamento</dt>
             <dd className="text-right font-semibold text-arena-navy-800">
-              Depois da reserva{category.cash_hold_hours ? `, em até ${category.cash_hold_hours} h` : ''}
+              Depois da reserva{holdDuration ? `, em até ${holdDuration}` : ''}
             </dd>
           </div>
         )}
       </dl>
 
-      {paid && <p className={noticeBox}>A vaga fica reservada até o prazo de pagamento. Pague online, com Pix ou cartão, logo após reservar, quando a arena aceitar, ou na arena. Sem pagamento no prazo, a vaga é liberada automaticamente.</p>}
+      {paid && (
+        <p className={noticeBox}>
+          {paysAtVenue(category)
+            ? 'A vaga fica reservada até o prazo de pagamento. Pague online, com Pix ou cartão, logo após reservar, quando a arena aceitar, ou na arena. Sem pagamento no prazo, a vaga é liberada automaticamente.'
+            : `A vaga fica reservada por ${holdDuration ?? '1 h'}. Pague online, com Pix ou cartão, logo após reservar. Esta categoria não aceita pagamento na arena: sem pagamento no prazo, a vaga é liberada automaticamente.`}
+        </p>
+      )}
 
       {error && (
         <p role="alert" className={errorBox}>

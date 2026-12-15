@@ -6,7 +6,7 @@ import type { RefundReason } from '@/modules/championships/types'
 import { createRegistrationPaymentAction, readRegistrationPaymentAction, refreshRegistrationPaymentAction } from '../actions'
 import { entryNames, formatFee } from '../format'
 import { EVENTS_MY_REGISTRATIONS, championshipPath } from '../paths'
-import { registrationChargeView } from '../payment-phase'
+import { paysAtVenue, registrationChargeView } from '../payment-phase'
 import type { MyRegistration, RegistrationPaymentView } from '../types'
 import { ChargeCheckout, ChargeOutcome, refundNotice, type ChargeActions, type ChargeCopy, type ChargeOutcomePhase } from './ChargeCheckout'
 import { noticeBox } from './styles'
@@ -115,6 +115,7 @@ export function RegistrationPayment({ initial }: { initial: RegistrationPaymentV
       copy={REGISTRATION_COPY}
       laterHref={EVENTS_MY_REGISTRATIONS}
       backHref={championshipPath(initial.registration.championship.id)}
+      payAtVenue={paysAtVenue(initial.registration)}
     />
   )
 }

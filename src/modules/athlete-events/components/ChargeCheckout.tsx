@@ -64,6 +64,7 @@ interface ChargeCheckoutProps<V extends { payment: RegistrationPixCharge | null 
   copy: ChargeCopy
   laterHref: string
   backHref: string
+  payAtVenue?: boolean
 }
 
 let clockNow = 0
@@ -198,6 +199,7 @@ export function ChargeCheckout<V extends { payment: RegistrationPixCharge | null
   copy,
   laterHref,
   backHref,
+  payAtVenue = true,
 }: ChargeCheckoutProps<V>) {
   const [view, setView] = useState(initial)
   const now = useSyncExternalStore(subscribeClock, readClock, readServerClock)
@@ -419,7 +421,11 @@ export function ChargeCheckout<V extends { payment: RegistrationPixCharge | null
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
             Tentar de novo
           </button>
-          {hold && <p className="text-center text-xs text-arena-navy-800/60">Se a cobrança continuar sem aparecer, pague na arena até {hold}. Depois desse prazo {copy.released}.</p>}
+          {hold && (
+            <p className="text-center text-xs text-arena-navy-800/60">
+              {payAtVenue ? `Se a cobrança continuar sem aparecer, pague na arena até ${hold}.` : `Se a cobrança continuar sem aparecer, tente de novo até ${hold}.`} Depois desse prazo {copy.released}.
+            </p>
+          )}
         </div>
       ) : phase === 'generating' ? (
         <p className="flex items-center justify-center gap-2 rounded-lg bg-sky-50 px-3 py-3 text-sm text-sky-800" role="status">
@@ -442,14 +448,20 @@ export function ChargeCheckout<V extends { payment: RegistrationPixCharge | null
               )}
               {startLabel}
             </button>
-            <Link href={laterHref} className={cn(secondaryButton, 'w-full')}>
-              <Clock className="h-4 w-4" /> Reservar e pagar depois
-            </Link>
+            {payAtVenue && (
+              <Link href={laterHref} className={cn(secondaryButton, 'w-full')}>
+                <Clock className="h-4 w-4" /> Reservar e pagar depois
+              </Link>
+            )}
             <Link href={backHref} className="inline-flex h-10 items-center justify-center gap-1 text-sm font-semibold text-arena-navy-800/70 hover:text-arena-navy-800">
               <ArrowLeft className="h-4 w-4" /> Voltar
             </Link>
           </div>
-          {hold && <p className="text-center text-xs text-arena-navy-800/60">Se preferir, pague na arena até {hold}. Depois desse prazo {copy.released}.</p>}
+          {hold && (
+            <p className="text-center text-xs text-arena-navy-800/60">
+              {payAtVenue ? `Se preferir, pague na arena até ${hold}.` : `Pague até ${hold}.`} Depois desse prazo {copy.released}.
+            </p>
+          )}
         </div>
       )}
     </div>
