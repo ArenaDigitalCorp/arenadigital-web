@@ -125,10 +125,21 @@ export function ticketOrderPhaseOf(view: TicketOrderPaymentView, now: number): P
   return chargePhaseOf(ticketOrderChargeView(view), now)
 }
 
-export function paymentOptionsLabel(registration: Pick<MyRegistration, 'pix_available' | 'card_available'>): string {
+export function paysAtVenue(subject: { pay_at_venue?: boolean }): boolean {
+  return subject.pay_at_venue !== false
+}
+
+export function paymentOptionsLabel(registration: Pick<MyRegistration, 'pix_available' | 'card_available' | 'pay_at_venue'>): string {
   const methods = availableMethods(registration)
-  if (methods.length === 2) return 'com Pix, cartão ou na arena'
-  if (methods[0] === 'pix') return 'com Pix ou na arena'
-  if (methods[0] === 'card') return 'com cartão ou na arena'
+  const venue = paysAtVenue(registration)
+  if (methods.length === 2) return venue ? 'com Pix, cartão ou na arena' : 'com Pix ou cartão'
+  if (methods[0] === 'pix') return venue ? 'com Pix ou na arena' : 'com Pix'
+  if (methods[0] === 'card') return venue ? 'com cartão ou na arena' : 'com cartão'
   return 'na arena'
+}
+
+export function holdDurationLabel(category: { hold_minutes?: number | null; cash_hold_hours: number | null }): string | null {
+  const minutes = category.hold_minutes ?? (category.cash_hold_hours ? category.cash_hold_hours * 60 : null)
+  if (!minutes) return null
+  return minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`
 }

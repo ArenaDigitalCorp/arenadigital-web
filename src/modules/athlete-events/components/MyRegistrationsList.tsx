@@ -22,7 +22,7 @@ import { formatCents } from '@/modules/championships/ticket-fee'
 import { cancelRegistrationAction } from '../actions'
 import { entryNames, formatShortPeriod, splitRegistrations } from '../format'
 import { EVENTS_HOME, championshipPath, paymentPath, registrationBracketPath, ticketOrderPaymentPath } from '../paths'
-import { onlinePaymentAvailable } from '../payment-phase'
+import { onlinePaymentAvailable, paysAtVenue } from '../payment-phase'
 import {
   TICKET_ORDER_STATUS_CLASS,
   TICKET_ORDER_STATUS_LABEL,
@@ -162,7 +162,7 @@ function RegistrationCard({ registration, active, now }: { registration: MyRegis
         )}
         {pending && registration.hold_expires_at && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            Pague {onlinePaymentAvailable(registration) ? 'pelo site, com Pix ou cartão, ou na arena' : 'na arena'} até {formatChampionshipDateTime(registration.hold_expires_at)} para garantir a vaga.
+            Pague {onlinePaymentAvailable(registration) ? (paysAtVenue(registration) ? 'pelo site, com Pix ou cartão, ou na arena' : 'pelo site, com Pix ou cartão') : 'na arena'} até {formatChampionshipDateTime(registration.hold_expires_at)} para garantir a vaga.
           </p>
         )}
         {!registration.registered_by_me && active && registration.can_cancel && (

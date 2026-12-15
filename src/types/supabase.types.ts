@@ -2735,6 +2735,7 @@ export type Database = {
           min_age: number | null
           min_entries: number | null
           name: string
+          pay_at_venue_enabled: boolean | null
           position: number
           registration_closes_at: string | null
           registration_opens_at: string | null
@@ -2763,6 +2764,7 @@ export type Database = {
           min_age?: number | null
           min_entries?: number | null
           name: string
+          pay_at_venue_enabled?: boolean | null
           position?: number
           registration_closes_at?: string | null
           registration_opens_at?: string | null
@@ -2791,6 +2793,7 @@ export type Database = {
           min_age?: number | null
           min_entries?: number | null
           name?: string
+          pay_at_venue_enabled?: boolean | null
           position?: number
           registration_closes_at?: string | null
           registration_opens_at?: string | null
