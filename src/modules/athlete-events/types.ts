@@ -54,6 +54,9 @@ export interface PublicCategory {
   occupied: number
   fee: string | number | null
   cash_hold_hours: number | null
+  online_payment?: boolean
+  pay_at_venue?: boolean
+  hold_minutes?: number | null
   registration_opens_at: string | null
   registration_closes_at: string | null
   format: ChampionshipFormat
@@ -248,6 +251,7 @@ export interface MyRegistration {
   can_edit_guests?: boolean
   pix_available: boolean
   card_available?: boolean
+  pay_at_venue?: boolean
   pix: RegistrationPixSummary | null
   credential?: RegistrantCredential | null
   category: {

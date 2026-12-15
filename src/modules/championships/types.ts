@@ -340,6 +340,7 @@ export interface ChampionshipCategory {
   min_entries: number | null
   fee: number
   cash_hold_hours: number
+  pay_at_venue_enabled?: boolean | null
   registration_opens_at: string | null
   registration_closes_at: string | null
   format: ChampionshipFormat
