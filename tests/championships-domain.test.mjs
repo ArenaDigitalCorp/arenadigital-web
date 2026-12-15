@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { loadTypescriptModule } from './helpers/load-typescript-module.mjs'
 
@@ -223,7 +224,8 @@ test('category drafts build the RPC payload', () => {
   assert.equal(result.payload.fee, '80.50')
   assert.equal(result.payload.capacity, 16)
   assert.equal(result.payload.min_entries, 4)
-  assert.equal(result.payload.cash_hold_hours, 48)
+  assert.equal(result.payload.cash_hold_hours, 24)
+  assert.equal(result.payload.pay_at_venue_enabled, false)
   assert.deepEqual(plain(result.payload.format_config), {
     sets_to_win: 1,
     decider: 'set',
@@ -342,6 +344,20 @@ function savedTeamCategory() {
     format: 'single_elimination', format_config: { sets_to_win: 1, decider: 'set', third_place: false, games_per_set: 6 }, position: 0,
   }
 }
+
+test('pay at the venue starts off in new categories and stays on in categories saved before the option', () => {
+  assert.equal(payload.emptyCategoryDraft('paid').payAtVenueEnabled, false)
+  assert.equal(payload.emptyCategoryDraft('paid').cashHoldHours, '24')
+  const legacy = payload.validateCategoryDraft(payload.categoryDraftFrom(savedTeamCategory()))
+  assert.equal(legacy.ok, true)
+  assert.equal(legacy.payload.pay_at_venue_enabled, true)
+  assert.equal(legacy.payload.cash_hold_hours, 24)
+  const off = payload.validateCategoryDraft(payload.categoryDraftFrom({ ...savedTeamCategory(), pay_at_venue_enabled: false, cash_hold_hours: 6 }))
+  assert.equal(off.payload.pay_at_venue_enabled, false)
+  assert.equal(off.payload.cash_hold_hours, 6)
+  const dialog = readFileSync(new URL('../src/modules/championships/components/CategoryDialog.tsx', import.meta.url), 'utf8')
+  assert.match(dialog, /<Checkbox checked=\{draft\.payAtVenueEnabled\}[\s\S]*?aria-label="Aceitar pagamento na arena"/)
+})
 
 test('saved categories hydrate back into the same payload', () => {
   const saved = {

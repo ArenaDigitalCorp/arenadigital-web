@@ -314,9 +314,24 @@ function CategoryForm({ onOpenChange, arenaId, championship, category, sports, o
           <Field label="Valor da inscrição (R$)" htmlFor="category-fee" hint="Por inscrição (atleta, dupla ou equipe).">
             <DecimalInput id="category-fee" value={draft.fee} disabled={saving} onChange={event => change({ fee: event.target.value })} placeholder="0,00" className={inputClass} />
           </Field>
-          <Field label="Prazo para pagar no caixa (horas)" htmlFor="category-hold" hint="Depois disso, a vaga da inscrição pendente é liberada.">
+          <Field
+            label="Prazo para pagar no caixa (horas)"
+            htmlFor="category-hold"
+            hint={draft.payAtVenueEnabled ? 'Depois disso, a vaga da inscrição pendente é liberada.' : 'Vale para a inscrição feita no balcão e para arena sem Pix e cartão ativos. Depois disso, a vaga é liberada.'}
+          >
             <Input id="category-hold" type="number" inputMode="numeric" min={1} max={720} value={draft.cashHoldHours} disabled={saving} onChange={event => change({ cashHoldHours: event.target.value })} className={inputClass} />
           </Field>
+          <div className="space-y-1.5 sm:col-span-2">
+            <label className="flex items-center gap-3 text-sm text-arena-navy-800">
+              <Checkbox checked={draft.payAtVenueEnabled} disabled={saving} onCheckedChange={value => change({ payAtVenueEnabled: value === true })} aria-label="Aceitar pagamento na arena" />
+              Aceitar pagamento na arena
+            </label>
+            <p className="text-xs text-arena-navy-800/60">
+              {draft.payAtVenueEnabled
+                ? 'Quem se inscreve pelo site pode reservar e pagar na arena dentro do prazo acima.'
+                : 'Quem se inscreve pelo site paga com Pix ou cartão em até 1 hora, ou a vaga volta para a venda.'}
+            </p>
+          </div>
         </div>
       )}
 

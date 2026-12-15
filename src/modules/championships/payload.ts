@@ -46,6 +46,7 @@ export interface CategoryDraft {
   minEntries: string
   fee: string
   cashHoldHours: string
+  payAtVenueEnabled: boolean
   registrationOpensOn: string
   registrationClosesOn: string
   savedRegistrationOpensAt: string | null
@@ -131,6 +132,7 @@ export const categoryPayloadSchema = z
     capacity: optionalInteger(2, 1024, 'O número de vagas'),
     min_entries: optionalInteger(2, 1024, 'O mínimo de inscrições'),
     fee: z.string().regex(/^\d{1,6}\.\d{2}$/, 'Valor de inscrição inválido.'),
+    pay_at_venue_enabled: z.boolean(),
     cash_hold_hours: z.number({ error: 'Informe o prazo de pagamento em horas.' }).int('Informe o prazo de pagamento em horas.').min(1, 'O prazo de pagamento deve estar entre 1 e 720 horas.').max(720, 'O prazo de pagamento deve estar entre 1 e 720 horas.'),
     registration_opens_at: z.string().nullable(),
     registration_closes_at: z.string().nullable(),
@@ -272,7 +274,8 @@ export function emptyCategoryDraft(participationMode: ParticipationMode, positio
     capacity: '16',
     minEntries: '',
     fee: participationMode === 'paid' ? '' : '0,00',
-    cashHoldHours: '48',
+    cashHoldHours: '24',
+    payAtVenueEnabled: false,
     registrationOpensOn: '',
     registrationClosesOn: '',
     savedRegistrationOpensAt: null,
@@ -309,7 +312,8 @@ export function categoryDraftFrom(category: ChampionshipCategory): CategoryDraft
     capacity: category.capacity?.toString() ?? '',
     minEntries: category.min_entries?.toString() ?? '',
     fee: formatDecimalInput(Number(category.fee ?? 0)),
-    cashHoldHours: String(category.cash_hold_hours ?? 48),
+    cashHoldHours: String(category.cash_hold_hours ?? 24),
+    payAtVenueEnabled: category.pay_at_venue_enabled ?? true,
     registrationOpensOn: instantToLocalDate(category.registration_opens_at),
     registrationClosesOn: instantToLocalDate(category.registration_closes_at),
     savedRegistrationOpensAt: category.registration_opens_at ?? null,
@@ -387,7 +391,8 @@ export function categoryPayload(draft: CategoryDraft): CategoryPayload {
     capacity: integer(draft.capacity),
     min_entries: integer(draft.minEntries),
     fee: feeText(draft.fee),
-    cash_hold_hours: integer(draft.cashHoldHours) ?? 48,
+    pay_at_venue_enabled: draft.payAtVenueEnabled,
+    cash_hold_hours: integer(draft.cashHoldHours) ?? 24,
     registration_opens_at: registrationInstant(draft.registrationOpensOn, draft.savedRegistrationOpensAt, localDayStart),
     registration_closes_at: registrationInstant(draft.registrationClosesOn, draft.savedRegistrationClosesAt, localDayEnd),
     format: draft.format,
