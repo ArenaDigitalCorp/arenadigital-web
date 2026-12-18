@@ -55,6 +55,7 @@ const ACCOUNT_EXISTS_MESSAGE = 'Não foi possível criar esta conta. Se você j�
 const CPF_IN_USE_MESSAGE = 'Este CPF já está vinculado a outro e-mail. Use o e-mail cadastrado ou recupere o acesso.'
 const SIGN_UP_FAILED_MESSAGE = 'Não foi possível criar sua conta agora. Tente novamente em instantes.'
 const INVALID_REQUEST_MESSAGE = 'Não foi possível validar a solicitação. Recarregue a página e tente novamente.'
+const GUEST_EMAIL_MISSING = 'Informe o e-mail do convidado.'
 const CHAMPIONSHIPS_UNAVAILABLE_MESSAGE = 'Campeonatos estará disponível em breve.'
 
 function championshipsUnavailable<T>(): AthleteActionResult<T> {
@@ -247,11 +248,10 @@ function entryPartner(value: unknown): EntryPartner | string {
   const nameError = validateGuestName(candidate.name)
   if (nameError) return nameError
   if (candidate.email !== null && candidate.email !== undefined && typeof candidate.email !== 'string') return INVALID_REQUEST_MESSAGE
-  const email = typeof candidate.email === 'string' && candidate.email.trim() ? normalizeSignUpEmail(candidate.email) : null
-  if (email) {
-    const emailError = validatePartnerEmail(email)
-    if (emailError) return emailError
-  }
+  if (typeof candidate.email !== 'string' || !candidate.email.trim()) return GUEST_EMAIL_MISSING
+  const email = normalizeSignUpEmail(candidate.email)
+  const emailError = validatePartnerEmail(email)
+  if (emailError) return emailError
   return { name: normalizeGuestName(candidate.name), email }
 }
 

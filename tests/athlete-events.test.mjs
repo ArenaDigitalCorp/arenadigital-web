@@ -315,14 +315,14 @@ test('my registration lists members and guests in slot order, guests marked', ()
   assert.equal(paths.postAuthPath(paths.guestInvitePath(CATEGORY_ID)), `/eventos/convite/${CATEGORY_ID}`)
 })
 
-test('registration sends partners with or without an account and the circuit stage requires the guest e-mail', () => {
+test('registration sends partners with or without an account and the circuit stage explains the e-mail', () => {
   const server = read('src/modules/athlete-events/server.ts')
   assert.match(server, /'register_championship_web_entry_with_guests'/)
   assert.doesNotMatch(server, /'register_championship_web_entry'/)
-  assert.match(read('src/app/eventos/[id]/inscricao/page.tsx'), /guestEmailRequired=\{Boolean\(championship\.circuit\)\}/)
+  assert.match(read('src/app/eventos/[id]/inscricao/page.tsx'), /circuitStage=\{Boolean\(championship\.circuit\)\}/)
   const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
-  assert.match(form, /\{!guestEmailRequired && \(/)
-  assert.match(form, /result\.code === PARTNER_NOT_FOUND/)
+  assert.match(form, /const circuitNote = circuitStage \? CIRCUIT_EMAIL_NOTE : ''/)
+  assert.match(form, /const placed = partnerFromLookup\(result, name, partnerEmail\)/)
   const actions = read('src/modules/athlete-events/actions.ts')
   const invite = read('src/app/eventos/convite/[token]/page.tsx')
   assert.match(invite, /if \(!invite && auth\.athlete\) redirect\(EVENTS_MY_REGISTRATIONS\)/)
@@ -395,6 +395,77 @@ test('guest edit validates before the database and sends the normalised guest', 
   assert.deepEqual(completions, [...refused.map(() => 'rejected'), 'completed', 'completed'])
 })
 
+test('registration refuses a guest without e-mail before the database and sends the normalised partners', async () => {
+  const sent = []
+  const actions = loadTypescriptModule('src/modules/athlete-events/actions.ts', {
+    'next/headers': {},
+    'next/cache': { revalidatePath() {} },
+    '@/lib/supabase/server': {},
+    '@/lib/supabase-server': {},
+    '@/lib/account-identity': {},
+    '@/modules/championships/pix-edge': { ChampionshipPixError: class extends Error {} },
+    '@/lib/championships-availability': { championshipsAvailable: () => true },
+    '@/lib/observability/server': { observeServerAction: async () => ({ complete() {}, log() {} }) },
+    './server': {
+      registerChampionshipEntry: async (...args) => {
+        sent.push(args)
+        return registration()
+      },
+    },
+  })
+  const entry = partners => actions.registerEntryAction({ championshipId: CHAMPIONSHIP_ID, categoryId: CATEGORY_ID, partners, teamName: null, operationId: CHAMPIONSHIP_ID })
+  for (const email of [null, undefined, '', '   ']) {
+    assert.deepEqual(plain(await entry([{ name: 'Caio', email }])), { success: false, error: 'Informe o e-mail do convidado.' }, String(email))
+  }
+  assert.deepEqual(plain(await entry([{ name: 'Caio', email: 7 }])), { success: false, error: 'Não foi possível validar a solicitação. Recarregue a página e tente novamente.' })
+  assert.deepEqual(plain(await entry([{ name: 'Caio', email: 'caio@' }])), { success: false, error: 'Informe um e-mail válido.' })
+  assert.deepEqual(sent, [])
+  assert.equal((await entry([{ name: '  Caio   Souza ', email: ' Caio@Example.com ' }])).success, true)
+  assert.equal((await entry([{ athlete_id: CATEGORY_ID }])).success, true)
+  assert.deepEqual(plain(sent.map(args => args[1])), [[{ name: 'Caio Souza', email: 'caio@example.com' }], [{ athlete_id: CATEGORY_ID }]])
+})
+
+test('adding a partner links the account found by the e-mail, otherwise keeps a named guest with that e-mail', () => {
+  const lookup = loadTypescriptModule('src/modules/athlete-events/partner-lookup.ts')
+  const found = { success: true, data: { athlete_id: CATEGORY_ID, name: 'Bruno Saque' } }
+  assert.deepEqual(plain(lookup.partnerFromLookup(found, '', 'bruno@example.com')), { kind: 'account', athlete_id: CATEGORY_ID, name: 'Bruno Saque', email: 'bruno@example.com' })
+  assert.equal(lookup.partnerFromLookup(found, 'Nome Digitado', 'bruno@example.com').name, 'Bruno Saque')
+  const notFound = { success: false, error: 'Parceiro não encontrado.', code: errors.PARTNER_NOT_FOUND }
+  assert.deepEqual(plain(lookup.partnerFromLookup(notFound, '  Caio   Souza ', 'caio@example.com')), { kind: 'guest', name: 'Caio Souza', email: 'caio@example.com' })
+  assert.equal(lookup.partnerFromLookup(notFound, ' ', 'caio@example.com'), 'Não há conta de atleta com este e-mail. Informe o nome do convidado.')
+  assert.equal(lookup.partnerFromLookup(notFound, 'x'.repeat(81), 'caio@example.com'), 'Não há conta de atleta com este e-mail. O nome do convidado deve ter até 80 caracteres.')
+  assert.equal(lookup.partnerFromLookup({ success: false, error: errors.BACKOFFICE_ACCOUNT_MESSAGE, code: '42501' }, 'Caio', 'gestor@example.com'), errors.BACKOFFICE_ACCOUNT_MESSAGE)
+  assert.equal(lookup.partnerFromLookup({ success: false, error: 'Falhou.' }, 'Caio', 'caio@example.com'), 'Falhou.')
+})
+
+test('the partner slot opens with name and a required e-mail, without a separate search step', () => {
+  const { RegistrationForm } = loadTypescriptModule('src/modules/athlete-events/components/RegistrationForm.tsx', {
+    'next/navigation': { useRouter: () => ({ refresh() {}, push() {} }) },
+    sonner: { toast: { success() {}, message() {}, error() {} } },
+    '../actions': {},
+  })
+  const category = {
+    id: CATEGORY_ID, name: 'Masculino C', sport_id: null, sport_name: 'Beach Tennis', division: 'male', level_name: null,
+    min_age: null, max_age: null, composition: 'double', team_size: null, capacity: 8, occupied: 0, fee: '65.00',
+    cash_hold_hours: 48, registration_opens_at: null, registration_closes_at: null, format: 'single_elimination',
+    registration_state: 'open', draw_status: 'pending', entries: [],
+  }
+  const render = (overrides, circuitStage = false) => renderToStaticMarkup(createElement(RegistrationForm, {
+    championshipId: CHAMPIONSHIP_ID, category: { ...category, ...overrides }, circuitStage,
+  }))
+  const double = render({})
+  assert.match(double, /<label for="partner-name"[^>]*>Nome do parceiro<\/label>/)
+  assert.match(double, /<label for="partner-email"[^>]*>E-mail do parceiro<\/label>/)
+  assert.match(double, /<input id="partner-email" type="email"[^>]*required=""/)
+  assert.match(double, /Adicionar parceiro/)
+  assert.doesNotMatch(double, /Buscar|opcional|Inscrever como convidado|Voltar para a busca/)
+  assert.doesNotMatch(double, /Nesta etapa de circuito/)
+  assert.match(render({}, true), /Nesta etapa de circuito, é pelo e-mail que os pontos entram no ranking\./)
+  const team = render({ composition: 'team', team_size: 3 })
+  assert.match(team, /Nome do integrante 2[\s\S]*E-mail do integrante 2[\s\S]*Nome do integrante 3[\s\S]*E-mail do integrante 3/)
+  assert.equal(team.match(/Adicionar integrante/g).length, 2)
+})
+
 test('the registrant edits guests only where the database allows it and the status card follows the edit', () => {
   const server = read('src/modules/athlete-events/server.ts')
   assert.match(server, /athleteRpc\('guest', 'update_my_championship_guest'/)
@@ -403,7 +474,7 @@ test('the registrant edits guests only where the database allows it and the stat
   assert.match(invites, /result\.data\.linked/)
   const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
   assert.match(form, /<GuestInvites registration=\{registration\} onUpdated=\{setRegistration\} \/>/)
-  assert.match(form, /findPartnerAction\(categoryId, guestEmail\)/)
+  assert.match(form, /findPartnerAction\(categoryId, partnerEmail\)/)
   assert.match(read('src/modules/athlete-events/components/MyRegistrationsList.tsx'), /<GuestInvites registration=\{registration\} \/>/)
 })
 
@@ -886,7 +957,7 @@ test('the rendered registration and payment screens follow the pay-at-venue opti
     registration_state: 'open', draw_status: 'pending', entries: [],
   }
   const form = overrides => renderToStaticMarkup(createElement(RegistrationForm, {
-    championshipId: CHAMPIONSHIP_ID, category: { ...category, ...overrides }, guestEmailRequired: false,
+    championshipId: CHAMPIONSHIP_ID, category: { ...category, ...overrides }, circuitStage: false,
   }))
   const onlineOnly = form({ online_payment: true, pay_at_venue: false, hold_minutes: 60 })
   assert.match(onlineOnly, /Depois da reserva, em até 1 h/)
