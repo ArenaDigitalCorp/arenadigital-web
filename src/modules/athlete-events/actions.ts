@@ -55,6 +55,7 @@ const ACCOUNT_EXISTS_MESSAGE = 'Não foi possível criar esta conta. Se você j�
 const CPF_IN_USE_MESSAGE = 'Este CPF já está vinculado a outro e-mail. Use o e-mail cadastrado ou recupere o acesso.'
 const SIGN_UP_FAILED_MESSAGE = 'Não foi possível criar sua conta agora. Tente novamente em instantes.'
 const INVALID_REQUEST_MESSAGE = 'Não foi possível validar a solicitação. Recarregue a página e tente novamente.'
+const GUEST_EMAIL_MISSING = 'Informe o e-mail do convidado.'
 const CHAMPIONSHIPS_UNAVAILABLE_MESSAGE = 'Campeonatos estará disponível em breve.'
 
 function championshipsUnavailable<T>(): AthleteActionResult<T> {
@@ -247,11 +248,10 @@ function entryPartner(value: unknown): EntryPartner | string {
   const nameError = validateGuestName(candidate.name)
   if (nameError) return nameError
   if (candidate.email !== null && candidate.email !== undefined && typeof candidate.email !== 'string') return INVALID_REQUEST_MESSAGE
-  const email = typeof candidate.email === 'string' && candidate.email.trim() ? normalizeSignUpEmail(candidate.email) : null
-  if (email) {
-    const emailError = validatePartnerEmail(email)
-    if (emailError) return emailError
-  }
+  if (typeof candidate.email !== 'string' || !candidate.email.trim()) return GUEST_EMAIL_MISSING
+  const email = normalizeSignUpEmail(candidate.email)
+  const emailError = validatePartnerEmail(email)
+  if (emailError) return emailError
   return { name: normalizeGuestName(candidate.name), email }
 }
 
@@ -288,7 +288,7 @@ export async function updateGuestAction(input: {
   registrationId: string
   position: number
   name: string
-  email: string | null
+  email: string
 }): Promise<AthleteActionResult<GuestUpdateResult>> {
   if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'update_guest' })
@@ -296,13 +296,14 @@ export async function updateGuestAction(input: {
     if (!isUuid(input.registrationId) || !Number.isInteger(input.position) || input.position < 2 || input.position > TEAM_SIZE_MAX) {
       return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
     }
-    if (typeof input.name !== 'string' || (input.email !== null && typeof input.email !== 'string')) {
+    if (typeof input.name !== 'string' || (input.email != null && typeof input.email !== 'string')) {
       return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
     }
     const nameError = validateGuestName(input.name)
     if (nameError) return finish(observer, { success: false, error: nameError })
-    const email = input.email?.trim() ? normalizeSignUpEmail(input.email) : null
-    const emailError = email ? validatePartnerEmail(email) : null
+    if (!input.email?.trim()) return finish(observer, { success: false, error: GUEST_EMAIL_MISSING })
+    const email = normalizeSignUpEmail(input.email)
+    const emailError = validatePartnerEmail(email)
     if (emailError) return finish(observer, { success: false, error: emailError })
     const result = await updateMyGuest(input.registrationId, input.position, normalizeGuestName(input.name), email)
     revalidatePath(championshipPath(result.registration.championship.id))

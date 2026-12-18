@@ -60,6 +60,19 @@ test('unit price adds the buyer fee in exact cents', () => {
   assert.equal(cart.ticketUnitCents(ticketType({ price: '10.10', fee: '1.01' })), 1111)
 })
 
+test('the public ticket price counts only types on sale and starts from the cheapest paid one', () => {
+  const arquibancada = ticketType({ price: '20.00', fee: '2.00' })
+  const camarote = ticketType({ id: MEIA, price: '25.00', fee: '2.50' })
+  assert.equal(cart.onSaleTicketsPriceLabel([]), null)
+  assert.equal(cart.onSaleTicketsPriceLabel([ticketType({ state: 'soon' }), ticketType({ id: MEIA, state: 'sold_out' })]), null)
+  assert.match(cart.onSaleTicketsPriceLabel([arquibancada]), /^R\$\s?22,00$/)
+  assert.match(cart.onSaleTicketsPriceLabel([arquibancada, { ...arquibancada, id: MEIA }]), /^R\$\s?22,00$/)
+  assert.match(cart.onSaleTicketsPriceLabel([camarote, arquibancada]), /^a partir de R\$\s?22,00$/)
+  assert.match(cart.onSaleTicketsPriceLabel([camarote, { ...arquibancada, state: 'soon' }]), /^R\$\s?27,50$/)
+  assert.match(cart.onSaleTicketsPriceLabel([ticketType({ price: '0', fee: '0' }), camarote]), /^a partir de R\$\s?27,50$/)
+  assert.equal(cart.onSaleTicketsPriceLabel([ticketType({ price: '0', fee: '0' })]), 'Grátis')
+})
+
 test('short dates come straight from the local date string, without a time zone shift', () => {
   assert.equal(cart.shortLocalDate('2026-12-01'), '01/12')
   assert.equal(cart.shortLocalDate('2027-01-31'), '31/01')
