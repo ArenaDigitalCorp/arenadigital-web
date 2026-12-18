@@ -49,6 +49,7 @@ import {
   TICKET_STATE_CLASS,
   TICKET_STATE_LABEL,
   chargedTicketTypes,
+  onSaleTicketsPriceLabel,
   pendingTicketOrders,
   shortLocalDate,
   ticketUnitCents,
@@ -396,29 +397,9 @@ export default async function ChampionshipPage({ params, searchParams }: PagePro
                 </p>
               </div>
               {registerHref ? (
-                <div className="space-y-2">
-                  <Link href={registerHref} className={PRIMARY_CTA}>
-                    Inscrever-se
-                  </Link>
-                  {ticketsOnSale && (
-                    <TicketPurchaseTrigger className={OUTLINE_CTA}>
-                      <Ticket className="h-4 w-4" />
-                      Ingressos para o público
-                    </TicketPurchaseTrigger>
-                  )}
-                </div>
-              ) : ticketsOnSale ? (
-                <div className="space-y-2">
-                  <TicketPurchaseTrigger className={PRIMARY_CTA}>
-                    <Ticket className="h-5 w-5" />
-                    Comprar ingressos
-                  </TicketPurchaseTrigger>
-                  {alreadyRegistered && (
-                    <Link href={EVENTS_MY_REGISTRATIONS} className="block text-center text-xs font-semibold text-teal-700 hover:underline">
-                      Você já está inscrito. Ver minhas inscrições
-                    </Link>
-                  )}
-                </div>
+                <Link href={registerHref} className={PRIMARY_CTA}>
+                  Inscrever-se
+                </Link>
               ) : alreadyRegistered ? (
                 <Link
                   href={EVENTS_MY_REGISTRATIONS}
@@ -428,6 +409,16 @@ export default async function ChampionshipPage({ params, searchParams }: PagePro
                 </Link>
               ) : (
                 <p className="rounded-lg bg-slate-50 px-3 py-2 text-center text-sm font-semibold text-arena-navy-800/60">{closedNotice(championship, state)}</p>
+              )}
+              {ticketsOnSale && (
+                <div className="mt-5 border-t border-slate-100 pt-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-arena-navy-800/45">Ingressos para o público</p>
+                  <p className="mb-4 text-2xl font-black text-arena-navy-800">{onSaleTicketsPriceLabel(ticketTypes)}</p>
+                  <TicketPurchaseTrigger className={registerHref ? OUTLINE_CTA : PRIMARY_CTA}>
+                    <Ticket className={registerHref ? 'h-4 w-4' : 'h-5 w-5'} />
+                    Comprar ingressos
+                  </TicketPurchaseTrigger>
+                </div>
               )}
             </div>
 
