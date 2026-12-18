@@ -378,7 +378,11 @@ test('guest edit validates before the database and sends the normalised guest', 
     [{ registrationId, position: 13, name: 'Caio', email: null }, invalidRequest],
     [{ registrationId, position: 2, name: 7, email: null }, invalidRequest],
     [{ registrationId, position: 2, name: 'Caio', email: 7 }, invalidRequest],
-    [{ registrationId, position: 2, name: ' C ', email: null }, 'Informe o nome do convidado.'],
+    [{ registrationId, position: 2, name: ' C ', email: 'caio@example.com' }, 'Informe o nome do convidado.'],
+    [{ registrationId, position: 2, name: 'Caio', email: null }, 'Informe o e-mail do convidado.'],
+    [{ registrationId, position: 2, name: 'Caio' }, 'Informe o e-mail do convidado.'],
+    [{ registrationId, position: 2, name: 'Caio', email: '' }, 'Informe o e-mail do convidado.'],
+    [{ registrationId, position: 2, name: 'Caio', email: '   ' }, 'Informe o e-mail do convidado.'],
     [{ registrationId, position: 2, name: 'Caio', email: 'caio@' }, 'Informe um e-mail válido.'],
   ]
   for (const [input, error] of refused) {
@@ -386,10 +390,10 @@ test('guest edit validates before the database and sends the normalised guest', 
   }
   assert.deepEqual(sent, [])
   assert.equal((await actions.updateGuestAction({ registrationId, position: 2, name: '  Caio   Souza ', email: ' Caio@Example.com ' })).success, true)
-  assert.equal((await actions.updateGuestAction({ registrationId, position: 12, name: 'Caio', email: '   ' })).success, true)
+  assert.equal((await actions.updateGuestAction({ registrationId, position: 12, name: 'Caio', email: 'caio.doze@example.com' })).success, true)
   assert.deepEqual(plain(sent), [
     [registrationId, 2, 'Caio Souza', 'caio@example.com'],
-    [registrationId, 12, 'Caio', null],
+    [registrationId, 12, 'Caio', 'caio.doze@example.com'],
   ])
   assert.deepEqual(revalidated.slice(0, 2), [paths.championshipPath(CHAMPIONSHIP_ID), paths.EVENTS_MY_REGISTRATIONS])
   assert.deepEqual(completions, [...refused.map(() => 'rejected'), 'completed', 'completed'])
@@ -472,6 +476,9 @@ test('the registrant edits guests only where the database allows it and the stat
   const invites = read('src/modules/athlete-events/components/GuestInvites.tsx')
   assert.match(invites, /const editable = registration\.can_edit_guests === true/)
   assert.match(invites, /result\.data\.linked/)
+  assert.match(invites, /validateGuestName\(name\) \?\? \(email\.trim\(\) \? validatePartnerEmail\(email\) : GUEST_EMAIL_MISSING\)/)
+  assert.match(invites, /email: email\.trim\(\),/)
+  assert.match(invites, /disabled=\{saving \|\| !name\.trim\(\) \|\| !email\.trim\(\)\}/)
   const form = read('src/modules/athlete-events/components/RegistrationForm.tsx')
   assert.match(form, /<GuestInvites registration=\{registration\} onUpdated=\{setRegistration\} \/>/)
   assert.match(form, /findPartnerAction\(categoryId, partnerEmail\)/)

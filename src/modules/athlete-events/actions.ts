@@ -288,7 +288,7 @@ export async function updateGuestAction(input: {
   registrationId: string
   position: number
   name: string
-  email: string | null
+  email: string
 }): Promise<AthleteActionResult<GuestUpdateResult>> {
   if (!championshipsAvailable()) return championshipsUnavailable()
   const observer = await observeServerAction({ component: 'athlete_events', operation: 'update_guest' })
@@ -296,13 +296,14 @@ export async function updateGuestAction(input: {
     if (!isUuid(input.registrationId) || !Number.isInteger(input.position) || input.position < 2 || input.position > TEAM_SIZE_MAX) {
       return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
     }
-    if (typeof input.name !== 'string' || (input.email !== null && typeof input.email !== 'string')) {
+    if (typeof input.name !== 'string' || (input.email != null && typeof input.email !== 'string')) {
       return finish(observer, { success: false, error: INVALID_REQUEST_MESSAGE })
     }
     const nameError = validateGuestName(input.name)
     if (nameError) return finish(observer, { success: false, error: nameError })
-    const email = input.email?.trim() ? normalizeSignUpEmail(input.email) : null
-    const emailError = email ? validatePartnerEmail(email) : null
+    if (!input.email?.trim()) return finish(observer, { success: false, error: GUEST_EMAIL_MISSING })
+    const email = normalizeSignUpEmail(input.email)
+    const emailError = validatePartnerEmail(email)
     if (emailError) return finish(observer, { success: false, error: emailError })
     const result = await updateMyGuest(input.registrationId, input.position, normalizeGuestName(input.name), email)
     revalidatePath(championshipPath(result.registration.championship.id))
