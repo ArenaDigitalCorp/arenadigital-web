@@ -138,6 +138,17 @@ test('prices drop the online fee when the arena only takes payment at the box of
   assert.match(read('src/app/eventos/[id]/page.tsx'), /chargedTicketTypes\(\s*\(ticketing\?\.types \?\? \[\]\)[\s\S]*?Boolean\(ticketing\?\.online_payment\),\s*\)/)
 })
 
+test('the side card keeps the registration fee and the ticket price in separate blocks, each with its own action', () => {
+  const page = read('src/app/eventos/[id]/page.tsx')
+  const card = page.slice(page.indexOf('<aside'), page.indexOf('</aside>'))
+  const registration = card.slice(card.indexOf('>Inscrição<'), card.indexOf('>Ingressos para o público<'))
+  const tickets = card.slice(card.indexOf('>Ingressos para o público<'))
+  assert.ok(registration.includes('championshipFeeLabel(categories)'))
+  assert.ok(!registration.includes('TicketPurchaseTrigger'))
+  assert.match(tickets, /onSaleTicketsPriceLabel\(ticketTypes\)[\s\S]*?<TicketPurchaseTrigger/)
+  assert.ok(card.indexOf('{ticketsOnSale && (') < card.indexOf('>Ingressos para o público<'))
+})
+
 test('the ticket QR draws exactly the dark modules of the code, inside a quiet zone', () => {
   const value = 'PED-ABC123-1'
   const { modules } = create(value, { errorCorrectionLevel: 'M' })
