@@ -3,27 +3,23 @@
 import { useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Clock, Loader2, Search, UserPlus, UserRound, Wallet, X } from 'lucide-react'
+import { CheckCircle2, Clock, Loader2, UserPlus, UserRound, Wallet, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatChampionshipDateTime } from '@/modules/championships/datetime'
 import { compositionLabel, entrySize, normalizedEmail, repeatedEmail, teamNameError } from '@/modules/championships/composition'
 import { findPartnerAction, registerEntryAction } from '../actions'
-import { PARTNER_NOT_FOUND } from '../errors'
 import { categoryDetails, entryNames, feeAmount, formatFee } from '../format'
+import { partnerFromLookup, type SlotPartner } from '../partner-lookup'
 import { EVENTS_MY_REGISTRATIONS, championshipPath, paymentPath } from '../paths'
 import { holdDurationLabel, onlinePaymentAvailable, paymentOptionsLabel, paysAtVenue } from '../payment-phase'
 import type { EntryPartner, MyRegistration, PublicCategory, RegistrationWriteResult } from '../types'
-import { normalizeGuestName, validateGuestName, validatePartnerEmail } from '../validation'
+import { validatePartnerEmail } from '../validation'
 import { GuestInvites } from './GuestInvites'
 import { cardClass, errorBox, inputClass, labelClass, mutedText, noticeBox, primaryButton, secondaryButton } from './styles'
 
 const CONNECTION_ERROR = 'Não foi possível falar com o servidor. Verifique sua conexão e tente novamente.'
 const REPEATED_EMAIL = 'Cada integrante precisa de um e-mail diferente.'
-const GUEST_EMAIL_REQUIRED = 'Nesta etapa de circuito, informe o e-mail do convidado. É por ele que os pontos entram no ranking.'
-
-type AccountPartner = { kind: 'account'; athlete_id: string; name: string; email: string }
-type GuestPartner = { kind: 'guest'; name: string; email: string | null }
-type SlotPartner = AccountPartner | GuestPartner
+const CIRCUIT_EMAIL_NOTE = ' Nesta etapa de circuito, é pelo e-mail que os pontos entram no ranking.'
 
 function entryPartner(partner: SlotPartner): EntryPartner {
   return partner.kind === 'account' ? { athlete_id: partner.athlete_id } : { name: partner.name, email: partner.email }
@@ -69,11 +65,11 @@ export function RegistrationStatusCard({ championshipId, registration: initial }
 export function RegistrationForm({
   championshipId,
   category,
-  guestEmailRequired,
+  circuitStage,
 }: {
   championshipId: string
   category: PublicCategory
-  guestEmailRequired: boolean
+  circuitStage: boolean
 }) {
   const router = useRouter()
   const operationId = useRef<string>('')
@@ -87,9 +83,7 @@ export function RegistrationForm({
   const complete = partners.every(Boolean)
   const paid = feeAmount(category.fee) > 0
   const holdDuration = holdDurationLabel(category)
-  const guestHelp = guestEmailRequired
-    ? 'Sem conta? Busque pelo e-mail e inscreva como convidado. Nesta etapa de circuito o e-mail é obrigatório: é por ele que os pontos entram no ranking.'
-    : 'Sem conta? Inscreva como convidado, com nome e e-mail. O e-mail é opcional, mas é por ele que a inscrição aparece na conta do convidado.'
+  const circuitNote = circuitStage ? CIRCUIT_EMAIL_NOTE : ''
 
   function resetOperation() {
     operationId.current = ''
@@ -189,19 +183,19 @@ export function RegistrationForm({
           <p className={labelClass}>Parceiro da dupla</p>
           <PartnerSlot
             categoryId={category.id}
-            inputId="partner-email"
+            inputId="partner"
+            nameLabel="Nome do parceiro"
             emailLabel="E-mail do parceiro"
-            placeholder="E-mail do parceiro"
+            addLabel="Adicionar parceiro"
             partner={partners[0]}
             takenEmails={[]}
-            guestEmailRequired={guestEmailRequired}
             disabled={submitting}
             onPlace={partner => placePartner(0, partner)}
             onClear={() => placePartner(0, null)}
             onError={setError}
           />
           <p className="text-xs text-arena-navy-800/60">
-            Com conta de atleta, o parceiro vê a inscrição em “Minhas inscrições” e pode recusá-la enquanto as inscrições estiverem abertas. {guestHelp}
+            Se o parceiro tiver conta de atleta com este e-mail, ele vê a inscrição em “Minhas inscrições” e pode recusá-la enquanto as inscrições estiverem abertas. Se não tiver, entra como convidado, e a inscrição aparece para ele quando entrar ou criar a conta com este e-mail.{circuitNote}
           </p>
         </div>
       )}
@@ -215,12 +209,12 @@ export function RegistrationForm({
               <p className="text-xs font-semibold text-arena-navy-800/60">{`Integrante ${index + 2}`}</p>
               <PartnerSlot
                 categoryId={category.id}
-                inputId={`member-email-${index + 2}`}
+                inputId={`member-${index + 2}`}
+                nameLabel={`Nome do integrante ${index + 2}`}
                 emailLabel={`E-mail do integrante ${index + 2}`}
-                placeholder="E-mail do integrante"
+                addLabel="Adicionar integrante"
                 partner={partner}
                 takenEmails={emailsBesides(index)}
-                guestEmailRequired={guestEmailRequired}
                 disabled={submitting}
                 onPlace={placed => placePartner(index, placed)}
                 onClear={() => placePartner(index, null)}
@@ -229,7 +223,7 @@ export function RegistrationForm({
             </div>
           ))}
           <p className="text-xs text-arena-navy-800/60">
-            Integrantes com conta de atleta veem a inscrição em “Minhas inscrições” e qualquer um pode recusá-la enquanto as inscrições estiverem abertas. A recusa cancela a equipe inteira. {guestHelp}
+            Quem tiver conta de atleta com o e-mail informado vê a inscrição em “Minhas inscrições” e pode recusá-la enquanto as inscrições estiverem abertas. A recusa cancela a equipe inteira. Quem não tiver entra como convidado, e a inscrição aparece para ele quando entrar ou criar a conta com esse e-mail.{circuitNote}
           </p>
         </div>
       )}
@@ -271,16 +265,14 @@ export function RegistrationForm({
   )
 }
 
-type GuestDraft = { name: string; email: string; notFoundEmail: string | null }
-
 function PartnerSlot({
   categoryId,
   inputId,
+  nameLabel,
   emailLabel,
-  placeholder,
+  addLabel,
   partner,
   takenEmails,
-  guestEmailRequired,
   disabled,
   onPlace,
   onClear,
@@ -288,21 +280,21 @@ function PartnerSlot({
 }: {
   categoryId: string
   inputId: string
+  nameLabel: string
   emailLabel: string
-  placeholder: string
+  addLabel: string
   partner: SlotPartner | null
   takenEmails: string[]
-  guestEmailRequired: boolean
   disabled: boolean
   onPlace: (partner: SlotPartner) => void
   onClear: () => void
   onError: (message: string | null) => void
 }) {
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [searching, setSearching] = useState(false)
-  const [guest, setGuest] = useState<GuestDraft | null>(null)
 
-  async function search(event: FormEvent) {
+  async function add(event: FormEvent) {
     event.preventDefault()
     onError(null)
     const emailError = validatePartnerEmail(email)
@@ -310,87 +302,24 @@ function PartnerSlot({
       onError(emailError)
       return
     }
-    if (repeatedEmail([...takenEmails, email])) {
+    const partnerEmail = normalizedEmail(email)
+    if (repeatedEmail([...takenEmails, partnerEmail])) {
       onError(REPEATED_EMAIL)
       return
     }
     setSearching(true)
-    const result = await findPartnerAction(categoryId, email).catch(() => null)
+    const result = await findPartnerAction(categoryId, partnerEmail).catch(() => null)
     setSearching(false)
     if (!result) {
       onError(CONNECTION_ERROR)
       return
     }
-    if (!result.success) {
-      if (result.code === PARTNER_NOT_FOUND) {
-        setGuest({ name: '', email: normalizedEmail(email), notFoundEmail: normalizedEmail(email) })
-        return
-      }
-      onError(result.error)
+    const placed = partnerFromLookup(result, name, partnerEmail)
+    if (typeof placed === 'string') {
+      onError(placed)
       return
     }
-    onPlace({ kind: 'account', ...result.data, email: normalizedEmail(email) })
-  }
-
-  function placeGuest(name: string, guestEmail: string | null) {
-    onError(null)
-    onPlace({ kind: 'guest', name: normalizeGuestName(name), email: guestEmail })
-    setGuest(null)
-  }
-
-  async function addGuest(event: FormEvent) {
-    event.preventDefault()
-    if (!guest) return
-    const nameError = validateGuestName(guest.name)
-    if (nameError) {
-      onError(nameError)
-      return
-    }
-    if (!guest.email.trim()) {
-      if (guestEmailRequired) {
-        onError(GUEST_EMAIL_REQUIRED)
-        return
-      }
-      placeGuest(guest.name, null)
-      return
-    }
-    const emailError = validatePartnerEmail(guest.email)
-    if (emailError) {
-      onError(emailError)
-      return
-    }
-    const guestEmail = normalizedEmail(guest.email)
-    if (repeatedEmail([...takenEmails, guestEmail])) {
-      onError(REPEATED_EMAIL)
-      return
-    }
-    if (guestEmail === guest.notFoundEmail) {
-      placeGuest(guest.name, guestEmail)
-      return
-    }
-    onError(null)
-    setSearching(true)
-    const result = await findPartnerAction(categoryId, guestEmail).catch(() => null)
-    setSearching(false)
-    if (!result) {
-      onError(CONNECTION_ERROR)
-      return
-    }
-    if (result.success) {
-      onPlace({ kind: 'account', ...result.data, email: guestEmail })
-      setGuest(null)
-      return
-    }
-    if (result.code !== PARTNER_NOT_FOUND) {
-      onError(result.error)
-      return
-    }
-    placeGuest(guest.name, guestEmail)
-  }
-
-  function clear() {
-    setGuest(null)
-    onClear()
+    onPlace(placed)
   }
 
   if (partner) {
@@ -400,12 +329,10 @@ function PartnerSlot({
           {partner.kind === 'guest' ? <UserPlus className="h-4 w-4 shrink-0" /> : <UserRound className="h-4 w-4 shrink-0" />}
           <span className="truncate">
             {partner.name}
-            {partner.kind === 'guest' && (
-              <span className="font-normal text-teal-800/70"> · convidado{partner.email ? ` (${partner.email})` : ''}</span>
-            )}
+            {partner.kind === 'guest' && <span className="font-normal text-teal-800/70"> · convidado ({partner.email})</span>}
           </span>
         </span>
-        <button type="button" onClick={clear} disabled={disabled} className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:underline disabled:opacity-60">
+        <button type="button" onClick={onClear} disabled={disabled} className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:underline disabled:opacity-60">
           <X className="h-3.5 w-3.5" />
           Trocar
         </button>
@@ -413,112 +340,49 @@ function PartnerSlot({
     )
   }
 
-  if (guest) {
-    const notFound = guest.notFoundEmail !== null && normalizedEmail(guest.email) === guest.notFoundEmail
-    return (
-      <form onSubmit={addGuest} className="space-y-3 rounded-lg border border-arena-navy-800/10 p-3">
-        <p className="text-sm text-arena-navy-800/80">
-          {notFound ? (
-            <>
-              Não há conta de atleta com <strong>{guest.notFoundEmail}</strong>. Inscreva como convidado: ele joga normalmente e, se criar a conta com este e-mail, a inscrição aparece para ele.
-            </>
-          ) : guestEmailRequired ? (
-            'Inscreva quem ainda não tem conta de atleta. Nesta etapa de circuito o e-mail é obrigatório: é por ele que os pontos entram no ranking.'
-          ) : (
-            'Inscreva quem ainda não tem conta de atleta. Com o e-mail, a inscrição aparece na conta dele quando entrar ou criar a conta com esse e-mail. Sem e-mail, mande o link do convite depois.'
-          )}
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label htmlFor={`${inputId}-guest-name`} className="text-xs font-semibold text-arena-navy-800/70">
-              Nome do convidado
-            </label>
-            <input
-              id={`${inputId}-guest-name`}
-              type="text"
-              autoComplete="off"
-              placeholder="Nome e sobrenome"
-              maxLength={80}
-              value={guest.name}
-              onChange={event => setGuest({ ...guest, name: event.target.value })}
-              className={inputClass}
-              disabled={disabled || searching}
-              autoFocus
-            />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor={`${inputId}-guest-email`} className="text-xs font-semibold text-arena-navy-800/70">
-              {guestEmailRequired ? 'E-mail do convidado' : 'E-mail do convidado (opcional)'}
-            </label>
-            <input
-              id={`${inputId}-guest-email`}
-              type="email"
-              autoComplete="off"
-              inputMode="email"
-              placeholder="email@exemplo.com"
-              value={guest.email}
-              onChange={event => setGuest({ ...guest, email: event.target.value })}
-              className={inputClass}
-              disabled={disabled || searching}
-            />
-          </div>
-        </div>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <button
-            type="button"
-            onClick={() => {
-              onError(null)
-              setGuest(null)
-            }}
-            disabled={disabled || searching}
-            className="text-xs font-semibold text-arena-button hover:underline disabled:opacity-60"
-          >
-            Voltar para a busca por e-mail
-          </button>
-          <button type="submit" className={cn(secondaryButton, 'shrink-0')} disabled={disabled || searching || !guest.name.trim()}>
-            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
-            Adicionar convidado
-          </button>
-        </div>
-      </form>
-    )
-  }
-
   return (
-    <div className="space-y-1.5">
-      <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
-        <label htmlFor={inputId} className="sr-only">
-          {emailLabel}
-        </label>
-        <input
-          id={inputId}
-          type="email"
-          autoComplete="off"
-          inputMode="email"
-          placeholder={placeholder}
-          value={email}
-          onChange={event => setEmail(event.target.value)}
-          className={inputClass}
-          disabled={searching || disabled}
-        />
-        <button type="submit" className={cn(secondaryButton, 'shrink-0')} disabled={searching || disabled || !email.trim()}>
-          {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-          Buscar
+    <form onSubmit={add} className="space-y-2">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="space-y-1">
+          <label htmlFor={`${inputId}-name`} className="text-xs font-semibold text-arena-navy-800/70">
+            {nameLabel}
+          </label>
+          <input
+            id={`${inputId}-name`}
+            type="text"
+            autoComplete="off"
+            placeholder="Nome e sobrenome"
+            maxLength={80}
+            value={name}
+            onChange={event => setName(event.target.value)}
+            className={inputClass}
+            disabled={disabled || searching}
+          />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor={`${inputId}-email`} className="text-xs font-semibold text-arena-navy-800/70">
+            {emailLabel}
+          </label>
+          <input
+            id={`${inputId}-email`}
+            type="email"
+            autoComplete="off"
+            inputMode="email"
+            placeholder="email@exemplo.com"
+            required
+            value={email}
+            onChange={event => setEmail(event.target.value)}
+            className={inputClass}
+            disabled={disabled || searching}
+          />
+        </div>
+      </div>
+      <div className="flex justify-end">
+        <button type="submit" className={cn(secondaryButton, 'w-full sm:w-auto')} disabled={disabled || searching || !email.trim()}>
+          {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+          {addLabel}
         </button>
-      </form>
-      {!guestEmailRequired && (
-        <button
-          type="button"
-          onClick={() => {
-            onError(null)
-            setGuest({ name: '', email: '', notFoundEmail: null })
-          }}
-          disabled={searching || disabled}
-          className="text-xs font-semibold text-arena-button hover:underline disabled:opacity-60"
-        >
-          Sem conta de atleta? Inscrever como convidado
-        </button>
-      )}
-    </div>
+      </div>
+    </form>
   )
 }

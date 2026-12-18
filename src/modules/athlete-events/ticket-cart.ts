@@ -1,4 +1,4 @@
-import { toCents } from '@/modules/championships/ticket-fee'
+import { formatCents, toCents } from '@/modules/championships/ticket-fee'
 import { MAX_TICKETS_PER_ITEM, ticketPurchaseInputSchema } from '@/modules/championships/ticketing-payload'
 import type { PublicTicketType, TicketTypeState } from '@/modules/championships/types'
 import type { BuyerTicketOrder } from './types'
@@ -65,6 +65,15 @@ export function ticketUnitCents(type: Pick<PublicTicketType, 'price' | 'fee'>): 
 
 export function chargedTicketTypes<T extends Pick<PublicTicketType, 'fee'>>(types: readonly T[], onlinePayment: boolean): T[] {
   return types.map(type => (onlinePayment ? type : { ...type, fee: 0 }))
+}
+
+export function onSaleTicketsPriceLabel(types: readonly Pick<PublicTicketType, 'price' | 'fee' | 'state'>[]): string | null {
+  const prices = types.filter(type => type.state === 'on_sale').map(ticketUnitCents)
+  if (!prices.length) return null
+  const paid = prices.filter(cents => cents > 0)
+  if (!paid.length) return 'Grátis'
+  const lowest = formatCents(Math.min(...paid))
+  return new Set(prices).size > 1 ? `a partir de ${lowest}` : lowest
 }
 
 export function shortLocalDate(value: string | null | undefined): string {
